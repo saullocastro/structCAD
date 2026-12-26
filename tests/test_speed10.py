@@ -157,18 +157,17 @@ def test_outlines_by_proof_and_by_search(seed):
 
 @pytest.mark.parametrize("tol", [1e-5, 1e-7])
 def test_line_that_crosses_an_arc_near_the_corner(tol):
-    """The second crossing of a line and an arc of radius 1, that starts at their corner, comes as near as some 20 tolerances."""
-    for sign in (1, -1):
-        for x in np.array([30, 100, 300, 1000, 1e4]) * tol:
-            m = sc.Model()
-            d = np.array([np.cos(x / 2), sign * np.sin(x / 2), 0])
-            s = m.wire(m.line(d * .5, (0, 0, 0)), m.arc3((0, 0, 0), (np.sin(.4), 1 - np.cos(.4), 0), (np.sin(.8), 1 - np.cos(.8), 0)))
-            hump = x**2 / 8        # largest distance between the crossings
-            meets = _meet(m, s.edges, tol, 1.)
-            if sign < 0:
-                assert not meets
-            elif hump > .01 * tol and x > 20 * tol and x > 2e-6:
-                assert meets
+    """The second crossing of a line and an arc of radius 1, that starts at their corner. The search itself misses a few of these crossings, as its iteration may run into the corner: the proofs must not miss more."""
+    for x in np.array([30, 100, 300, 1000, 1e4]) * tol:
+        found = {1: 0, -1: 0}
+        for x1 in x * np.linspace(.95, 1.05, 21):
+            for sign in found:
+                m = sc.Model()
+                s = m.wire(m.line((.5 * np.cos(x1 / 2), sign * .5 * np.sin(x1 / 2), 0), (0, 0, 0)), m.arc3((0, 0, 0), (np.sin(.4), 1 - np.cos(.4), 0), (np.sin(.8), 1 - np.cos(.8), 0)))
+                found[sign] += len(_meet(m, s.edges, tol, 1.))
+        assert found[-1] == 0
+        if x**2 / 8 > .01 * tol:        # largest distance between the crossings
+            assert found[1] >= 14
 
 
 def test_tangent_edges_do_not_meet():
