@@ -70,6 +70,7 @@ Body mk_without(Model &m, const Body &b, const std::set<int> &faces, std::map<in
 Body mk_joined(Model &m, const Body &b, const std::set<int> &at, std::map<int, int> &edges, bool local = false);      // edges of one curve that meet at these vertices and are divided by nothing else, made one; edges: new number of every edge
 BBox extent(Model &m, const Body &b);      // the smallest box, without the reserve of Model::bbox()
 Body mk_cut_names(Model &m, const Body &r, const Body &a, const std::vector<Body> &tools);      // result of a - tools: the walls and floors that come from the tools lose the names of the sides of a box
+bool only_touch(Model &m, const Body &a, const Body &b);      // solids with large spline faces that have no material in common; false: not known
 Body mk_thicken(Model &m, const Body &b, const Expr &lo, const Expr &hi, bool whole = false);        // sheets; whole: the result is the part itself and must not run into itself
 Body mk_offset(Model &m, const Body &b, const std::map<int, Expr> &d, bool round = false, bool change = true);     // solids; outward distance of every face; round: joints of constant distance; change: faces may vanish or appear
 int continued_surface(Model &m, int surf, double len);                       // NURBS: the same polynomials on a larger domain

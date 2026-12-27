@@ -142,3 +142,26 @@ def test_pairs_that_move_differently_are_not_equal():
     r = {c.a: c for c in A.interference()}
     assert abs(r["a"].volume - r["c"].volume) < 1e-9
     assert r["a"].volume_gradient[0] == 0 and abs(r["c"].volume_gradient[0] + 6 * 2 * 5**.5) < 1e-6
+
+
+# ---- slow answers
+def test_chamfer_beside_a_cut_thread():
+    """All round edges: the thread is taken away, the rims are cut and it is cut again. Its opening has a side for every turn on one cylinder, which were joined in all orders (13 s for 5 turns, over 100 s for 10)."""
+    m = sc.Model()
+    s = (m.cylinder(6, 28) + m.cylinder(9.6, 7, origin=(0, 0, 28))).thread(lambda f: f.type == "cylinder" and f.centroid[2] < 28, pitch=1.2, length=8.4, start=(0, 0, 0), real=True)
+    t = time.perf_counter()
+    c = s.chamfer(.4, lambda e: e.convex and e.type == "circle")
+    assert time.perf_counter() - t < 12
+    assert c.check() == [] and 0 < s.volume - c.volume < math.pi * .4**2 * (6 + 2 * 9.6) + .1
+
+
+def test_long_thread_and_overlapping_coil():
+    m = sc.Model()
+    t = time.perf_counter()
+    s = m.cylinder(5, 62).thread("side", pitch=1., length=60., start=(0, 0, 0), real=True)
+    assert time.perf_counter() - t < 9 and s.volume < m.cylinder(5, 62).volume
+    disk, path = m.disk(1, (10, 0, 0), (0, 1, 0)), m.helix(10, pitch=1.9, height=19)
+    coil = sc.Shape(m, m._m.sweep(disk._b, path._b, dict(frame="upright", up=(0, 0, 1))))       # sweep() itself refuses it
+    t = time.perf_counter()
+    assert any(d.kind == "faces cross" for d in coil.check())
+    assert time.perf_counter() - t < 7                                                          # 12 s before for these 10 turns, 1.2 s now

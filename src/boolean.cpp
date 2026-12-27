@@ -713,11 +713,10 @@ struct GF {
 };
 }  // namespace
 // Solids with large spline faces that only touch, as a bolt in its nut: their flanks lie on each other over all turns, which the Boolean finds out by hundreds of thousands of projections. The contact test needs a twentieth of that.
-static bool only_touch(Model &m, const Body &a, const Body &b) {
+bool only_touch(Model &m, const Body &a, const Body &b) {
   for (const Body *p : {&a, &b}) { if (p->solids.empty() || !p->faces.empty() || !p->edges.empty() || !p->verts.empty()) return false; size_t n = 0; for (auto &s : p->solids) for (auto &h : s.shells) for (auto &u : h) if (const auto &S = m.ev().surf(m.F[u.f].surf); S.type == ST::Nurbs) n += S.cp.size(); if (n < 1000) return false; }
   Near A(m, a), B(m, b); Pair p; bool sure = false; const Contact c = contact(A, B, 1e-9 * std::max(A.size, B.size), p, &sure); return sure && c != Contact::Overlap; }
 Body mk_boolean(Model &m, const Body &a, const Body &b, BoolOp op, Origins *origins) {
-  if (op == BoolOp::Common && !origins && only_touch(m, a, b)) return Body();
   for (std::vector<V3> hints;;) { GF g(m, hints); if (origins) origins->of.clear(); const int before = (int)m.F.size();
     // A face of an operand that also stands for one of the other operand has the tags of both in the result only: there it is a face of its own
     struct Own { Model &m; GF &g; int before; ~Own() { for (auto &q : g.own_tags) if (q.first < before) m.F[q.first].tags = q.second; } } own{m, g, before};
