@@ -8679,7 +8679,7 @@ class Model:
         elif isinstance(edges, str):                                    # edges with the tag, and those around the faces with it
             around = {e for f in s.faces if edges in f.tags for loop in f._i["loops"] for e, _ in loop}
             sel = [e for e in s.edges if e.index in around or edges in e.tags]
-            if _both(edges):                                            # "zmax & ymax": the edges that belong to both
+            if not sel and _both(edges):                                # "zmax & ymax": the edges that belong to both
                 sel = s.edges_with(edges)
         else:
             sel = _listed(s, edges, Edge)
