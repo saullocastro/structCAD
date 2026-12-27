@@ -5,7 +5,7 @@ Speed compared with OpenCASCADE
 
 This page compares the running times of structCAD and OpenCASCADE (OCCT) for the operations that both have, and checks every result against a value that comes from neither. All numbers and figures are written by a program from one series of measurements; :doc:`12_occt` compares the two kernels in other respects.
 
-Of the 171 cases that both kernels solve correctly, structCAD is faster in 164, OCCT in 3, and 4 differ by less than 10 %. The cases were chosen to cover the operations, not to be typical of a model, so these counts say less than the single lines.
+Of the 171 cases that both kernels solve correctly, structCAD is faster in 162, OCCT in 4, and 5 differ by less than 10 %. The cases were chosen to cover the operations, not to be typical of a model, so these counts say less than the single lines.
 
 .. figure:: fig_speed_ratios.png
 
@@ -39,11 +39,11 @@ How it was measured
     * - System
       - Linux-3.10.0-1160.119.1.el7.x86_64-x86_64-with-glibc2.17, 188 GB of memory
     * - structCAD
-      - commit ``8618c3abd``, GCC: (GNU) 11.2.1; GCC: (GNU) 4.8.5, ``-O2 -fno-math-errno -ffp-contract=off -std=gnu++17 -fPIC -fvisibility=hidden -flto=auto -fno-fat-lto-objects``
+      - commit ``3ea0d62ec``, GCC: (GNU) 11.2.1; GCC: (GNU) 4.8.5, ``-O2 -fno-math-errno -ffp-contract=off -std=gnu++17 -fPIC -fvisibility=hidden -flto=auto -fno-fat-lto-objects``
     * - OCCT
       - 8.0.1 (package novtk_h6e372de_101), GCC: (conda-forge gcc 15.3.0-4) 15.3.0; called through pythonocc 8.0.1.2
     * - Date
-      - 2026-12-27 00:26, one node of queue asm-small
+      - 2026-12-27 04:02, one node of queue asm-small
 
 OCCT is called from Python, which costs something for every call. The same OCCT cases written in C++ (``overhead.cpp``) show how much. It matters only for single primitives; structCAD is called from Python as well.
 
@@ -56,45 +56,45 @@ OCCT is called from Python, which costs something for every call. The same OCCT 
       - Python
       - Python / C++
     * - box
-      - 0.034
-      - 0.043
-      - 1.26
+      - 0.069
+      - 0.045
+      - 0.65
     * - cylinder
-      - 0.013
-      - 0.026
-      - 2.00
+      - 0.022
+      - 0.028
+      - 1.29
     * - block - cylinder
-      - 2.46
-      - 2.44
-      - 0.99
+      - 5.25
+      - 2.59
+      - 0.49
     * - plate, holes one by one (10 holes)
-      - 35.5
-      - 34.2
-      - 0.96
+      - 36.7
+      - 37.0
+      - 1.01
     * - plate, holes together (10 holes)
-      - 14.8
-      - 14.6
-      - 0.98
+      - 17.7
+      - 15.4
+      - 0.87
     * - mass properties, plate (10 holes)
-      - 9.79
-      - 9.32
-      - 0.95
-    * - plate, holes one by one (100 holes)
-      - 1490
-      - 1451
+      - 10.1
+      - 9.80
       - 0.97
+    * - plate, holes one by one (100 holes)
+      - 1565
+      - 1760
+      - 1.12
     * - plate, holes together (100 holes)
-      - 147
-      - 149
+      - 154
+      - 155
       - 1.01
     * - mass properties, plate (100 holes)
-      - 93.4
-      - 87.8
-      - 0.94
+      - 97.2
+      - 92.8
+      - 0.95
     * - block, 12 edges rounded
-      - 8.40
-      - 8.05
-      - 0.96
+      - 8.63
+      - 8.76
+      - 1.02
 
 Growth with the size
 --------------------
@@ -115,18 +115,18 @@ Exponent :math:`e` of :math:`t \sim n^e` between the last two sizes that were ru
       - Largest size, OCCT
       - Largest size, structCAD
     * - plate, holes one by one
-      - 2.2
+      - 2.1
       - 1.3
       - 1000
       - 1000
     * - plate, holes together
-      - 1.6
+      - 1.7
       - 1.1
       - 3000
       - 3000
     * - panel, stiffeners together
       - 2.1
-      - 1.2
+      - 1.1
       - 3000
       - 3000
     * - pipe with branches, together
@@ -151,7 +151,7 @@ Exponent :math:`e` of :math:`t \sim n^e` between the last two sizes that were ru
       - 1000
     * - wing, loft
       - 1.0
-      - 1.0
+      - 0.9
       - 320
       - 320
     * - star, extruded
@@ -166,12 +166,12 @@ Exponent :math:`e` of :math:`t \sim n^e` between the last two sizes that were ru
       - 1000
     * - interpolated spline
       - 1.0
-      - 1.0
+      - 0.8
       - 1000
       - 1000
     * - mass properties, plate
       - 1.0
-      - 1.1
+      - 1.0
       - 3000
       - 3000
     * - points to a torus, distances
@@ -186,12 +186,12 @@ Exponent :math:`e` of :math:`t \sim n^e` between the last two sizes that were ru
       - 1000
     * - plate cut by a plane
       - 1.3
-      - 1.2
+      - 1.1
       - 1000
       - 1000
     * - STEP, write
       - 1.9
-      - 1.1
+      - 1.0
       - 3000
       - 3000
     * - STEP, read
@@ -210,38 +210,38 @@ Exponent :math:`e` of :math:`t \sim n^e` between the last two sizes that were ru
       - 1000
       - 1000
     * - plate with n holes, other radius
-      - 1.7
+      - 1.6
       - 1.1
       - 3000
       - 3000
     * - panel with n stiffeners, other thickness
       - 2.1
-      - 1.1
+      - 1.0
       - 3000
       - 3000
     * - mass properties, panel
-      - 1.0
-      - 1.0
+      - 1.1
+      - 0.9
       - 3000
       - 3000
     * - plate with n holes, checked
       - 2.1
-      - 1.1
+      - 1.2
       - 3000
       - 3000
     * - panel with n stiffeners, checked
       - 1.8
-      - 1.1
+      - 1.0
       - 3000
       - 3000
     * - triangles, plate
-      - 1.7
+      - 1.6
       - 1.2
       - 1000
       - 1000
     * - derivatives of a volume
       - 2.0
-      - 1.9
+      - 2.0
       - 64
       - 64
 
@@ -259,15 +259,18 @@ All cases in which OCCT is faster by more than 10 %, with the size that has the 
     * - Case
       - Ratio
       - Where structCAD spends the time
-    * - pocket larger floor
-      - 1.33
-      - the corner patches: four tenths of the time make their control points as expressions, which carry the derivatives, a fifth checks that they are smooth and free of folds, and a seventh that no other face is in their way; OCCT makes neither derivatives nor these checks
+    * - IGES, write, wing with 3 holes
+      - 1.36
+      - fitting splines to the intersection curves until the error is below a billionth of their length; OCCT stored splines when it made the Boolean
     * - mass properties, torus with a skew hole
       - 1.13
       - more accurate rule: panels are refined until the integral over every face changes by less than the tolerance; most of the time goes to evaluating surfaces and closest points on edges
-    * - IGES, write, wing with 3 holes
+    * - IGES, read, wing with 3 holes
       - 1.11
-      - fitting splines to the intersection curves until the error is below a billionth of their length; OCCT stored splines when it made the Boolean
+      - triangulating the faces, with which they are checked, and projecting the edges on the spline surfaces, to measure how far they lie beside their faces
+    * - corner three radii
+      - 1.10
+      - the corner patches: four tenths of the time make their control points as expressions, which carry the derivatives, a fifth checks that they are smooth and free of folds, and a seventh that no other face is in their way; OCCT makes neither derivatives nor these checks
 
 Results that are wrong or missing
 ---------------------------------
@@ -319,27 +322,27 @@ OCCT has no derivatives with respect to the numbers that define a shape. The usu
       - Error, OCCT
       - Error, structCAD
     * - 1
-      - 7.72 / 7.74
-      - 3.75 / 3.76
-      - 0.49
+      - 8.11 / 8.77
+      - 3.82 / 4.18
+      - 0.47
       - 5e-12
       - 3e-13
     * - 4
-      - 84.3 / 84.6
-      - 10.8 / 10.8
+      - 93.8 / 94.2
+      - 11.7 / 12.2
       - 0.13
       - 5e-12
       - 3e-13
     * - 16
-      - 1199 / 1202
-      - 63.8 / 63.9
+      - 1331 / 1332
+      - 72.3 / 88.9
       - 0.05
       - 6e-12
       - 3e-13
     * - 64
-      - 19022 / 19029
-      - 848 / 854
-      - 0.04
+      - 21188 / 21238
+      - 1127 / 1139
+      - 0.05
       - 1e-11
       - 3e-13
 
@@ -356,29 +359,29 @@ A finite element mesh can follow a change of a parameter with the same elements.
       - Adjoint product
       - Rebuild and mesh
     * - 3,413
-      - 32.1
-      - 1.31
-      - 2.43
-      - 2.12
-      - 29.8
+      - 39.1
+      - 1.60
+      - 2.97
+      - 2.51
+      - 34.1
     * - 4,377
-      - 37.7
-      - 1.59
-      - 3.02
-      - 2.52
-      - 35.6
+      - 42.2
+      - 1.80
+      - 3.66
+      - 2.94
+      - 39.9
     * - 7,415
-      - 54.4
-      - 2.65
-      - 5.25
-      - 3.85
-      - 53.8
+      - 63.0
+      - 3.08
+      - 6.07
+      - 4.38
+      - 60.2
     * - 16,269
-      - 106
-      - 6.74
-      - 14.2
-      - 8.75
-      - 105
+      - 119
+      - 8.21
+      - 16.4
+      - 10.3
+      - 122
 
 Repeating the measurements
 --------------------------
