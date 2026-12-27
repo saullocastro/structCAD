@@ -137,6 +137,7 @@ def test_line_of_sheets():
     assert len(s.fragment(w).edges) == len(s.edges) + 6
     ring = m.disk(20).weld_line(None, throat=3, length=10, pitch=25)
     assert len(ring.edges) == 5 and ring.length == pytest.approx(50)
+    assert len(m.disk(20).weld_line(None, throat=3, length=10, pitch=200).edges) == 1            # farther than once round
 
 
 def test_seams_in_step_and_drawing(tmp_path):

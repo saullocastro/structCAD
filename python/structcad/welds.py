@@ -121,7 +121,7 @@ class Run:
         elif _val(pitch) <= l:
             raise ValueError(f"{what}(): the pitch {_val(pitch):.6g}, from the middle of a piece to that of the next one, must be larger than the length {l:.6g} of a piece")
         elif full:
-            n = int(L / _val(pitch) + 1e-9)
+            n = max(int(L / _val(pitch) + 1e-9), 1)
             pitch = self.length / n                                       # all round in equal steps, not smaller than the pitch given
         elif at is None:
             n = int((L - l) / _val(pitch) + 1e-9) + 1
