@@ -159,6 +159,47 @@ Body over_features(Model &m, const Body &b, const std::vector<int> &edges, doubl
     catch (const std::exception &x) { why = x.what(); if (!left.empty() && why != left) why += "; one of the features stays: " + left; }
     return last(); } }
 
+// Corners that were rounded with a smaller radius than the blend that runs through them, as in a pocket with the corners R3 and the floor R5: no ball of the blend touches them. They are taken away, the
+// blend is made with sharp corners, and the ball of every corner rolls again, now also along the edge between the blends down to the floor. That is the result of the other order, first the floor and then the corners.
+// blend: of these edges with the radius that was asked for, roll: with the radius of a corner, r + g x. False if there is no such corner, or if it does not work
+bool small_corners(Model &m, const Body &b, const std::vector<int> &edges, bool all, double r, const std::function<Body(const Body &, const std::vector<int> &)> &blend, const RollCorner &roll, Body &out) {
+  if (b.solids.size() != 1 || !b.faces.empty()) return false; const Around A(m, b); const std::vector<int> chain = smooth_chain(m, b, edges, all); const std::set<int> S(chain.begin(), chain.end());
+  struct Corner { int f, wall[2], kind; double a; Expr r; E3 g; bool even; V3 X; }; std::vector<Corner> C; std::set<int> seen; std::vector<std::unique_ptr<Eval<double>>> near;
+  for (int e : chain) if (A.ef.count(e) && A.ef.at(e).size() == 2) for (int f : A.ef.at(e)) {
+    const Surf<double> s = m.ev().surf(m.F[f].surf); const int k = A.kind(e); const bool spline = s.type == ST::Nurbs && s.pv == 2 && s.nv == 3 && (int)s.w.size() == 3 * s.nu; if ((s.type != ST::Cone && !spline) || std::abs(k) != 1 || m.F[f].loops.size() != 1 || !seen.insert(f).second) continue;
+    std::set<int> walls; V3 X; int n = 0; bool whole = true; for (auto &h : m.F[f].loops[0]) { const int g = A.other(h.e, f), w = A.kind(h.e); if (g < 0 || w == 2) whole = false; else if (w == 0) walls.insert(g), X += m.epoint(h.e, 0.5), n++; } if (!whole || walls.size() != 2 || n < 2) continue; X = X * (1.0 / n);
+    if (near.empty()) near = varied(m, A.L); const auto always = [&](const auto &test) { return test(m.ev()) && std::all_of(near.begin(), near.end(), [&](auto &E) { return test(*E); }); };
+    if (spline) {      // a blend of the general method: sections that are arcs, the first and the last are rows of its points
+      const int i = m.F[f].surf; const auto section = [&](Eval<double> &E, double x, double &a) { const Surf<double> &q = E.surf(i); const double u = q.ku->front() + (q.ku->back() - q.ku->front()) * x; const V3 l = q.eval<double>(u, q.kv->front()), n = q.eval<double>(u, 0.5 * (q.kv->front() + q.kv->back())) - l, w = q.eval<double>(u, q.kv->back()) - l, z = cross(n, w); const V3 o = (cross(z, n) * dot(w, w) + cross(w, z) * dot(n, n)) * (1 / (2 * dot(z, z))); a = norm(o); return l + o; };
+      double a; const V3 o = section(m.ev(), 0.5, a), M = s.eval<double>(0.5 * (s.ku->front() + s.ku->back()), 0.5 * (s.kv->front() + s.kv->back())); if (!(a < r * (1 - 1e-9)) || dot(A.outward(f, M), M - o) * k <= 0) continue;
+      if (!always([&](Eval<double> &E) { double one = 0; for (double x : {0.0, 0.31, 0.5, 1.0}) { double b; const V3 c = section(E, x, b); if (x == 0) one = b; if (std::fabs(b - one) > 1e-8 * A.L) return false; for (int w : walls) if (std::fabs(std::fabs(sdist(E.surf(m.F[w].surf), c)) - b) > 1e-8 * A.L) return false; } return true; })) continue;
+      const Surf<Expr> q = m.surfs[i]; const Expr w = q.w[1] / sqrt(q.w[0] * q.w[2]); C.push_back({f, {*walls.begin(), *walls.rbegin()}, k, a, norm(q.cp[0] - q.cp[1]) * w / sqrt(Expr(1.0) - w * w), E3(), true, X}); continue; }
+    const V3 Y = m.epoint(e, 0.5), c = s.o + s.ez * dot(Y - s.o, s.ez); if (dot(A.outward(f, Y), Y - c) * k <= 0) continue;      // bent the other way: there is room for every ball
+    const double slant = std::sqrt(1 + s.b * s.b), a = (s.a + s.b * dot(c - s.o, s.ez)) / slant; if (!(a > 0) || a > 2 * r) continue;
+    // a ball that rolls between both walls made this face, also at other values of the parameters
+    if (!always([&](Eval<double> &E) { const Surf<double> &q = E.surf(m.F[f].surf); for (int w : walls) for (double h : {dot(Y - s.o, s.ez), dot(X - s.o, s.ez)}) if (std::fabs(std::fabs(sdist(E.surf(m.F[w].surf), q.o + q.ez * h)) - (q.a + q.b * h) / std::sqrt(1 + q.b * q.b)) > 1e-8 * A.L) return false; return true; })) continue;
+    const Surf<Expr> q = m.surfs[m.F[f].surf]; Corner z{f, {*walls.begin(), *walls.rbegin()}, k, a, q.a, E3(), s.b == 0, X}; if (!z.even) { const Expr t = sqrt(Expr(1.0) + q.b * q.b); z.g = q.ez * (q.b / t); z.r = q.a / t - dot(q.o, z.g); } C.push_back(z); }
+  // nearly the same radius: the way of the ball between the blends is too short to be found
+  for (auto &c : C) if (c.a < r * (1 - 1e-9) && c.a >= r * (1 - 2e-3)) return false;
+  const auto fewer = [&] { std::vector<Corner> q; for (auto &c : C) if (c.a < r * (1 - 2e-3)) q.push_back(c); return q; }; std::vector<std::vector<Corner>> sets{fewer()}; if (sets[0].size() < C.size()) sets.push_back(C);      // a ball can also be too large for a leaning corner of a little more than its radius
+  const auto list = [&](const Body &q) { std::set<int> t; for (auto &sh : q.solids[0].shells) for (auto &u : sh) for (auto &l : m.F[u.f].loops) for (auto &h : l) t.insert(h.e); return std::vector<int>(t.begin(), t.end()); };
+  for (const auto &Q : sets) if (!Q.empty()) try {
+    std::set<int> H; for (auto &c : Q) H.insert(c.f); std::map<int, int> to, te; Body B = mk_without(m, b, H, to, &te); if (B.solids.size() != 1) continue;
+    std::vector<int> E, corner; for (int e : chain) { if (std::any_of(A.ef.at(e).begin(), A.ef.at(e).end(), [&](int f) { return H.count(f) > 0; })) continue; const auto it = te.find(e); E.push_back(it == te.end() ? e : it->second); }
+    for (auto &c : Q) { int best = -1; double d = 1e300; for (auto &l : m.F[to.at(c.wall[0])].loops) for (auto &h : l) for (auto &l1 : m.F[to.at(c.wall[1])].loops) for (auto &h1 : l1) if (h.e == h1.e) { double w; const double x = m.eproject(h.e, c.X, w); if (x < d) d = x, best = h.e; } if (best < 0) fail("no corner"); corner.push_back(best); }
+    const auto become = [&](const Body &R) { const auto was = list(B); if (R.solids.size() != 1) fail("the solid is divided"); const auto now = list(R); const std::set<int> old(was.begin(), was.end()); for (int &c : corner) if (c >= 0 && (c = again(m, old, now, c, 1e-6 * A.L)) < 0) fail("nothing is left of a corner"); B = R; };
+    become(blend(B, E)); const auto same = [&](const Expr &x, const Expr &y) { return (x.g == y.g && x.g && x.i == y.i) || (std::fabs(x.c - y.c) <= 1e-12 * A.L && std::all_of(near.begin(), near.end(), [&](auto &E) { E->grow(); const ExprEval<double> at(&E->x); return std::fabs(at(x) - at(y)) <= 1e-12 * A.L; })); };
+    for (size_t i = 0; i < Q.size(); i++) if (corner[i] >= 0) { std::vector<int> now; for (size_t j = i; j < Q.size(); j++) if (corner[j] >= 0 && same(Q[i].r, Q[j].r) && same(Q[i].g.x, Q[j].g.x) && same(Q[i].g.y, Q[j].g.y) && same(Q[i].g.z, Q[j].g.z)) now.push_back(corner[j]), corner[j] = -1; become(roll(B, now, Q[i].r, Q[i].g, Q[i].even)); }
+    // only the blend may be new: the other ends of the corners are where they were
+    for (auto &c : Q) for (auto &h : m.F[c.f].loops[0]) { const int g = A.other(h.e, c.f); if (S.count(h.e) || g < 0 || A.kind(h.e) == 0) continue; const V3 Y = m.epoint(h.e, 0.5); bool on = false; for (int e : list(B)) { BBox q = m.E[e].box; q.grow(m.E[e].sag + 1e-9 * A.L); double w; if (!on && q.has(Y)) on = m.eproject(e, Y, w) < 1e-8 * A.L; } if (!on) fail("the corner has changed"); }
+    if (!((content(m, B) - content(m, b)) * Q[0].kind < 0)) fail("nothing was added");
+    // what is left of a corner is on its old surface, not on a spline through the balls
+    for (auto &sh : B.solids[0].shells) for (auto &u : sh) if (m.surfs[m.F[u.f].surf].type == ST::Nurbs && std::count(m.F[u.f].tags.begin(), m.F[u.f].tags.end(), "fillet")) for (auto &c : Q) {
+      const V2 x = m.interior_uv(u.f); const int i = m.F[c.f].surf; const auto &T = m.ev().surf(m.F[u.f].surf), &O = m.ev().surf(i); std::vector<V3> P{T.eval<double>(x.u, x.v)}; for (auto &l : m.F[u.f].loops) for (auto &h : l) P.push_back(m.epoint(h.e, 0.37)); if (!std::all_of(P.begin(), P.end(), [&](const V3 &X) { return std::fabs(sdist(O, X)) < 1e-9 * A.L; })) continue;
+      const V2 y = project(O, P[0]); const int turn = dot(O.normal(y.u, y.v), T.normal(x.u, x.v)) > 0 ? 1 : -1; auto l = m.F[u.f].loops; if (turn < 0) for (auto &q : l) { std::reverse(q.begin(), q.end()); for (auto &h : q) h.rev = !h.rev; } u.f = m.add_face(i, l, m.F[c.f].tags); u.sign *= turn; break; }
+    out = B; return true; } catch (const std::exception &) {}
+  return false; }
+
 Body mk_chamfers(Model &m, const Body &b, const std::vector<std::vector<int>> &sets, const std::vector<Expr> &d, bool rest) {
   auto no = [](const std::string &s) { throw std::invalid_argument("chamfer: " + s); }; if (b.solids.size() != 1) no("several distances in one call need a single solid");
   std::map<int, int> group; for (size_t i = 0; i < sets.size(); i++) { const bool last = rest && i + 1 == sets.size(); for (int e : smooth_chain(m, b, sets[i], last)) { const auto q = group.emplace(e, (int)i); if (!q.second && !last && q.first->second != (int)i) no("the edge at " + where(m.epoint(e, 0.5)) + " continues others smoothly, and they were given different distances"); } }

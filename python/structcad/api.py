@@ -1764,7 +1764,7 @@ class Shape:
         ValueError
             If the radius is too large: a blend leaves the neighbouring faces, the blends of different edges overlap, or a blend
             runs into another face. For a constant radius the message names the two edges that are too close and the largest radius for
-            their distance, where that is the reason; if a blend changes a face
+            their distance, where that is the reason; at a curved edge the radius of its narrowest bend, above which no ball fits; if a blend changes a face
             that two solids share (see below); if a tangent edge or a seam is selected without `min_angle`; or if an option does not
             fit, as "exact" with a variable radius.
 
@@ -1838,6 +1838,10 @@ class Shape:
         with the distances :math:`a` and :math:`b` of the centre of the ball from its places at the joint and at the other end. The contact curves lie on the faces everywhere. ``info`` has the largest
         difference, "position" (about :math:`\delta / 2` times the radius), and "angle", the largest :math:`\delta`: the blend and its
         faces are tangent to about this angle.
+
+        A blend can run through corners that were rounded with a smaller radius, as at the floor of a pocket with the floor radius 5 and
+        the corner radius 3. Its ball does not fit there. The result is that of the other order: first the blend with sharp corners, then
+        the corners, whose ball rolls on along the edge between the blends until it touches the floor.
 
         References
         ----------

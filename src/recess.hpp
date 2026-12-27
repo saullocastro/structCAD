@@ -16,4 +16,7 @@ Body over_shared(Model &m, const Body &b, const std::vector<int> &edges, const s
 int again(Model &m, const std::set<int> &old, const std::vector<int> &now, int e, double tol);      // an edge of a body in one that was made from it, whose edges are `now`; -1: gone
 // a distance for each set of edges; rest: the last set only gets what the others leave. Refused where different distances meet at a corner and the order would count
 Body mk_chamfers(Model &m, const Body &b, const std::vector<std::vector<int>> &sets, const std::vector<Expr> &d, bool rest);
+// Blends (blend) of edges that run through corners rounded with a smaller radius, which are made again afterwards (roll, radius r + g x of the centre; even: constant). False if this is not the case or fails
+using RollCorner = std::function<Body(const Body &, const std::vector<int> &, const Expr &r, const E3 &g, bool even)>;
+bool small_corners(Model &m, const Body &b, const std::vector<int> &edges, bool all, double r, const std::function<Body(const Body &, const std::vector<int> &)> &blend, const RollCorner &roll, Body &out);
 }  // namespace sc

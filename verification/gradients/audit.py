@@ -248,6 +248,7 @@ C = {
     "draft-crossing-ribs-0": (lambda m: crossing_ribs(m, m["w"], m["h"]), dict(w=0., y=1.7, h=.7)),
     "fillet-aerofoil-blunt": (lambda m: aerofoil_foot(m, .03, m["r"]), dict(t=.3, x=.1, r=.08)),
     "fillet-aerofoil-sharp": (lambda m: aerofoil_foot(m, 0., m["r"]), dict(t=.3, x=.1, r=.05)),
+    "fillet-floor-above-corner": (lambda m: (m.box(80, 50, 20, origin=(-40, -25, 0)) - m.box(m["w"], 30, 20, origin=(-25, -15, 8))).fillet(m["c"], lambda e: abs(e.tangent[2]) > .9 and e.concave).fillet(m["R"], lambda e: e.concave and near(e.midpoint[2], 8)), dict(R=5., c=3., w=50.)),
     "fillet-min-angle": (lambda m: m.box(4, 3, m["h"]).fillet(m["r"], lambda e: abs(e.tangent[2]) > .9).fillet(m["q"], lambda e: e.midpoint[2] > .4, min_angle=.01), dict(h=1., r=.3, q=.1)),
     "fillet-after-hole": (lambda m: (m.box(8, 6, 1) + m.box(1, 6, 3, origin=(0, 0, 1)) - m.cylinder(m["q"], 6, origin=(m["x"], 3, -1))).fillet(m["r"], lambda e: near(e.midpoint[2], 1) and near(e.midpoint[0], 1)), dict(x=1.55, q=.3, r=.5)),
     "fillet-after-notch": (lambda m: (m.box(8, 6, 2) - m.box(3, m["b"], 3, origin=(6, m["y"], m["z"]))).fillet(m["r"], lambda e: near(e.midpoint[2], 2) and near(e.midpoint[0], 8)), dict(y=2.6, b=.8, z=1.6, r=.6)),
