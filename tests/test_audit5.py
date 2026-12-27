@@ -75,8 +75,9 @@ def test_keyway_lies_beside_the_point_that_is_given():
 def test_sheets_that_touch_do_not_cross():
     m = sc.Model()
     pipe = lambda z: m.cylinder(5, 40, origin=(20, 0, z), axis=(0, 1, 0)).sheet("side")
-    r = m.fragment(pipe(5), m.rect(40, 40))
+    r = m.collect(pipe(5), m.rect(40, 40))
     assert {d.kind for d in r.check()} == {"faces touch"}                           # "faces cross" before; there is no common edge, so it is not left out
+    assert not m.fragment(pipe(5), m.rect(40, 40)).check()                          # which fragment() makes
     assert {d.kind for d in m.fragment(pipe(5.001), m.rect(40, 40)).check()} == set()
     for tilt in (.02, .5):                                                          # tangent nowhere: they cross
         both = m.collect(m.rect(40, 40), m.rect(40, 40).rotate(tilt, (1, 0, 0), (0, 20, 0)))

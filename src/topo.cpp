@@ -658,9 +658,9 @@ int Inside::classify(const V3 &X, double tl) {
     if (a >= best + thin || !in) return false; const V3 Q = S.eval<double>(uv.u, uv.v); const int l = m.locate(u[i].f, Q, uv, tl); if (l < 0) return false; if (a <= tl) return true; const int o = d * u[i].sign < 0 ? 1 : -1; double &w = wall[o > 0]; w = std::min(w, a); if (l > 0 && a < best) best = a, sg = o, foot = Q; return false; };
   for (int i : faces.hits(q)) if (face(i, false)) return 0;
   if (near) {
-    double R = best; auto edges = [&](int i, auto f) { for (auto &l : m.F[u[i].f].loops) for (auto &h : l) f(h.e); }; double t; for (int i : seen) edges(i, [&](int e) { BBox c = m.E[e].box; c.grow(std::min(R, 1e100) + m.E[e].sag); if (c.has(X)) R = std::min(R, m.eproject(e, X, t)); });
+    double R = best; auto edges = [&](int i, auto f) { for (auto &l : m.F[u[i].f].loops) for (auto &h : l) f(h.e); }; double t; for (int i : seen) edges(i, [&](int e) { BBox c = m.E[e].box; c.grow(std::min(R, 1e100) + m.E[e].sag); if (c.has(X)) R = std::min(R, m.eproject(e, X, t, R)); });
     BBox r; r.add(X); r.grow(R + thin); const std::vector<int> old = seen, hit = faces.hits(r); for (int i : hit) if (std::find(old.begin(), old.end(), i) == old.end() && face(i, true)) return 0;
-    int e = -1; double f = 0; for (int i : hit) edges(i, [&](int k) { if (k == e) return; BBox c = m.E[k].box; c.grow(std::min(best, R) * (1 + 1e-9) + m.E[k].sag); double g; if (!c.has(X)) return; const double d = m.eproject(k, X, g); if (d < best * (1 - 1e-9)) best = d, e = k, f = g, sg = 0; });
+    int e = -1; double f = 0; for (int i : hit) edges(i, [&](int k) { if (k == e) return; BBox c = m.E[k].box; c.grow(std::min(best, R) * (1 + 1e-9) + m.E[k].sag); double g; if (!c.has(X)) return; const double d = m.eproject(k, X, g, best); if (d < best * (1 - 1e-9)) best = d, e = k, f = g, sg = 0; });
     if (e >= 0 && best <= tl) return 0;
     // Two opposite walls closer together than the tolerance, as beside surfaces that touch: they may lie in the wrong order, so the nearest one alone means nothing. The ball
     // around X is empty, and a point in it away from the walls is on the same side: farther away they count together. The same holds for two edges, as beside a cusp.

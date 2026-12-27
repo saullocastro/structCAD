@@ -244,7 +244,7 @@ struct Reshape {
 
 // the same face with its normal on the other side
 static int turned(Model &m, int f) {
-  const Face F = m.F[f]; Surf<Expr> s = m.surfs[F.surf]; s.grid.reset(); s.bez.reset(); if (s.type != ST::Nurbs) { s.ey = -s.ey; if (s.type == ST::Cone || s.type == ST::Torus || s.type == ST::Apex) { const double u = s.u0; s.u0 = -s.u1; s.u1 = -u; } }
+  const Face F = m.F[f]; Surf<Expr> s = m.surfs[F.surf]; s.grid.reset(); s.bez.reset(); if (s.type != ST::Nurbs) { s.ey = -s.ey; if (s.type == ST::Cone || s.type == ST::Torus) { const double u = s.u0; s.u0 = -s.u1; s.u1 = -u; } if (s.type == ST::Apex) { const double v = s.v0; s.v0 = -s.v1; s.v1 = -v; } }      // the developed cone is mirrored in its other coordinate
   else { const Surf<Expr> q = s; s.pu = q.pv; s.pv = q.pu; s.nu = q.nv; s.nv = q.nu; s.ku = q.kv; s.kv = q.ku; s.u0 = q.v0; s.u1 = q.v1; s.v0 = q.u0; s.v1 = q.u1; for (int i = 0; i < q.nu; i++) for (int j = 0; j < q.nv; j++) { s.cp[j * q.nu + i] = q.cp[i * q.nv + j]; if (!q.w.empty()) s.w[j * q.nu + i] = q.w[i * q.nv + j]; } if (s.hasoff) s.off = -s.off; }
   auto lo = F.loops; for (auto &l : lo) { std::reverse(l.begin(), l.end()); for (auto &h : l) h.rev = !h.rev; } return m.add_face(m.add_surf(s), lo, F.tags); }
 // Faces of open sheets turned so that neighbours have their normals on the same side as the first face of each connected part. Edges of more than two faces say nothing; a part with one side only stays as it is.

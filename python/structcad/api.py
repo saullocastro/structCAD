@@ -1292,6 +1292,8 @@ class Shape:
         Notes
         -----
         The algorithm and the tolerance are those of :meth:`fuse`.
+        If the shapes overlap by about the tolerance only, corners and faces there are taken for the same, and what is cut off is no larger than the error:
+        a warning then gives the bound of the error of the volume, the tolerance times the smaller of the two surface areas.
 
         Examples
         --------
@@ -1379,6 +1381,12 @@ class Shape:
         The algorithm and the tolerance are those of :meth:`fuse`, but no piece is removed: the pieces of the faces are collected
         into the cells that they enclose. Free points, wires and sheets are kept as well; a point on a face or an edge becomes a vertex of it.
 
+        Shapes that only touch, with one tangent plane, have no common curve that divides their faces, but share the line of contact as an edge, or the point as a vertex. This holds
+        for planes with cylinders, cones, spheres and tori, for cylinders and cones along a common generator, for crossed cylinders, for spheres beside any of these, and for circles about a
+        common axis. The place follows from the first of the two surfaces, so nodes there have derivatives with respect to all parameters under which the contact stays; a parameter that would open
+        it gives a :class:`DegenerateTopologyWarning`. For other pairs, as an elliptic tube on a plate, a warning says where they touch without being joined; it is looked for once between two
+        faces that have no common edge. Another warning says where shapes are apart by less than a hundred times the tolerance: they are joined below the tolerance, 1e-7 of the size, and not above it.
+
         Examples
         --------
         Two boxes that touch share one face:
@@ -1388,6 +1396,13 @@ class Shape:
         >>> s = m.box(1, 1, 1) | m.box(1, 1, 1, origin=(1, 0, 0))
         >>> len(s.solids), len(s.faces)
         (2, 11)
+
+        A pipe that lies on a plate shares a line with it:
+
+        >>> pipe = m.cylinder(5, 40, origin=(20, 0, 5), axis=(0, 1, 0)).sheet("side")
+        >>> r = pipe | m.rect(40, 40)
+        >>> [e.length for e in r.edges if sum(e.index in {q.index for q in f.edges} for f in r.faces) == 4]
+        [40.0]
         """
         return self._bool(o[0], 3) if len(o) == 1 else self.model._new("_boolean_many", self, list(_shapes("a Boolean operation", *o)), 3)
     __add__, __sub__, __and__, __or__ = fuse, cut, common, fragment

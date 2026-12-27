@@ -92,9 +92,12 @@ static double noise(double p, double L) { return 1e-12 * L / std::max(std::fabs(
 // so the shape changes topology for any variation and no derivative with frozen topology exists.
 std::vector<Degenerate> degenerate(Model &m, const Body &b) {
   std::vector<int> fs, es, vs; collect(m, b, fs, es, vs); auto p0 = m.pvals(); int np = (int)p0.size(); const double L = m.bbox(b).diag(); std::map<int, std::set<int>> sv, se; for (int f : fs) for (auto &l : m.F[f].loops) for (auto &h : l) { se[h.e].insert(m.F[f].surf); sv[m.E[h.e].v0].insert(m.F[f].surf); sv[m.E[h.e].v1].insert(m.F[f].surf); }
+  // points where two faces touch: they have to stay on both
+  std::map<int, std::set<int>> lone; for (int v : b.verts) { std::set<int> on; const V3 X = m.V[v].x; for (int f : fs) { BBox q = m.fbox(f); q.grow(1e-9 * L); V2 c; bool in; if (const auto &S = m.ev().surf(m.F[f].surf); q.has(X) && std::fabs(sdist(S, X, &c, &in)) <= 1e-9 * L && in && m.locate(f, X, c, 1e-9 * L) >= 0) on.insert(m.F[f].surf); } if (on.size() > 1) lone[v] = on; }
   std::vector<Degenerate> R; for (int c = 0; c < np; c += NP) { std::vector<D8> pv(p0.begin(), p0.end()); int e = std::min(np, c + NP); for (int k = c; k < e; k++) pv[k].d[k - c] = 1; Eval<D8> E(m, pv, &m.ev(), Eval<D8>::Needed()); std::vector<double> big(NP, 0), worst(NP, 0); std::vector<V3> where(NP);
     auto test = [&](const Vec3<D8> &X, const std::set<int> &S) { V3 x = val(X); for (int k = 0; k < NP; k++) big[k] = std::max(big[k], norm(V3(X.x.d[k], X.y.d[k], X.z.d[k]))); for (int s : S) { const auto &s0 = m.ev().surf(s); V2 uv = project(s0, x); V3 n = s0.normal(uv.u, uv.v); if (!(dot(n, n) > 0.5)) continue; Vec3<D8> Y = E.surf(s).eval<D8>(D8(uv.u), D8(uv.v)); D8 r = dot(Vec3<D8>(n), X - Y); for (int k = 0; k < NP; k++) { big[k] = std::max(big[k], norm(V3(Y.x.d[k], Y.y.d[k], Y.z.d[k]))); if (std::fabs(r.d[k]) > worst[k]) { worst[k] = std::fabs(r.d[k]); where[k] = x; } } } };
     for (auto &q : sv) test(E.vertex(q.first), q.second); for (auto &q : se) for (double f : {0.31, 0.72}) test(E.edge(q.first, f), q.second);
+    for (auto &q : lone) test(E.vertex(q.first), q.second);
     // a parameter may move only the inside of the faces: what is left at the edges is rounding then
     for (int f : fs) speed(m, E, f, big);
     for (int k = c; k < e; k++) if (worst[k - c] > 1e-6 * big[k - c] && worst[k - c] > noise(p0[k], L)) R.push_back({k, worst[k - c], where[k - c]}); }

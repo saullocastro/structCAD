@@ -1599,6 +1599,11 @@ Examples:
   >>> s = m.box(1, 1, 1) | m.box(1, 1, 1, origin=(1, 0, 0))
   >>> len(s.solids), len(s.faces)
   (2, 11)
+  A pipe that lies on a plate shares a line with it:
+  >>> pipe = m.cylinder(5, 40, origin=(20, 0, 5), axis=(0, 1, 0)).sheet("side")
+  >>> r = pipe | m.rect(40, 40)
+  >>> [e.length for e in r.edges if sum(e.index in {q.index for q in f.edges} for f in r.faces) == 4]
+  [40.0]
 
 ### Shape.unify()
 Merge neighbouring faces of one surface and collinear edges, whatever tags they have.
