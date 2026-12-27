@@ -69,3 +69,56 @@ def test_flange_through_the_part():
         m.box(50, 30, 2).flange(top, 6, 3, sc.rad(300), measure="flat")
     with pytest.raises(ValueError, match="runs into"):
         m.rect(50, 30).flange(at, 15, 3, sc.rad(300), measure="flat")
+
+
+def test_flange_at_a_flat_piece_shorter_than_the_sheet_is_thick():
+    m = sc.Model()
+    s = m.box(60, 40, 2).flange(lambda e: e.type == "line" and e.midpoint[0] == 60 and e.midpoint[2] == 2, 1, 3, measure="flat").flange("tip", 8, 3, measure="flat")
+    volume = 40 * 2 * (60 + 1 + 8 + 2 * math.pi / 2 * 4)
+    assert s.volume == pytest.approx(volume, rel=1e-12)
+    assert s.unfold().area * 2 == pytest.approx(volume, rel=1e-9) and len(s.unfold().info["bends"]) == 2
+
+
+def test_unfold_names_a_part_that_would_be_missing():
+    m = sc.Model()
+    s = m.box(100, 100, 2) + m.box(2, 30, 20, origin=(50, 20, 0))
+    with pytest.raises(ValueError, match="unfold"):
+        s.unfold()
+
+
+@pytest.mark.parametrize("scale", [1e-3, 1, 1e3])
+def test_coil_whose_turns_run_into_each_other(scale):
+    m = sc.Model()
+    coil = lambda p, h=9: m.sweep(scale, m.helix(5 * scale, pitch=p * scale, height=h * scale))
+    with pytest.raises(ValueError, match="crosses itself"):
+        coil(1.9)
+    assert coil(2.05).check() == [] and coil(1.9, 1).check() == []
+
+
+def test_path_that_comes_back_to_itself():
+    m = sc.Model()
+    path = lambda z: m.spline([(0, 0, 0), (10, 0, 0), (12, 6, 0), (6, 10, 0), (2, 5, 0), (5, -6, z)])
+    with pytest.raises(ValueError, match="crosses itself"):
+        m.sweep(1, path(2))
+    assert m.sweep(1, m.circle(5)).volume == pytest.approx(math.pi * 10 * math.pi, rel=1e-9)
+
+
+def test_joggle_does_not_fill_a_hole():
+    m = sc.Model()
+    step = lambda s: s.joggle((0, 0, 2), 12, 3, origin=(40, 0, 0), axis=(1, 0, 0))
+    for s in (m.rect(100, 20) - m.disk(2, (46, 10, 0)), m.box(100, 20, 2) - m.cylinder(.02, 2, origin=(46, 10, 0))):
+        with pytest.raises(ValueError, match="section changes"):
+            step(s)
+    s = m.rect(100, 20) - m.disk(2, (20, 10, 0))
+    assert step(s).area - step(m.rect(100, 20)).area == pytest.approx(-4 * math.pi, rel=1e-9)
+
+
+@pytest.mark.parametrize("z", [2, -1])
+def test_unfold_says_that_a_boss_is_not_in_the_blank(z):
+    m = sc.Model()
+    s = m.box(60, 40, 2) + m.cylinder(3, 1, origin=(20, 20, z))
+    with pytest.warns(UserWarning, match="not in the blank"):
+        s.unfold(face="zmax" if z < 0 else "zmin")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        m.box(60, 40, 2).flange("zmax", 12, 3).unfold()
