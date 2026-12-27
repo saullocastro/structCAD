@@ -6596,7 +6596,7 @@ class Model:
         minor diameter of the hub is the form diameter of the shaft and :math:`0.2 m`. The fillets are arcs, as those of the basic rack, not the curve that a hob leaves. Each flank is one polynomial of
         degree 9 in the angle of roll, within :math:`10^{-9} r_b` of the involute. Below the base circle it goes on as a line to the axis.
 
-        Proportions of DIN 5480: manuals of eAssistant (chapter 16) and HEXAGON (info letter 187); the diameters agree with those in the catalogue of Maedler. All 556 sizes of an open table of the series (files.engineering.com) can be made.
+        Proportions of DIN 5480: manuals of eAssistant (chapter 16) and HEXAGON (info letter 187); the diameters agree with those in the catalogue of Maedler. All 697 sizes of an open table of the series (files.engineering.com) can be made, with its reference diameters less the parts of the module given above.
         ISO 4156: roymech.co.uk, and the open samples at iteh.ai: ISO 4156-1:2021 for the major diameters, ISO 4156:1981 for the minor ones, the form heights and the radii at the root. Tolerances, fits and tip chamfers are not included.
 
         Examples
