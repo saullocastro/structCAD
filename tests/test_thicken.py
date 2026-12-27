@@ -1,4 +1,7 @@
 """Sheets thickened to solids, against closed-form volumes and derivatives."""
+import subprocess
+import sys
+from pathlib import Path
 import numpy as np
 import pytest
 import structcad as sc
@@ -211,6 +214,31 @@ def test_wing_skin():
     assert min(v) > 0 and sum(v) / 2 == pytest.approx(.003 * f.area, rel=1e-4) and s.volume == pytest.approx(.003 * f.area, rel=1e-4)
     fd = (s.rebuild(c=1 + 1e-3).volume - s.rebuild(c=1 - 1e-3).volume) / 2e-3
     assert s.measure()["d_measure"][0] == pytest.approx(fd, rel=1e-6)
+
+
+@pytest.mark.skipif(sys.platform in ("emscripten", "win32"), reason="needs another process and its peak of memory")
+def test_wing_skin_memory():
+    """The test for crossing walls compared all triangles of both sides: 2.1 GB and 22 s instead of 0.2 GB and 0.8 s."""
+    code = """
+import resource, sys, time
+sys.path.insert(0, sys.argv[1])
+import structcad as sc
+m = sc.Model()
+def section(c, x, z, h):
+    return m.wire(m.spline([(x + c, h, z), (x + .6 * c, .07, z), (x + .2 * c, .08, z), (x, 0, z)], tangents=((-.6 * c, .1, 0), (0, -.25, 0))),
+                  m.spline([(x, 0, z), (x + .2 * c, -.06, z), (x + .6 * c, -.04, z), (x + c, -h, z)], tangents=((0, -.25, 0), (.6 * c, .06, 0))))
+f = m.loft([section(1, 0, 0, .01), section(.9, .1, 1, .01), section(.6, .4, 3, .01)], solid=False)
+def peak():
+    if sys.platform == "linux":                                         # getrusage() would count what the calling process had
+        return next(int(q.split()[1]) for q in open("/proc/self/status") if q.startswith("VmHWM")) / 1024
+    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024 ** 2
+before = peak()
+f.thicken(.003)
+print(peak() - before)
+"""
+    r = subprocess.run([sys.executable, "-c", code, str(Path(sc.__file__).parents[1])], capture_output=True, text=True, timeout=150)
+    assert r.returncode == 0, r.stderr
+    assert float(r.stdout) < 400                                        # MB; about 100 here
 
 
 def test_nurbs_refused():
