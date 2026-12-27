@@ -33,9 +33,11 @@ template <class P> struct Eval {
                               // point at fraction f of the edge
   Eval<double> &b0();
 };
+struct Kiss { int s, t; V3 x; double gap; };                  // two surfaces that touch at x, or nearly, without crossing each other
 struct Model {
+  std::vector<Kiss> *kisses = nullptr;                       // where a Boolean notes them, if somebody asks
   Graph g; std::vector<E3> points; std::vector<Curve<Expr>> curves; std::vector<Surf<Expr>> surfs;
-  std::vector<Vertex> V; std::vector<Edge> E; std::vector<Face> F; double tol = 1e-7, near = 0, merged = 0;    // relative to the size of the operands; near: distance that the Booleans of an operation had to take for touching, 0 as a rule; merged: largest distance between things that the last one took for the same
+  std::vector<Vertex> V; std::vector<Edge> E; std::vector<Face> F; double tol = 1e-7, near = 0, merged = 0, off = 0;    // relative to the size of the operands; near: distance that the Booleans of an operation had to take for touching, 0 as a rule; merged: largest distance between things that the last one took for the same; off: volume by which a cut can be wrong whose parts overlap by the tolerance only
   Model(); ~Model(); Model(const Model &) = delete;
   Eval<double> &ev() const;                                  // evaluation at the current parameters
   std::vector<double> pvals() const; std::vector<double> basep;

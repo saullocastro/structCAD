@@ -179,7 +179,7 @@ struct Offset {
     switch (s.type) {
       case ST::Plane: s.o = s.o + unit(cross(s.ex, s.ey)) * e; break;
       case ST::Cone: { s.a = s.a + e * sqrt(Expr(1.0) + s.b * s.b); double r = S.a + S.b * uv.v; if (whole && S.b != 0) for (const V2 &c : m.facets(f).uv) r = std::max(r, S.a + S.b * c.v);      // with pieces that end at a tip the wide end counts
-        positive(r + de * std::sqrt(1 + S.b * S.b)); break; }
+        positive(r + de / std::sqrt(1 + S.b * S.b)); break; }      // the radius where the point has gone: it moves along the axis too, in a flat cone nearly only there
       case ST::Sphere: s.a = s.a + e; positive(S.a + de); break;
       case ST::Torus: s.b = s.b + e; positive(S.b + de); break;
       case ST::Apex: s.o = s.o - s.ez * (e / sin(s.a)); break;
@@ -346,7 +346,7 @@ struct Offset {
     auto same = [&](int k) { const V3 n = outward(k, sg[k], m.epoint(e, 0.5)); for (double t : {0.1, 0.9}) if (norm(outward(k, sg[k], m.epoint(e, t)) - n) > 1e-9) return false; return m.surfs[m.F[k].surf].type != ST::Nurbs; };
     E3 o, z; if (straight(e) && same(f) && same(g)) { for (int k : {f, g}) ec[{e, k}] = m.add_curve(ruling(e, k, sg[k])); span[e] = {0, 1}; return; }
     if (coaxial(f, g, o, z)) { const E3 A = m.vexpr(q.v0), h = A - o, c = o + z * dot(h, z); Curve<Expr> k; k.type = CT::Ellipse; k.o = c; k.a = k.b = norm(A - c); k.ex = (A - c) / k.a; k.ey = cross(z, k.ex); double w = 0; V3 last = m.epoint(e, 0.0) - val(c); for (int i = 1; i <= 8; i++) { const V3 x = m.epoint(e, i / 8.0) - val(c); w += std::atan2(dot(cross(last, x), val(z)), dot(last, x)); last = x; } k.t1 = w; rim[e] = k; span[e] = {0, w};
-      for (int j : {f, g}) { const E3 n = normal(j, sg[j], A); Curve<Expr> r = k; r.o = c + z * (dot(n, z) * dist.at(j)); r.a = r.b = k.a + dot(n, k.ex) * dist.at(j); if (val(r.a) < 1e-6 * L) { if (dead.count(j)) continue; if (whole && val(m.surfs[m.F[j].surf].b) != 0 && m.surfs[m.F[j].surf].type == ST::Cone) { lost.insert({e, j}); continue; } fail("the distance is larger than the radius of curvature at the edge " + where(q)); } ec[{e, j}] = m.add_curve(r); } return; }
+      for (int j : {f, g}) { const E3 n = normal(j, sg[j], A); Curve<Expr> r = k; r.o = c + z * (dot(n, z) * dist.at(j)); r.a = r.b = k.a + dot(n, k.ex) * dist.at(j); if (val(r.a) < 1e-6 * L) { if (dead.count(j)) continue; if (const auto &C = m.surfs[m.F[j].surf]; whole && (C.type == ST::Apex || (val(C.b) != 0 && C.type == ST::Cone))) { lost.insert({e, j}); continue; } fail("the distance is larger than the radius of curvature at the edge " + where(q)); } ec[{e, j}] = m.add_curve(r); } return; }
     radius(f); const Strip &w = strip(e, f, sg[f], g, sg[g], rad * double(sense)); ec[{e, f}] = moved(w, dist.at(f)); ec[{e, g}] = moved(w, dist.at(g), true); span[e] = {0, 1}; }
   int pipe_surface(const Strip &w) {
     Surf<Expr> s; const bool two = !w.M[1].empty(); s.type = ST::Nurbs; s.pu = w.p; s.pv = 2; s.nu = (int)w.X.size(); s.nv = two ? 5 : 3; s.ku = w.K; s.kv = std::make_shared<std::vector<double>>(two ? std::vector<double>{0, 0, 0, .5, .5, 1, 1, 1} : std::vector<double>{0, 0, 0, 1, 1, 1}); const Expr h = rad * double(sense);
