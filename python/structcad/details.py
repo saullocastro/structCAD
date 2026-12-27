@@ -15,10 +15,19 @@ RINGS = {"DIN 471": {10: (9.6, 1.1), 12: (11.5, 1.1), 15: (14.3, 1.1), 16: (15.2
 HOLES = {1.6: 1.8, 2: 2.4, 2.5: 2.9, 3: 3.4, 3.5: 3.9, 4: 4.5, 5: 5.5, 6: 6.6, 8: 9., 10: 11., 12: 13.5, 14: 15.5, 16: 17.5, 18: 20., 20: 22., 22: 24., 24: 26., 27: 30., 30: 33., 33: 36., 36: 39., 39: 42., 42: 45., 48: 52.}
 
 
-def _one(m, s, face, what):
+def _one(m, s, face, what, at=None):
+    """The cylinder that is selected; of several the one beside `at`, as a groove divides a bore into two cylinders with the same tag."""
     r = _cylinders(m, s, face, what)
+    if len(r) > 1 and at is not None:
+        p = np.array([_val(c) for c in at], dtype=float)
+        beside = [q for q in r if q.ends[0] < _val(_along(q, at)) < q.ends[1]]
+        off = [abs(np.linalg.norm(np.cross(p - np.array(q.origin, dtype=float), q.axis)) - _val(q.radius)) for q in beside]
+        near = [q for q, d in zip(beside, off) if d < min(off) + 1e-9 * _val(q.radius)]
+        r = near if len(near) == 1 else r
     if len(r) != 1:
-        raise ValueError(f"{what}(): one cylinder is needed, and {len(r)} are selected")
+        some = "; ".join(f"radius {_val(q.radius):.6g} from {_near(q.origin + q.ends[0] * q.axis)} to {_near(q.origin + q.ends[1] * q.axis)}" for q in r[:4])
+        raise ValueError(f"{what}(): one cylinder is needed, and {len(r)} are selected: {some}{'; ...' if len(r) > 4 else ''}. "
+                         + ("Give a point beside one of them with at=(x, y, z)" if at is None else f"The point at={_near(p)} is beside none of them, or beside several"))
     return r[0]
 
 
@@ -53,7 +62,7 @@ def _ends(m, s, r, lo, hi, u, depth):
 
 
 def keyway(m, s, face, length, at, width, depth, direction):
-    r = _one(m, s, face, "keyway")
+    r = _one(m, s, face, "keyway", at)
     d = 2 * _val(r.radius)
     if width is None:
         row = next((q for q in KEYS if q[0] * (1 + 1e-9) < d <= q[1] * (1 + 1e-9)), None)
@@ -91,7 +100,7 @@ def keyway(m, s, face, length, at, width, depth, direction):
 
 
 def ring_groove(m, s, face, at, size, width, depth):
-    r = _one(m, s, face, "ring_groove")
+    r = _one(m, s, face, "ring_groove", at)
     R, d = r.radius, 2 * _val(r.radius)
     if size is not None:
         if size not in RINGS:

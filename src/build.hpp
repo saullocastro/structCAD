@@ -67,6 +67,7 @@ struct SeamMerge { std::set<int> at; std::map<int, int> edge, face; bool any = f
 Body mk_unify(Model &m, const Body &b, SeamMerge *part = nullptr);
 Body mk_seamless(Model &m, const Body &r, const std::vector<Body> &from);      // result of a Boolean of these operands without the new edges that divide one surface
 Body mk_without(Model &m, const Body &b, const std::set<int> &faces, std::map<int, int> &to, std::map<int, int> *edges = nullptr);      // faces taken away, their neighbours continued until they meet; to: new number of every face, -1 for those
+void mk_same_side(Model &m, std::vector<int> &faces);      // faces of open sheets turned so that neighbours have their normals on the side of the first one
 Body mk_joined(Model &m, const Body &b, const std::set<int> &at, std::map<int, int> &edges, bool local = false);      // edges of one curve that meet at these vertices and are divided by nothing else, made one; edges: new number of every edge
 BBox extent(Model &m, const Body &b);      // the smallest box, without the reserve of Model::bbox()
 Body mk_cut_names(Model &m, const Body &r, const Body &a, const std::vector<Body> &tools);      // result of a - tools: the walls and floors that come from the tools lose the names of the sides of a box

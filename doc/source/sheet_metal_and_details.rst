@@ -24,9 +24,10 @@ the edges of the upper face of a box give a tray:
   metal, once the sheet is thickened by 1.2. Where parts of a sheet are nearer to each other than the thickness, `thicken` joins them, or refuses with the place.
 - `relief` cuts notches at the ends of a bend, and `trim` makes the flange shorter than its edge, at a closed corner too.
 - The free edges have the tag ``"tip"``, so lips are one more call: ``tray.flange("tip", 10, 2, gap=0.5)``. The outer edge of the thickness is ``"tip_outside"``; it bends the other way.
+- Two tags select the edges between their faces: ``"zmax & ymax"`` is the upper edge at one side of a box.
 - A hem is a flange of 180 degrees, measured as its flat part.
 
->>> hemmed = m.box(100, 40, 1).flange(lambda e: abs(e.midpoint[1] - 40) < 1e-6 and e.midpoint[2] > 0.9, 8, 0.2, sc.rad(180), measure="flat")
+>>> hemmed = m.box(100, 40, 1).flange("zmax & ymax", 8, 0.2, sc.rad(180), measure="flat")
 >>> round(hemmed.volume / 100 - 40 - 8 - math.pi * 0.7, 9)
 0.0
 
@@ -72,7 +73,7 @@ Keyways, grooves for rings, bolt circles, slots
 -----------------------------------------------
 
 - :meth:`~structcad.Shape.keyway`: the width and depth of DIN 6885-1 follow from the diameter. A round end that touches the end of the shaft is refused.
-- :meth:`~structcad.Shape.ring_groove`: retaining rings of DIN 471 and DIN 472 by name, O-rings by width and depth.
+- :meth:`~structcad.Shape.ring_groove`: retaining rings of DIN 471 and DIN 472 by name, O-rings by width and depth. ``at`` is a point beside the groove; it also says which part of a bore is meant when other grooves divide it.
 - :meth:`~structcad.Shape.bolt_circle`: clearance holes of ISO 273 by the name of the bolt.
 - :meth:`~structcad.Model.slot`: a sheet with round ends, for the tool of a cut.
 
