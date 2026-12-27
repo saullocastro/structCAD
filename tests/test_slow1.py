@@ -130,3 +130,11 @@ def test_nearest_point_of_a_long_edge():
     d = e.distances(X, signed=False).value
     for x, y in zip(X, d):
         assert y == pytest.approx(np.sqrt(((C - x)**2).sum(1).min()), abs=1e-5)
+
+
+@pytest.mark.parametrize("turns", [3, 5, 15])
+def test_coil_that_crosses_itself(turns):
+    """Wire of diameter 1 with pitch 0.9: refused at every length. The search saw only one end of the long faces, and 5 and 15 turns were accepted."""
+    m = sc.Model()
+    with pytest.raises(ValueError, match="crosses itself"):
+        m.sweep(m.circle(.5, (5, 0, 0), normal=(0, 1, 0)), m.helix(5, pitch=.9, turns=turns))
