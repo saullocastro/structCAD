@@ -7699,13 +7699,17 @@ class Model:
         edges, verts = self._m.thin_contacts(r)
         if not edges and not verts:
             # a ball on a plate touches it inside of a face, where no vertex is: only looked for between small parts that stayed apart although their boxes meet
-            if r.n_solids == sum(s._b.n_solids for s in shapes) and len(shapes) < 5 and all(s._b.n_solids for s in shapes) and len(self._m.entities(r)[0]) < 200:
+            if 1 < r.n_solids <= 12 and len(self._m.entities(r)[0]) < 200:
                 size = 1e-7 * self._size(r)
-                boxes = [self._m.bbox(s._b) for s in shapes]
-                for i, a in enumerate(shapes):
-                    for b, q in zip(shapes[i + 1:], boxes[i + 1:]):
-                        if (_np.array(boxes[i][0]) <= _np.array(q[1]) + size).all() and (_np.array(q[0]) <= _np.array(boxes[i][1]) + size).all() and (d := a.distance(b)).value <= size:
-                            _warn(f"the union touches only in a point or along a line at {_place(d.points[0])}: nothing is carried over there, and the parts stay separate solids. Let them overlap, or use fragment() or an Assembly if they are meant to stay apart")
+                parts = Shape(self, r).solids
+                boxes = [_np.array(self._m.bbox(s._b)) for s in parts]
+                for i, a in enumerate(parts):
+                    for b, q in zip(parts[i + 1:], boxes[i + 1:]):
+                        if (boxes[i][0] <= q[1] + size).all() and (q[0] <= boxes[i][1] + size).all() and (d := a.distance(b)).value <= size:
+                            x = d.points[0]
+                            if any(sum(p.distance(self.point(x)).value <= size for p in s.solids) > 1 for s in shapes if s._b.n_solids > 1):
+                                continue                                # they touched before
+                            _warn(f"the union touches only in a point or along a line at {_place(x)}: nothing is carried over there, and the parts stay separate solids. Let them overlap, or use fragment() or an Assembly if they are meant to stay apart")
                             return
             return
         size = 1e-7 * self._size(r)
@@ -7787,6 +7791,12 @@ class Model:
         sides = [w if d is None else w.offset_wire(d, "sharp", n) for d in {"mid": (t / 2, -t / 2)}.get(side, (t, None) if side in ("right", "outside") else (None, -t))]
         if any(len(q.loops) > 1 or self._m.wire_ends(q._b)[1] != closed for q in sides):
             raise ValueError(f"thicken: the wire bends more tightly than the thickness {_val(t):g} allows, or comes closer to itself")
+        # the length of a parallel changes in proportion to its distance (Steiner), as long as none of its pieces is lost
+        plain = lambda k: [w if d is None else w.offset_wire(d * k, "sharp", n) for d in ((t / 2, -t / 2) if side == "mid" else (t, None) if side in ("right", "outside") else (None, -t))]
+        for q, half in zip(sides, plain(.5)):
+            if q is not w:
+                if abs(q.length - 2 * half.length + w.length) > 1e-6 * (w.length + _val(t)):
+                    raise ValueError(f"thicken: the wire bends more tightly than the thickness {_val(t):g} allows, or a piece of it is shorter than the corners beside it need")
         if closed:
             return self.face(*sides)._b
         a, b = ([x for x, _ in self._m.wire_ends(q._b)[0]] for q in sides)

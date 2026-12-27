@@ -122,3 +122,23 @@ def test_unfold_says_that_a_boss_is_not_in_the_blank(z):
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         m.box(60, 40, 2).flange("zmax", 12, 3).unfold()
+
+
+def test_strip_that_would_lose_thickness():
+    """Radius of the wire below half of the thickness: a piece of the parallel is lost."""
+    m = sc.Model()
+    w = m.spline([(0, 0, 0), (5, 4, 0), (10, 0, 0), (15, -4, 0), (20, 0, 0)])
+    assert w.thicken(4).area == pytest.approx(4 * w.length, rel=1e-9)
+    for t in (6, 8):
+        with pytest.raises(ValueError, match="more tightly"):
+            w.thicken(t)
+
+
+def test_ball_on_a_joined_plate_is_named():
+    m = sc.Model()
+    ball = m.sphere(2, center=(5, 5, 12))
+    with pytest.warns(UserWarning, match="touches only"):
+        pair = m.box(10, 10, 10).fuse(m.box(10, 10, 10, origin=(10, 0, 0)), ball)
+    with warnings.catch_warnings():                                     # said once
+        warnings.simplefilter("error")
+        pair.fuse(m.box(2, 2, 2, origin=(18, 8, 9)))
