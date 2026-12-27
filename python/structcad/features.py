@@ -497,13 +497,15 @@ def chamfers(shape, faces=None):
     for f in shape.faces:
         for e in f.edges:
             uses.setdefault(e.index, []).append(f)
-    out, done = [], set()
+    out, done, turned, own = [], set(), None, {f.index: f for f in shape.faces}
     for f in pick:
         if f.index in done:
             continue
         why = None
         if f.type == "cone":
-            q = next(q for q in rounds(shape) if f in q.faces)
+            if turned is None:
+                turned = {g.index: q for q in rounds(shape) for g in q.faces}
+            q = turned[f.index]
             done |= {g.index for g in q.faces}
             a, h = q._slope(), q._height(q.ends[1]) - q._height(q.ends[0])
             r = [q._radius_at(h) for h in q.ends]
@@ -531,7 +533,7 @@ def chamfers(shape, faces=None):
         along = _dot(d, t)
         w = _vsub(d, tuple(along * c for c in t))
         w = sqrt(_dot(w, w))
-        n, n1, n2 = (_outward(shape, g) for g in (f, g1, g2))
+        n, n1, n2 = (_outward(shape, g, own) for g in (f, g1, g2))
         a1, a2 = acos(_dot(n, n1)), acos(_dot(n, n2))
         if not 1e-6 < _val(a1) + _val(a2) < math.pi - 1e-6:                              # its neighbours do not meet at an edge that could have been cut off
             if faces is None:
@@ -543,10 +545,10 @@ def chamfers(shape, faces=None):
     return out
 
 
-def _outward(shape, face):
-    """Outward unit normal of a plane face as an expression."""
+def _outward(shape, face, own=None):
+    """Outward unit normal of a plane face as an expression. own: the faces of the shape by number, if there are many questions."""
     n = _core.surface_def(shape.model._m, face.index)[4]
-    own = next((f for f in shape.faces if f == face), face)
+    own = next((f for f in shape.faces if f == face), face) if own is None else own.get(face.index, face)
     return n if np.dot(_num(n), own.normal) > 0 else tuple(-c for c in n)
 
 

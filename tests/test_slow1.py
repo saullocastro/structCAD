@@ -44,3 +44,35 @@ def test_bent_tube_thickened():
     r = s.thicken(.1)
     assert time.process_time() - t < 2
     assert r.volume == pytest.approx(2 * math.pi * .1 * path.length, rel=1e-9)
+
+
+def test_many_parameters():
+    """Only what depends on a block of eight parameters is integrated with derivatives, by faces and by outlines. Every hole has its own radius and place; closed formulas."""
+    m = sc.Model(h=5.0, w=10.0)
+    n = 21
+    r = [m.param(f"r{i}", 2 + i / n) for i in range(n)]
+    x = [m.param(f"x{i}", 10. * i + 5) for i in range(n)]
+    s = m.box(10 * n, m["w"], m["h"]).cut(*(m.cylinder(r[i], 9, origin=(x[i], 5, -1)) for i in range(n)))
+    q = s.measure()
+    d = dict(zip(m.names, q["d_measure"]))
+    R = [2 + i / n for i in range(n)]
+    A = 100 * n - math.pi * sum(a * a for a in R)
+    assert q["measure"] == pytest.approx(5 * A, rel=1e-12) and d["h"] == pytest.approx(A, rel=1e-12) and d["w"] == pytest.approx(50 * n, rel=1e-12)
+    assert all(d[f"r{i}"] == pytest.approx(-10 * math.pi * R[i], rel=1e-11) and abs(d[f"x{i}"]) < 1e-9 for i in range(n))
+    c = dict(zip(m.names, q["d_centroid"][0] if len(q["d_centroid"]) == 3 else q["d_centroid"].T[0]))
+    assert all(c[f"x{i}"] == pytest.approx(-math.pi * R[i]**2 / A, rel=1e-10) for i in range(n))
+    a = dict(zip(m.names, s.measure(2)["d_measure"]))
+    assert all(a[f"r{i}"] == pytest.approx(2 * math.pi * 5 - 4 * math.pi * R[i], rel=1e-10) for i in range(n))
+    v = s.edges[0].vertices[0].expr                          # a shape that is measured on another one
+    b = m.box(1, 1, sc.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) + 1).measure()
+    assert abs(b["d_measure"]).max() < 1 + 1e-12
+
+
+def test_many_chamfers_recognised():
+    """The surfaces of revolution are looked for once, not once for each chamfer: 0.15 s; 4 s before."""
+    from structcad.features import chamfers
+    m = sc.Model()
+    s = m.box(100, 100, 8).cut(*(m.cylinder(3, 10, origin=(10 * i + 5, 10 * j + 5, -1)) for i in range(10) for j in range(10))).chamfer(.5, lambda e: e.type != "line" and e.midpoint[2] > 7)
+    t = time.process_time()
+    c = chamfers(s)
+    assert len(c) == 100 and time.process_time() - t < 2
