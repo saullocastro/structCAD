@@ -135,3 +135,35 @@ def test_curvature_with_derivatives():
         assert e.curvature == pytest.approx(1 / 3)
         with pytest.raises(ValueError, match="no derivative"):
             e.curvature_expr_at(.3)
+
+
+# ---- a contact stays common when one of the parts changes
+def _common_nodes(r, size=3.0):
+    q = r.mesh(size)
+    c = [np.unique(np.concatenate([np.ravel(x) for x in v])) for v in q._v]
+    return [len(np.intersect1d(a, b)) for a, b in itertools.combinations(c, 2)]
+
+
+def _rod_on_plate(m, turned):
+    s = m.fragment(m.box(20, 20, 2, origin=(-10, 0, -2)), m.cylinder(3, 20, origin=(0, 0, 3), axis=(0, 1, 0)))
+    return s.rotate(.7, (1, 2, 3)) if turned else s
+
+
+@pytest.mark.parametrize("turned", [False, True])
+def test_contact_is_kept_by_cuts_and_chamfers(turned):
+    """The line of contact was taken for a seam inside of one face when the part on its other side was cut, and a chamfer made it shorter on one part only."""
+    turn = lambda s: s.rotate(.7, (1, 2, 3)) if turned else s
+    for z, high in ((-3, 3), (0, 8)):                                                         # the end of the plate, and that of the rod
+        m = sc.Model()
+        r = _rod_on_plate(m, turned) - turn(m.box(40, 2, high, origin=(-20, 0, z)))
+        assert _shared(r) == pytest.approx(18) and _common_nodes(r)[0] >= 7 and not r.check()
+    m = sc.Model(d=.5)
+    r = _rod_on_plate(m, turned).chamfer(m["d"], lambda e: e.type != "line")
+    assert _shared(r) == pytest.approx(19) and _common_nodes(r)[0] >= 7 and not r.check()
+    assert _shared(r.rebuild(d=1.0)) == pytest.approx(18)
+    assert r.volume == pytest.approx(800 + math.pi * (9 * 19 + 2 * (9 * .5 - 3 * .25 + .5**3 / 3)), rel=1e-10)
+    s = turn(m.fragment(m.box(5, 5, 5), m.box(5, 5, 5, origin=(5, 0, 5))))                 # blocks with one common edge
+    edge = next(e for e in s.edges if len(e.faces) == 4)
+    ends = [v.index for v in edge.vertices]
+    q = s.chamfer(.5, [e for e in s.solids[0].edges if e != edge and any(v.index == ends[0] for v in e.vertices)][:1])
+    assert _shared(q) in (pytest.approx(4.5), pytest.approx(5)) and not q.check()

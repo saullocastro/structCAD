@@ -132,6 +132,23 @@ def _listed(shape, sel, kind):
     return sel
 
 
+def _touching_again(run):
+    """For an operation that changes solids one by one: a line along which two of them only touch, and which it has made shorter on one, is made a common edge of both again."""
+    @_functools.wraps(run)
+    def op(self, s, *args, **kw):
+        r = run(self, s, *args, **kw)
+        if s._b.n_solids < 2 or not (old := set(self._m.thin_contacts(s._b)[0])):
+            return r
+        b, *info = r if isinstance(r, tuple) else (r,)
+        now, length = set(self._m.thin_contacts(b)[0]), lambda e: sum(self._m.edge_info(i)["length"] for i in e)
+        q = Shape(self, b)
+        if old <= now or length(now - old) >= length(old - now) * (1 - 1e-9) or len(q.solids) < 2 or b.free_faces or b.free_edges:
+            return r
+        b = self._m.boolean_many(q.solids[0]._b, [p._b for p in q.solids[1:]], 3)
+        return (b, *info) if info else b
+    return op
+
+
 def _shapes(what, *parts):
     """Refuse operands that are no shapes, before their parts are looked at."""
     for s in parts:
@@ -8632,6 +8649,7 @@ class Model:
         g = [k * x for x in d]
         return self._m.fillet(s._b, edges, r1 - (g[0] * p[0] + g[1] * p[1] + g[2] * p[2]), g, False, every, [], [], False, joints)
 
+    @_touching_again
     def _chamfer_(self, s, edges, d, d2, angle, on, min_angle=None, chain_angle=None):
         joints = chain_angle or 0.0
         if isinstance(d, dict):
@@ -8751,6 +8769,7 @@ class Model:
             f.tag("#cut")
         return s.cut(t)._b
 
+    @_touching_again
     def _draft_(self, s, angle, faces, o, n, d, other=None):
         if isinstance(o, str) or callable(o):
             sel = [Face(self, i) for i in self._faces(s, o)]
