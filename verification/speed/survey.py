@@ -4,7 +4,7 @@
     python survey.py [words] --old OLD          # OLD: another working copy with its built library; the exit code is 1 if something got slower, needs more memory, or fails now
     python survey.py --missing                  # methods of Model, Shape and FEMesh that no case calls
 
-Options: --jobs N (6 processes), --limit S (10: seconds for one call), --spend S (0.25: a call is repeated until its runs took so long together), --over Q (1.5),
+Options: --jobs N (6 processes), --limit S (10: seconds for one call), --spend S (0.2: a call is repeated until its runs took so long together), --over Q (1.5),
 --sizes K (only the K smallest sizes of each case), --json FILE (all numbers). words: only cases whose topic or name contains one of them.
 
 bench.py measures few tasks well and compares them with OCCT; this survey is wide and coarse. Each run is a fork of a process that has the prepared parts, so it starts
@@ -16,7 +16,6 @@ import math
 import os
 import queue
 import re
-import resource
 import select
 import subprocess
 import sys
@@ -87,6 +86,8 @@ def worker(root):
         return os.waitpid(p, 0)[1]
 
     def run(g):
+        import resource                                      # not on Windows, as the forks
+
         def once():
             peak = lambda: resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024   # begins at the present size in a new fork
             m, t = peak(), time.process_time()
@@ -165,7 +166,7 @@ def measure(slots, key, n, limit, spend, least=2):
             used[i] += a["t"]
             r.update(t=min(a["t"], r["t"] or 1e9), m=min(a["m"], r["m"] if r["m"] is not None else 1e9), v=a["v"], tol=a["tol"])
         count += 1
-        if all(r["error"] for r in R) or max(used) > 4 * spend and count >= 1 and least == 2:
+        if all(r["error"] for r in R) or max(used) > 2 * spend and count >= 1 and least == 2:
             break
     for s, k in zip(slots, ready):
         if k and s.p:
@@ -281,7 +282,7 @@ if __name__ == "__main__":
     p.add_argument("--old")
     p.add_argument("--jobs", type=int, default=6)
     p.add_argument("--limit", type=float, default=10.)
-    p.add_argument("--spend", type=float, default=.25)
+    p.add_argument("--spend", type=float, default=.2)
     p.add_argument("--over", type=float, default=1.5)
     p.add_argument("--sizes", type=int, default=3)
     p.add_argument("--json")

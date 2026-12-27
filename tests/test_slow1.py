@@ -112,6 +112,11 @@ def test_coils_checked():
     a = _coil(m, 3, 3.0)                                    # the turns of two coils are nearer to each other by the cosine of the slope, 0.995, than their shift
     assert m.collect(a, a.translate(0, 0, .95)).check() and not m.collect(a, a.translate(0, 0, 1.02)).check()
     assert a.interferes(a.translate(0, 0, .95)) and not a.interferes(a.translate(0, 0, 1.02))
+    b = _coil(m, 80)
+    assert b.interferes(b.translate(0, 5.5, .1))            # the centre lines come to 0.27 of each other: far less than the wire, and only at a few turns
+    c = _coil(m, 15)
+    d = m.collect(c, c.translate(0, 0, .9)).check()         # each of the two halves of a wire with each of the other one
+    assert len({tuple(str(f) for f in x.entities) for x in d if all(f.type == "nurbs" for f in x.entities)}) == 4
 
 
 def test_nearest_point_of_a_long_edge():
