@@ -49,7 +49,7 @@ def test_blade_across_a_hub_fillet(blades, r):
         assert not s.check()
 
 
-@pytest.mark.parametrize("end, r", [("blunt", .6), ("blunt", 2), ("round", .1), ("round", 2)])
+@pytest.mark.parametrize("end, r", [("blunt", .6), ("blunt", 2), ("round", .1), ("round", 1), ("round", 1.35), ("round", 1.75), ("round", 2), ("round", 3)])
 def test_thick_trailing_edge(end, r):
     """The two sides of one wall go on past a trailing edge and cross each other there: each end needs its own."""
     x = (1 - np.cos(np.linspace(0, np.pi, 14))) / 2
