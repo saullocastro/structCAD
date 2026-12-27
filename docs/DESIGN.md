@@ -88,6 +88,9 @@ Topology of the mesh is frozen; node positions are a differentiable map X(p):
 * solid node: X = X_0 + harmonic extension of the boundary displacement.
 dX/dp is the exact derivative of this map, so it can be checked by finite differences of `mesh.morph(p)`.
 Forward (dX/dp) and adjoint (dJ/dX -> dJ/dp) products are both provided.
+*Sides of a curved edge* (`Mesher::bends`, audit6). A face is divided inside of the straight sides of its edges. A half circle on one side is its diameter, and nodes of the face beside a rim smaller than `min_size` lay beyond
+the rim. So an edge has a side for every 120 degrees at least. Triangles of sheets are compared with the normals of the chart before they get their nodes, which costs less than can be measured; those of tetrahedra need no such look, as the
+volume of each is known.
 
 ### Sizes from the curvature, quadrilaterals and equal sides (`src/mesh.cpp`)
 * `least(f)` limits the size that follows from the curvature, not the one that the user gives. The limit depends on the area of the face, because a tenth of the size alone
