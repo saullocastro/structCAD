@@ -1665,10 +1665,10 @@ Examples:
   [0.0, 1.0, 0.0]
 
 ### Shape.extend(start=None, end=None, natural=False)
-Lengthen an open planar wire at its ends.
+Lengthen an open wire at its ends.
 Parameters:
   start, end : float, Expr or Shape, optional
-      Length to add, or a wire in the same plane to reach. Default: the end stays.
+      Length to add, or a wire in the same plane to reach. Default: the end stays. With lengths the wire may be a curve in space, such as a helix.
   natural : bool, optional
       Arcs go on as circles; otherwise, and for other curves, a tangent line is added. Lines get longer in both cases.
 Returns:
@@ -1683,6 +1683,10 @@ Examples:
   >>> w = m.line((0, 0, 0), (1, 0, 0)).extend(end=m.line((3, -1, 0), (3, 1, 0)))
   >>> round(w.length, 9)
   3.0
+  A torsion spring with two straight legs:
+  >>> spring = m.sweep(1.5, m.helix(12, pitch=5, turns=4).extend(40, 40))
+  >>> len(spring.solids)
+  1
 
 ### Shape.outline(edges=None)
 Wire of the free edges of a sheet: those with a single face.
@@ -1739,7 +1743,7 @@ Parameters:
       selects. Edges without a rule stay as they are, and `edges` is left out.
   edges : list of Edge, str or callable, optional
       Edges, a tag, or a rule ``edge -> bool``; tags and rules are evaluated again by `rebuild`. A tag selects the edges that have it and
-      those around the faces that have it. Tags and rules leave out smooth edges and seams, a list is taken as it is. Default: all sharp edges.
+      those around the faces that have it, and ``"zmax & ymax"`` the edges that belong to both tags. Tags and rules leave out smooth edges and seams, a list is taken as it is. Default: all sharp edges.
   between : tuple of points, optional
       Variable radius. Two points p1, p2: the radius changes linearly from r1 to r2 along the direction from p1 to p2; the
       points can lie anywhere. Three or more points: they lie on the edges, with one at every end and at every corner where
@@ -1797,7 +1801,7 @@ Parameters:
       with the rules of `fillet`; the other options are left out then, except `min_angle`.
   edges : list of Edge, str or callable, optional
       Edges, a tag, or a rule ``edge -> bool``; tags and rules are evaluated again by `rebuild`. A tag selects the edges that have it and
-      those around the faces that have it. Tags and rules leave out smooth edges and seams, a list is taken as it is. Default: all sharp edges.
+      those around the faces that have it, and ``"zmax & ymax"`` the edges that belong to both tags. Tags and rules leave out smooth edges and seams, a list is taken as it is. Default: all sharp edges.
   length2 : float or Expr, optional
       Distance on the other face. Default: `length`.
   angle : float or Expr, optional
@@ -2287,7 +2291,7 @@ Examples:
   >>> tray = m.box(200, 120, m["t"]).flange("zmax", 30, m["r"], inside=True, gap=0.5)
   >>> print(len(tray.solids), [round(float(b - a), 9) for a, b in zip(*tray.bbox)])
   1 [200.0, 120.0, 30.0]
-  >>> hem = m.box(100, 40, 1).flange(lambda e: "ymax" in e.tags or e.midpoint[1] == 40 and e.midpoint[2] == 1, 8, 0.5, sc.rad(180), measure="flat")
+  >>> hem = m.box(100, 40, 1).flange("zmax & ymax", 8, 0.5, sc.rad(180), measure="flat")
 
 ### Shape.joggle(depth, length, radius, origin, axis)
 Step to the side in a sheet or a profile, for example over the edge of another part.
