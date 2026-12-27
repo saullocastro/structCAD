@@ -114,11 +114,11 @@ def thicken_parts(model, s, t):
     done = {}
     for edges in ends.values():
         star = frozenset().union(*(use[e] for e in edges))
-        if len(star) == len(faces):                 # the sheet itself, which failed before
-            return None
         if star in todo or star in done:
             continue
         try:
+            if len(star) == len(faces):
+                raise ValueError("the sheet itself, which failed before")          # else it would be tried again without end
             done[star] = thick(star)
         except (ValueError, RuntimeError):
             rest = frozenset(i for i in star if not any(use[e] == {i} for e in edges & free))
@@ -127,6 +127,8 @@ def thicken_parts(model, s, t):
             todo.add(rest)
     for g in sorted(todo, key=len, reverse=True):
         if not any(g <= k for k in done):
+            if len(g) == len(faces):
+                return None
             done[g] = thick(g)
     parts = sorted(done.items(), key=lambda q: (-len(q[0]), sorted(q[0])))
     r = parts[0][1]
