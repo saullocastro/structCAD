@@ -419,6 +419,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../welds.html">
+    Weld seams
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_first_part.html">
     A first part: plate with a hole
   </a>
@@ -587,6 +594,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_cam.html">
+    A cam: how small may its radius of curvature be?
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_design_loop.html">
     A design loop: the lightest lug for a given load
   </a>
@@ -603,6 +617,13 @@
 <li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_gearbox.html">
     A planetary gearbox: will the teeth jam?
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_gearbox_shaft.html">
+    A gearbox shaft: does it go together, and does it run smoothly?
   </a>
 </li>
 
@@ -638,6 +659,13 @@
 <li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_tank.html">
     A launcher tank: how flat may the dome be?
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_welded_bracket.html">
+    A welded bracket: how thick must the seams be?
   </a>
 </li>
 
@@ -1088,6 +1116,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../welds.html">
+    Weld seams
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/ex_first_part.html">
     A first part: plate with a hole
   </a>
@@ -1256,6 +1291,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/show_cam.html">
+    A cam: how small may its radius of curvature be?
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/show_design_loop.html">
     A design loop: the lightest lug for a given load
   </a>
@@ -1272,6 +1314,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/show_gearbox.html">
     A planetary gearbox: will the teeth jam?
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/show_gearbox_shaft.html">
+    A gearbox shaft: does it go together, and does it run smoothly?
   </a>
 </li>
 
@@ -1307,6 +1356,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/show_tank.html">
     A launcher tank: how flat may the dome be?
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/show_welded_bracket.html">
+    A welded bracket: how thick must the seams be?
   </a>
 </li>
 
@@ -1926,7 +1982,9 @@ loft is refused. A section that is a point or an edge becomes pieces of zero len
 give an <code class="docutils literal notranslate"><span class="pre">Apex</span></code> surface. Across the sections <code class="docutils literal notranslate"><span class="pre">Across</span></code> (<code class="docutils literal notranslate"><span class="pre">src/interp.hpp</span></code>) solves the C2 cubic spline with free, given or periodic ends in expressions.
 Slopes tangent to a neighbour are fields along the edge: in the tangent plane of the face, and at a corner along the line that both tangent
 planes share.</p>
-<p>A closed spline is only C1 where its two parts join. If the joints of two sections lie at different shares of the length, the loft has a small corner there, and no fillet
+<p>A closed spline is the periodic cubic one (<code class="docutils literal notranslate"><span class="pre">Across</span></code> in <code class="docutils literal notranslate"><span class="pre">src/interp.hpp</span></code>, the cyclic system that closed lofts and sweeps use): C2 at every point. Its slopes at two points give the two
+edges, each interpolated between them, which is the same curve with simple knots. Until December 2026 the slopes there were central differences: a jump of curvature, and 5e-4 of the volume
+of a cam. If the joints of two sections lie at different shares of the length, the loft has a small corner there, and no fillet
 crosses it. <code class="docutils literal notranslate"><span class="pre">align_joints</span></code> divides the parts of the other sections at the share of the first one.</p>
 <p>Angles of circle points are measured from their stored value (<code class="docutils literal notranslate"><span class="pre">angle_on</span></code>), not by a bare atan2: a half circle lies on its cut, where building
 and evaluating could take different branches and give wrong derivatives.</p>
@@ -2681,8 +2739,14 @@ second search: their section is narrower than the pitch.</p>
 <section id="sheets-that-meet-long-threads-and-lines-of-contact-offset-cpp-distance-cpp-reshape-cpp">
 <h2>Sheets that meet, long threads and lines of contact (<code class="docutils literal notranslate"><span class="pre">offset.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">distance.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">reshape.cpp</span></code>)<a class="headerlink" href="#sheets-that-meet-long-threads-and-lines-of-contact-offset-cpp-distance-cpp-reshape-cpp" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">thicken</span></code> tests its result: walls that would cross themselves (<code class="docutils literal notranslate"><span class="pre">meets_itself</span></code>) and pairs of faces that cross (<code class="docutils literal notranslate"><span class="pre">crossed</span></code>). Most pairs are proven apart without a search: by the sides of planes and cylinders, by triangles with
-their deviation (<code class="docutils literal notranslate"><span class="pre">aside</span></code>), for gentle splines by the bound of their normals (<code class="docutils literal notranslate"><span class="pre">keeps_off</span></code>). The rest goes to the search of <code class="docutils literal notranslate"><span class="pre">defects</span></code>. If the direct way fails, the sheet is thickened face by face and united. The gap of <code class="docutils literal notranslate"><span class="pre">flange</span></code> is that
+their deviation (<code class="docutils literal notranslate"><span class="pre">aside</span></code>), for splines by blocks (<code class="docutils literal notranslate"><span class="pre">blocks.cpp</span></code>, below). Only the blocks without a proof go to the search of <code class="docutils literal notranslate"><span class="pre">defects</span></code>. If the direct way fails, the sheet is thickened face by face and united. The gap of <code class="docutils literal notranslate"><span class="pre">flange</span></code> is that
 of the middle surface; with <code class="docutils literal notranslate"><span class="pre">thickness</span></code> the plane of the mitre moves back by the share of the thickness that leans over it (<code class="docutils literal notranslate"><span class="pre">_lean</span></code>).</p>
+<p>The deviation of the triangles of a wing skin was bounded by 0.15 with a thickness of .003, so triangles prove nothing there, and the search compared them all (22 s, 2.1 GB). <code class="docutils literal notranslate"><span class="pre">blocks_apart</span></code> divides the charts of both faces instead. A block
+lies in the hull of its control points, cut out of the Bezier patches, and its normals in a cone from the control vectors of both derivatives, which bounds the offset of a spline as well as the spline itself. A pair of blocks is done if a
+plane along the axes of one of them is between both. Two sides of one sheet are also done for a block whose normals and derivatives change little: the way from one side to the other goes along the normals, a path in the chart goes along the
+tangents, and <code class="docutils literal notranslate"><span class="pre">blocks.cpp</span></code> has the inequality that excludes both at once. A block is cut where the bend is large or where the other block overlaps the least of it, so blocks along a corner stay long. Blocks outside the outline are dropped (<code class="docutils literal notranslate"><span class="pre">Trim</span></code>),
+and next to a common corner, where no plane is between the faces, the triangles have to cross. What is left after 40 000 pairs is open: <code class="docutils literal notranslate"><span class="pre">crossings</span></code> gets these blocks and looks at no other triangles, and it holds at most some 8 million
+candidates at a time. Checked with 3800 random pairs against meshes: no crossing was called apart.</p>
 <p>Two threads that fit are near each other everywhere, so distance bounds decide nothing. <code class="docutils literal notranslate"><span class="pre">contact</span></code> looks for one point of a part inside of the other, which proves an overlap, before it searches for the place of contact; <code class="docutils literal notranslate"><span class="pre">only_touch</span></code> asks this
 before an intersection of two parts with 1000 control points or more. <code class="docutils literal notranslate"><span class="pre">Assembly</span></code> computes equal pairs once: same parts, same relative position (<code class="docutils literal notranslate"><span class="pre">_alike</span></code>).</p>
 <p><code class="docutils literal notranslate"><span class="pre">reshape.cpp</span></code> closes the hole that a chamfer leaves by dividing its polygon. Without a memo the search was exponential in the turns of a thread beside it. All parts are remembered now, also those that work, near sides are joined first,
@@ -2691,6 +2755,55 @@ and the number of steps is bounded; what lies beyond is refused with a message.<
 now also with each other (<code class="docutils literal notranslate"><span class="pre">sooner</span></code>). So parts that touch along a line stay separate, sound solids, and the union warns. One solid that touches itself keeps its “crowded edge”.</p>
 <p>Drawings: an edge with the tag “bend” between two faces of one plane is a smooth edge for the hidden lines (it was a seam) and goes to the layer BEND. A marked thread gives three quarters of a thin circle in the layer THREAD, if its rim
 is seen from the end where it begins.</p>
+<p>Faults without a word, found by the review audit5:</p>
+<ul class="simple">
+<li><p><strong>Common parts as thin as the tolerance</strong> (<code class="docutils literal notranslate"><span class="pre">mk_boolean_near</span></code>). Corners closer than four times the tolerance (1e-7 of the size) become one. A nut moved by 1e-5 on its bolt has an overlap of about that width: single corners of the strip were joined, and its volume was off by more than itself, also negative, while the
+test of the volumes allows tolerance times area. A common part smaller than ten times this error is computed again with a tenth and a hundredth of the tolerance, until no corners are joined and the volume is larger than its error. If neither settles it, a result below its own error is refused.</p></li>
+<li><p><strong>Seeds of moved splines</strong> (<code class="docutils literal notranslate"><span class="pre">seeds</span></code> in <code class="docutils literal notranslate"><span class="pre">geom.cpp</span></code>) lie on the moved surface. They lay on the surface it was made from; for a spiral thicker on one side than half its pitch the next turn is nearer there, and the outline was found on the wrong turn.</p></li>
+<li><p><strong>A sheet that comes back to its own end.</strong> <code class="docutils literal notranslate"><span class="pre">crossed</span></code> leaves out faces with a common edge, but a spiral can run through the wall at its own free edge. The wall consists of lines along the normals: each is cut with both sides of the sheet by itself, at the points of the edge and halfway between them.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">thicken_parts</span></code> counts the whole sheet as a corner that failed: it called itself with the same sheet until Python’s limit of recursion, minutes for splines.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">check()</span></code> calls it “faces touch” where two faces of sheets have one tangent plane and stay on one side of each other. <code class="docutils literal notranslate"><span class="pre">fragment</span></code> makes no common edge there.</p></li>
+</ul>
+</section>
+<section id="weld-seams-welds-py">
+<h2>Weld seams (<code class="docutils literal notranslate"><span class="pre">welds.py</span></code>)<a class="headerlink" href="#weld-seams-welds-py" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><em>Fillet welds</em> are what <code class="docutils literal notranslate"><span class="pre">chamfer</span></code> adds in a concave edge of the united parts, cut out again with the parts, so mitres, tubes and saddles need no code of their own. The throat over the leg is cos(angle in air / 2), an
+expression of the normals; edges are chamfered together only if this factor has equal values <em>and</em> derivatives (<code class="docutils literal notranslate"><span class="pre">_speeds</span></code>), as a web that is square only now opens on one side and closes on the other.</p></li>
+<li><p><em>Pieces</em> are the common part of a bead and a window along a <code class="docutils literal notranslate"><span class="pre">Run</span></code>: a line, or the arcs of one circle. Their number is constant in the recipe and changes at a rebuild only.</p></li>
+<li><p><em>Butt welds</em> are an outline in the plane across the joint, extruded or revolved. The outline is measured from the end face that is not cut (HV) or from the middle of the gap. Without a gap the two halves of an X are two solids.</p></li>
+<li><p><em>One throat, different legs</em> (December 2026): below a web that leans, the bead across has another leg than those at the sides, and <code class="docutils literal notranslate"><span class="pre">chamfer</span></code> refuses that at a corner with concave edges. Each bead is made by itself and ends at
+the face of the web. The mitre is what the two triangular prisms, made longer than the corner, have in common: outside of both faces of the web, over the wall, under both beads. With equal legs this is the volume of the
+chamfer to rounding. Faces that are not plane are refused there.</p></li>
+<li><p><em>Pieces</em> on a straight run between plane faces are prisms, and their legs must lie on the faces. A run goes on over edges in one line, as behind a butt weld. A whole seam is a prism as well where the chamfer finds no face to end
+on: a wide plate that ends on a narrow web.</p></li>
+</ul>
+</section>
+<section id="touching-parts-and-tags-of-edges-in-booleans-boolean-cpp-showcase3">
+<h2>Touching parts and tags of edges in Booleans (<code class="docutils literal notranslate"><span class="pre">boolean.cpp</span></code>, showcase3)<a class="headerlink" href="#touching-parts-and-tags-of-edges-in-booleans-boolean-cpp-showcase3" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><em>Tags.</em> Two edges on one place become one piece, which has the tags of both. If that piece is an edge of an operand, a copy takes its place, because the operand and its other uses keep their tags.</p></li>
+<li><p><em>Parts of one operand that touch</em> share no vertex on an edge that passes through the contact. If this vertex lies on the other operand, the edge is divided there at the start; before, the crossing got a second vertex on the
+same place. And where the curves on a face kiss, an edge that was whole until then is replaced by its pieces; before, the outline held both. Both ended in “inconsistent loops in face splitting”.</p></li>
+</ul>
+</section>
+<section id="details-by-name-details-py">
+<h2>Details by name (<code class="docutils literal notranslate"><span class="pre">details.py</span></code>)<a class="headerlink" href="#details-by-name-details-py" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><em>Tables</em> hold only numbers that two open sources give; the docstrings name them. Two of them could be tested against themselves: the height g of an undercut F follows from its radius, its depth in the shoulder and 8 degrees
+for all twelve sizes, and the depths of centre holes B are those of A and the height of the chamfer.</p></li>
+<li><p><em>Undercuts</em> are one revolved outline, lines and one arc; form E touches the shoulder. The places just beside its ends are classified, so a low shoulder or a short seat is refused, not cut to a sliver.</p></li>
+<li><p><em>O-rings</em>: the number of the ring is checked by the diameter on which it sits, and the refusal lists the ones that fit.</p></li>
+</ul>
+</section>
+<section id="involute-splines-toothed-py">
+<h2>Involute splines (<code class="docutils literal notranslate"><span class="pre">toothed.py</span></code>)<a class="headerlink" href="#involute-splines-toothed-py" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p>The flank is one Bezier curve of degree 9 through the involute at Chebyshev places of the angle of roll. The curve is smooth in this angle also at the base circle, where it is not in its length, so an interpolation by chords
+would be poor there. The factors are constant: the control points depend on module, diameter and clearance as the points do.</p></li>
+<li><p>A fillet circle of the radius q has its centre on the involute parallel to the flank, which is the same involute begun q / r_b farther round the base circle. At the root it touches the flank q before its own length of roll,
+at the tip q after it. If that is below the base circle, it touches the line to the axis. No equation has to be solved.</p></li>
+</ul>
 </section>
 </section>
 
@@ -2802,6 +2915,10 @@ is seen from the end where it begins.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#sheet-metal-threads-and-details-bending-py-threads-py-details-py">Sheet metal, threads and details (<code class="docutils literal notranslate"><span class="pre">bending.py</span></code>, <code class="docutils literal notranslate"><span class="pre">threads.py</span></code>, <code class="docutils literal notranslate"><span class="pre">details.py</span></code>)</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#tools-that-pass-through-the-air-review-audit4">Tools that pass through the air (review audit4)</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#sheets-that-meet-long-threads-and-lines-of-contact-offset-cpp-distance-cpp-reshape-cpp">Sheets that meet, long threads and lines of contact (<code class="docutils literal notranslate"><span class="pre">offset.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">distance.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">reshape.cpp</span></code>)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#weld-seams-welds-py">Weld seams (<code class="docutils literal notranslate"><span class="pre">welds.py</span></code>)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#touching-parts-and-tags-of-edges-in-booleans-boolean-cpp-showcase3">Touching parts and tags of edges in Booleans (<code class="docutils literal notranslate"><span class="pre">boolean.cpp</span></code>, showcase3)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#details-by-name-details-py">Details by name (<code class="docutils literal notranslate"><span class="pre">details.py</span></code>)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#involute-splines-toothed-py">Involute splines (<code class="docutils literal notranslate"><span class="pre">toothed.py</span></code>)</a></li>
 </ul>
   </nav></div>
 

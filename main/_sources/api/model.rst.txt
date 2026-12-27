@@ -75,6 +75,7 @@ Planar faces
     Model.rect
     Model.disk
     Model.slot
+    Model.involute_spline
 
 .. automethod:: Model.face
 .. automethod:: Model.polygon
@@ -82,6 +83,8 @@ Planar faces
 .. automethod:: Model.disk
 
 .. automethod:: Model.slot
+
+.. automethod:: Model.involute_spline
 
 Curved surfaces
 ---------------

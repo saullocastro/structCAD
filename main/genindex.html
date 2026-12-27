@@ -417,6 +417,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="welds.html">
+    Weld seams
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="notebooks/ex_first_part.html">
     A first part: plate with a hole
   </a>
@@ -585,6 +592,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="notebooks/show_cam.html">
+    A cam: how small may its radius of curvature be?
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="notebooks/show_design_loop.html">
     A design loop: the lightest lug for a given load
   </a>
@@ -601,6 +615,13 @@
 <li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="notebooks/show_gearbox.html">
     A planetary gearbox: will the teeth jam?
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="notebooks/show_gearbox_shaft.html">
+    A gearbox shaft: does it go together, and does it run smoothly?
   </a>
 </li>
 
@@ -636,6 +657,13 @@
 <li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="notebooks/show_tank.html">
     A launcher tank: how flat may the dome be?
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="notebooks/show_welded_bracket.html">
+    A welded bracket: how thick must the seams be?
   </a>
 </li>
 
@@ -1084,6 +1112,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="welds.html">
+    Weld seams
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="notebooks/ex_first_part.html">
     A first part: plate with a hole
   </a>
@@ -1252,6 +1287,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="notebooks/show_cam.html">
+    A cam: how small may its radius of curvature be?
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="notebooks/show_design_loop.html">
     A design loop: the lightest lug for a given load
   </a>
@@ -1268,6 +1310,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="notebooks/show_gearbox.html">
     A planetary gearbox: will the teeth jam?
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="notebooks/show_gearbox_shaft.html">
+    A gearbox shaft: does it go together, and does it run smoothly?
   </a>
 </li>
 
@@ -1303,6 +1352,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="notebooks/show_tank.html">
     A launcher tank: how flat may the dome be?
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="notebooks/show_welded_bracket.html">
+    A welded bracket: how thick must the seams be?
   </a>
 </li>
 
@@ -1603,6 +1659,8 @@
 </li>
       <li><a href="api/mesh_in.html#structcad.mesh_in.build">build() (in module structcad.mesh_in)</a>
 </li>
+      <li><a href="api/shape.html#structcad.api.Shape.butt_weld">butt_weld() (structcad.api.Shape method)</a>
+</li>
   </ul></td>
 </tr></table>
 
@@ -1614,6 +1672,8 @@
       <li><a href="api/model.html#structcad.api.Model.cells">cells() (structcad.api.Model method)</a>
 </li>
       <li><a href="api/mesh.html#structcad.mesh.FEMesh.cells_of">cells_of() (structcad.mesh.FEMesh method)</a>
+</li>
+      <li><a href="api/shape.html#structcad.api.Shape.center_hole">center_hole() (structcad.api.Shape method)</a>
 </li>
       <li><a href="api/drawing.html#structcad.drawing.View.center_line">center_line() (structcad.drawing.View method)</a>
 </li>
@@ -1971,6 +2031,8 @@
 </li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api/shape.html#structcad.api.Shape.fillet_weld">fillet_weld() (structcad.api.Shape method)</a>
+</li>
       <li><a href="api/step_in.html#structcad.step_in.Step.find">find() (structcad.step_in.Step method)</a>
 </li>
       <li><a href="api/drawing.html#structcad.drawing.View.finish">finish() (structcad.drawing.View method)</a>
@@ -2109,15 +2171,17 @@
 </li>
       <li><a href="api/iges_in.html#structcad.iges_in.Iges.inside">inside() (structcad.iges_in.Iges method)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/deformed.html#structcad.deformed.NodalField.integral">integral() (structcad.deformed.NodalField method)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/splines.html#structcad.splines.Quadrature.integrate">integrate() (structcad.splines.Quadrature method)</a>
 </li>
       <li><a href="api/assembly.html#structcad.assembly.Product.interference">interference() (structcad.assembly.Product method)</a>
 </li>
       <li><a href="api/shape.html#structcad.api.Shape.interferes">interferes() (structcad.api.Shape method)</a>
+</li>
+      <li><a href="api/model.html#structcad.api.Model.involute_spline">involute_spline() (structcad.api.Model method)</a>
 </li>
       <li><a href="api/expressions.html#structcad.Expr.is_constant">is_constant (structcad.Expr property)</a>
 </li>
@@ -2413,6 +2477,8 @@
       <li><a href="api/step_in.html#structcad.step_in.Step.one">one() (structcad.step_in.Step method)</a>
 </li>
       <li><a href="api/drawing.html#structcad.drawing.View.ordinate">ordinate() (structcad.drawing.View method)</a>
+</li>
+      <li><a href="api/shape.html#structcad.api.Shape.oring_groove">oring_groove() (structcad.api.Shape method)</a>
 </li>
       <li><a href="api/shape.html#structcad.api.Shape.outline">outline() (structcad.api.Shape method)</a>
 
@@ -3085,6 +3151,8 @@
 <h2 id="U">U</h2>
 <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api/shape.html#structcad.api.Shape.undercut">undercut() (structcad.api.Shape method)</a>
+</li>
       <li><a href="api/fit.html#structcad.fit.Fit.undetermined">undetermined (structcad.fit.Fit property)</a>
 </li>
       <li><a href="api/shape.html#structcad.api.Shape.unfold">unfold() (structcad.api.Shape method)</a>
@@ -3162,6 +3230,8 @@
       <li><a href="api/model.html#structcad.api.Model.wedge">wedge() (structcad.api.Model method)</a>
 </li>
       <li><a href="api/drawing.html#structcad.drawing.View.weld">weld() (structcad.drawing.View method)</a>
+</li>
+      <li><a href="api/shape.html#structcad.api.Shape.weld_line">weld_line() (structcad.api.Shape method)</a>
 </li>
       <li><a href="api/iges_in.html#structcad.iges_in.Iges.whole">whole() (structcad.iges_in.Iges method)</a>
 </li>

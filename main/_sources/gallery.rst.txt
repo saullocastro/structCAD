@@ -135,3 +135,39 @@ The lightest lug
     :target: notebooks/show_design_loop.html
 
 A standard optimiser with exact derivatives takes a lug from 209 to 172 g, a tenth of a second for each step. A grid of 125 lugs built anew confirms the case of two parameters. :doc:`Read the notebook <notebooks/show_design_loop>`.
+
+
+Welded bracket
+--------------
+
+.. image:: gallery/show_welded_bracket.webp
+    :alt: Welded bracket
+    :width: 100%
+    :class: dark-light
+    :target: notebooks/show_welded_bracket.html
+
+Beads with mitred corners, stitches and a butt weld are solids of their own, and the same seam is a line on sheets. The rule of the design code asks for a throat of 3.1 mm; the mesh asks for 3.6 mm on a stiff wall plate and 7 mm on a thin one. :doc:`Read the notebook <notebooks/show_welded_bracket>`.
+
+
+Gearbox shaft
+-------------
+
+.. image:: gallery/show_gearbox_shaft.webp
+    :alt: Gearbox shaft
+    :width: 100%
+    :class: dark-light
+    :target: notebooks/show_gearbox_shaft.html
+
+Centre holes, undercuts, a keyway, ring grooves and an involute spline come by the names of their standards. The seven parts go together without an overlap, and exact derivatives give the depth of the hole that balances the rotor in one step. :doc:`Read the notebook <notebooks/show_gearbox_shaft>`.
+
+
+Cam
+---
+
+.. image:: gallery/show_cam.webp
+    :alt: Cam
+    :width: 100%
+    :class: dark-light
+    :target: notebooks/show_cam.html
+
+The curvature of a closed spline has no jump, and its exact derivatives for the design points make the smallest radius half as large again in three steps, with the same lift. :doc:`Read the notebook <notebooks/show_cam>`.

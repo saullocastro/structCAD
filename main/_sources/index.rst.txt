@@ -125,6 +125,7 @@ Worked examples
     gallery
     five_parts
     sheet_metal_and_details
+    welds
     notebooks/ex_first_part
     notebooks/ex_meshes
     notebooks/ex_quads_and_hexahedra

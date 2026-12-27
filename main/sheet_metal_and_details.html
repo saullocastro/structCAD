@@ -54,7 +54,7 @@
     <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
-    <link rel="next" title="A first part: plate with a hole" href="notebooks/ex_first_part.html" />
+    <link rel="next" title="Weld seams" href="welds.html" />
     <link rel="prev" title="Five parts from a drawing" href="five_parts.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
@@ -422,6 +422,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="welds.html">
+    Weld seams
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="notebooks/ex_first_part.html">
     A first part: plate with a hole
   </a>
@@ -590,6 +597,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="notebooks/show_cam.html">
+    A cam: how small may its radius of curvature be?
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="notebooks/show_design_loop.html">
     A design loop: the lightest lug for a given load
   </a>
@@ -606,6 +620,13 @@
 <li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="notebooks/show_gearbox.html">
     A planetary gearbox: will the teeth jam?
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="notebooks/show_gearbox_shaft.html">
+    A gearbox shaft: does it go together, and does it run smoothly?
   </a>
 </li>
 
@@ -641,6 +662,13 @@
 <li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="notebooks/show_tank.html">
     A launcher tank: how flat may the dome be?
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="notebooks/show_welded_bracket.html">
+    A welded bracket: how thick must the seams be?
   </a>
 </li>
 
@@ -1091,6 +1119,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="welds.html">
+    Weld seams
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="notebooks/ex_first_part.html">
     A first part: plate with a hole
   </a>
@@ -1259,6 +1294,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="notebooks/show_cam.html">
+    A cam: how small may its radius of curvature be?
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="notebooks/show_design_loop.html">
     A design loop: the lightest lug for a given load
   </a>
@@ -1275,6 +1317,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="notebooks/show_gearbox.html">
     A planetary gearbox: will the teeth jam?
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="notebooks/show_gearbox_shaft.html">
+    A gearbox shaft: does it go together, and does it run smoothly?
   </a>
 </li>
 
@@ -1310,6 +1359,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="notebooks/show_tank.html">
     A launcher tank: how flat may the dome be?
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="notebooks/show_welded_bracket.html">
+    A welded bracket: how thick must the seams be?
   </a>
 </li>
 
@@ -1570,18 +1626,40 @@ thread in the same section, only turned. The volume of a thread from end to end 
 </div>
 <p>Real flanks make many small elements. Mark the thread for a mesh, unless the flanks are the question.</p>
 </section>
-<section id="keyways-grooves-for-rings-bolt-circles-slots">
-<h2>Keyways, grooves for rings, bolt circles, slots<a class="headerlink" href="#keyways-grooves-for-rings-bolt-circles-slots" title="Link to this heading">#</a></h2>
+<section id="keyways-grooves-for-rings-centre-holes-undercuts-bolt-circles-slots">
+<h2>Keyways, grooves for rings, centre holes, undercuts, bolt circles, slots<a class="headerlink" href="#keyways-grooves-for-rings-centre-holes-undercuts-bolt-circles-slots" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><code class="xref py py-meth docutils literal notranslate"><span class="pre">keyway()</span></code>: the width and depth of DIN 6885-1 follow from the diameter. A round end that touches the end of the shaft is refused.</p></li>
-<li><p><code class="xref py py-meth docutils literal notranslate"><span class="pre">ring_groove()</span></code>: retaining rings of DIN 471 and DIN 472 by name, O-rings by width and depth. <code class="docutils literal notranslate"><span class="pre">at</span></code> is a point beside the groove; it also says which part of a bore is meant when other grooves divide it.</p></li>
+<li><p><code class="xref py py-meth docutils literal notranslate"><span class="pre">ring_groove()</span></code>: retaining rings of DIN 471 and DIN 472 by name, others by width and depth. <code class="docutils literal notranslate"><span class="pre">at</span></code> is a point beside the groove; it also says which part of a bore is meant when other grooves divide it.</p></li>
+<li><p><code class="xref py py-meth docutils literal notranslate"><span class="pre">oring_groove()</span></code>: static O-rings by their number in AS568, in a shaft, a bore or a face. A ring that would be loose or stretched too far is refused, and the message names those that fit.</p></li>
+<li><p><code class="xref py py-meth docutils literal notranslate"><span class="pre">undercut()</span></code>: forms E and F of DIN 509 at a shoulder, by the diameter or by name.</p></li>
+<li><p><code class="xref py py-meth docutils literal notranslate"><span class="pre">center_hole()</span></code>: forms A, B and R of ISO 6411, as <code class="docutils literal notranslate"><span class="pre">&quot;B4&quot;</span></code>.</p></li>
 <li><p><code class="xref py py-meth docutils literal notranslate"><span class="pre">bolt_circle()</span></code>: clearance holes of ISO 273 by the name of the bolt.</p></li>
+<li><p><code class="xref py py-meth docutils literal notranslate"><span class="pre">involute_spline()</span></code>: the cross-section of a splined shaft or of the hole in its hub, DIN 5480 and ISO 4156 by name.</p></li>
 <li><p><code class="xref py py-meth docutils literal notranslate"><span class="pre">slot()</span></code>: a sheet with round ends, for the tool of a cut.</p></li>
 </ul>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">shaft</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mi">20</span><span class="p">,</span> <span class="mi">100</span><span class="p">)</span><span class="o">.</span><span class="n">keyway</span><span class="p">(</span><span class="s2">"side"</span><span class="p">,</span> <span class="mi">50</span><span class="p">)</span><span class="o">.</span><span class="n">ring_groove</span><span class="p">(</span><span class="s2">"side"</span><span class="p">,</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">92</span><span class="p">),</span> <span class="s2">"DIN 471"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">flange</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mi">55</span><span class="p">,</span> <span class="mi">10</span><span class="p">)</span><span class="o">.</span><span class="n">bolt_circle</span><span class="p">(</span><span class="mi">6</span><span class="p">,</span> <span class="mi">40</span><span class="p">,</span> <span class="s2">"M10"</span><span class="p">,</span> <span class="n">center</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">10</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">shaft</span><span class="o">.</span><span class="n">check</span><span class="p">(),</span> <span class="n">flange</span><span class="o">.</span><span class="n">check</span><span class="p">()</span>
 <span class="go">([], [])</span>
+</pre></div>
+</div>
+<p>A turned shaft with a ground seat, held between centres, with a groove for an O-ring:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">seat</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">f</span><span class="p">:</span> <span class="n">f</span><span class="o">.</span><span class="n">type</span> <span class="o">==</span> <span class="s2">"cylinder"</span> <span class="ow">and</span> <span class="n">f</span><span class="o">.</span><span class="n">centroid</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mi">10</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">turned</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mi">20</span><span class="p">,</span> <span class="mi">60</span><span class="p">)</span> <span class="o">+</span> <span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mi">30</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="o">-</span><span class="mi">20</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">turned</span> <span class="o">=</span> <span class="n">turned</span><span class="o">.</span><span class="n">oring_groove</span><span class="p">(</span><span class="n">seat</span><span class="p">,</span> <span class="s2">"AS568-219"</span><span class="p">,</span> <span class="p">(</span><span class="mi">20</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">45</span><span class="p">))</span><span class="o">.</span><span class="n">undercut</span><span class="p">(</span><span class="k">lambda</span> <span class="n">e</span><span class="p">:</span> <span class="n">e</span><span class="o">.</span><span class="n">concave</span> <span class="ow">and</span> <span class="n">e</span><span class="o">.</span><span class="n">midpoint</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"F"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">turned</span> <span class="o">=</span> <span class="n">turned</span><span class="o">.</span><span class="n">center_hole</span><span class="p">(</span><span class="s2">"B4"</span><span class="p">,</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">60</span><span class="p">))</span><span class="o">.</span><span class="n">center_hole</span><span class="p">(</span><span class="s2">"B4"</span><span class="p">,</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="o">-</span><span class="mi">20</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">turned</span><span class="o">.</span><span class="n">check</span><span class="p">(),</span> <span class="nb">len</span><span class="p">(</span><span class="n">turned</span><span class="o">.</span><span class="n">faces_with</span><span class="p">(</span><span class="s2">"undercut"</span><span class="p">))</span> <span class="o">&gt;</span> <span class="mi">0</span>
+<span class="go">([], True)</span>
+</pre></div>
+</div>
+<p>A splined shaft and its hub, with a clearance of 0.1 mm on the pitch circle. The flanks are parallel curves, so the distance is the same all along them:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">spline</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">teeth</span><span class="o">=</span><span class="mi">14</span><span class="p">,</span> <span class="n">module</span><span class="o">=</span><span class="mf">2.0</span><span class="p">,</span> <span class="n">diameter</span><span class="o">=</span><span class="mf">30.0</span><span class="p">)</span>                    <span class="c1"># "W30x2x14"</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">inner</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">involute_spline</span><span class="p">(</span><span class="o">**</span><span class="n">spline</span><span class="p">,</span> <span class="n">allowance</span><span class="o">=</span><span class="mf">0.1</span><span class="p">)</span><span class="o">.</span><span class="n">extrude</span><span class="p">(</span><span class="mi">25</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">hub</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mi">24</span><span class="p">,</span> <span class="mi">25</span><span class="p">)</span> <span class="o">-</span> <span class="n">m</span><span class="o">.</span><span class="n">involute_spline</span><span class="p">(</span><span class="o">**</span><span class="n">spline</span><span class="p">,</span> <span class="n">internal</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">extrude</span><span class="p">(</span><span class="mi">25</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">flanks</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">f</span><span class="p">:</span> <span class="n">f</span><span class="o">.</span><span class="n">type</span> <span class="o">==</span> <span class="s2">"nurbs"</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">round</span><span class="p">(</span><span class="n">inner</span><span class="o">.</span><span class="n">sheet</span><span class="p">(</span><span class="n">flanks</span><span class="p">)</span><span class="o">.</span><span class="n">distance</span><span class="p">(</span><span class="n">hub</span><span class="o">.</span><span class="n">sheet</span><span class="p">(</span><span class="n">flanks</span><span class="p">))</span><span class="o">.</span><span class="n">value</span> <span class="o">/</span> <span class="p">(</span><span class="mf">0.05</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">cos</span><span class="p">(</span><span class="n">math</span><span class="o">.</span><span class="n">pi</span> <span class="o">/</span> <span class="mi">6</span><span class="p">)),</span> <span class="mi">6</span><span class="p">)</span>
+<span class="go">1.0</span>
 </pre></div>
 </div>
 </section>
@@ -1612,11 +1690,11 @@ thread in the same section, only turned. The volume of a thread from end to end 
       </div>
     </a>
     <a class="right-next"
-       href="notebooks/ex_first_part.html"
+       href="welds.html"
        title="next page">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">next</p>
-        <p class="prev-next-title">A first part: plate with a hole</p>
+        <p class="prev-next-title">Weld seams</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>
@@ -1641,7 +1719,7 @@ thread in the same section, only turned. The volume of a thread from end to end 
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#bent-parts">Bent parts</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#threads">Threads</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#keyways-grooves-for-rings-bolt-circles-slots">Keyways, grooves for rings, bolt circles, slots</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#keyways-grooves-for-rings-centre-holes-undercuts-bolt-circles-slots">Keyways, grooves for rings, centre holes, undercuts, bolt circles, slots</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#parts-that-only-touch">Parts that only touch</a></li>
 </ul>
   </nav></div>

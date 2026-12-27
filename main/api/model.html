@@ -422,6 +422,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../welds.html">
+    Weld seams
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_first_part.html">
     A first part: plate with a hole
   </a>
@@ -590,6 +597,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_cam.html">
+    A cam: how small may its radius of curvature be?
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_design_loop.html">
     A design loop: the lightest lug for a given load
   </a>
@@ -606,6 +620,13 @@
 <li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_gearbox.html">
     A planetary gearbox: will the teeth jam?
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_gearbox_shaft.html">
+    A gearbox shaft: does it go together, and does it run smoothly?
   </a>
 </li>
 
@@ -641,6 +662,13 @@
 <li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_tank.html">
     A launcher tank: how flat may the dome be?
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_welded_bracket.html">
+    A welded bracket: how thick must the seams be?
   </a>
 </li>
 
@@ -1091,6 +1119,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../welds.html">
+    Weld seams
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/ex_first_part.html">
     A first part: plate with a hole
   </a>
@@ -1259,6 +1294,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/show_cam.html">
+    A cam: how small may its radius of curvature be?
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/show_design_loop.html">
     A design loop: the lightest lug for a given load
   </a>
@@ -1275,6 +1317,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/show_gearbox.html">
     A planetary gearbox: will the teeth jam?
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/show_gearbox_shaft.html">
+    A gearbox shaft: does it go together, and does it run smoothly?
   </a>
 </li>
 
@@ -1310,6 +1359,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/show_tank.html">
     A launcher tank: how flat may the dome be?
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/show_welded_bracket.html">
+    A welded bracket: how thick must the seams be?
   </a>
 </li>
 
@@ -2362,8 +2418,9 @@ direction make a corner.</p>
 chord lengths, and the interior knots are averages of consecutive parameters, as in the global interpolation of Piegl and
 Tiller <a class="reference internal" href="#rd56e1067cb78-1" id="id9">[1]</a>. The control points solve a linear system whose matrix depends on the points as well, and its derivatives are
 included. With one given tangent the second derivative vanishes at the other end.</p>
-<p>A closed curve is made of two halves. The tangents where they meet are central differences of the neighbouring points, or
-the given ones at the first point, so the direction is continuous there, but in general not the curvature.</p>
+<p>A closed curve is the periodic cubic spline: its first and second derivatives with respect to the chord length are
+continuous at every point, so the curvature is as well. All points enter one cyclic system. With tangents given at the first point,
+the curvature may jump there, and only there. The curve is stored as two edges, because every edge has two different ends.</p>
 <p class="rubric">References</p>
 <div role="list" class="citation-list">
 <div class="citation" id="rd56e1067cb78-1" role="doc-biblioentry">
@@ -2379,6 +2436,9 @@ the given ones at the first point, so the direction is continuous there, but in 
 <span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">spline</span><span class="p">([(</span><span class="n">math</span><span class="o">.</span><span class="n">cos</span><span class="p">(</span><span class="n">k</span> <span class="o">/</span> <span class="mi">4</span><span class="p">),</span> <span class="n">math</span><span class="o">.</span><span class="n">sin</span><span class="p">(</span><span class="n">k</span> <span class="o">/</span> <span class="mi">4</span><span class="p">),</span> <span class="mi">0</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">5</span><span class="p">)])</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">abs</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">length</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1e-3</span>
 <span class="go">True</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">ring</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">spline</span><span class="p">([(</span><span class="n">math</span><span class="o">.</span><span class="n">cos</span><span class="p">(</span><span class="n">k</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">pi</span> <span class="o">/</span> <span class="mi">4</span><span class="p">),</span> <span class="n">math</span><span class="o">.</span><span class="n">sin</span><span class="p">(</span><span class="n">k</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">pi</span> <span class="o">/</span> <span class="mi">4</span><span class="p">),</span> <span class="mi">0</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">8</span><span class="p">)],</span> <span class="n">closed</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">ring</span><span class="o">.</span><span class="n">edges</span><span class="p">),</span> <span class="nb">abs</span><span class="p">(</span><span class="n">ring</span><span class="o">.</span><span class="n">length</span> <span class="o">/</span> <span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">pi</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1e-3</span>
+<span class="go">(2, True)</span>
 </pre></div>
 </div>
 </dd></dl>
@@ -2564,6 +2624,9 @@ divided in the middle, because every edge has two different ends.</p>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#structcad.api.Model.slot" title="structcad.api.Model.slot"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Model.slot</span></code></a></p></td>
 <td><p>Plane sheet with two parallel sides and round ends.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#structcad.api.Model.involute_spline" title="structcad.api.Model.involute_spline"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Model.involute_spline</span></code></a></p></td>
+<td><p>Cross-section of an involute spline of DIN 5480 or ISO 4156, of a shaft or of the hole in its hub.</p></td>
 </tr>
 </tbody>
 </table>
@@ -2784,6 +2847,75 @@ plane, outside the outline or in another hole. The message gives the place.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">plate</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">60</span><span class="p">,</span> <span class="mi">30</span><span class="p">,</span> <span class="mi">5</span><span class="p">)</span> <span class="o">-</span> <span class="n">m</span><span class="o">.</span><span class="n">slot</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"l"</span><span class="p">],</span> <span class="mi">10</span><span class="p">,</span> <span class="p">(</span><span class="mi">30</span><span class="p">,</span> <span class="mi">15</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span><span class="o">.</span><span class="n">extrude</span><span class="p">(</span><span class="mi">5</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="mi">60</span> <span class="o">*</span> <span class="mi">30</span> <span class="o">-</span> <span class="n">plate</span><span class="o">.</span><span class="n">volume</span> <span class="o">/</span> <span class="mi">5</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span> <span class="nb">round</span><span class="p">(</span><span class="mi">20</span> <span class="o">*</span> <span class="mi">10</span> <span class="o">+</span> <span class="mf">3.14159265</span> <span class="o">*</span> <span class="mi">25</span><span class="p">,</span> <span class="mi">4</span><span class="p">))</span>
 <span class="go">278.5398 278.5398</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.api.Model.involute_spline">
+<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">involute_spline</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">center</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">0)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">normal</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">1)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">xdir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">teeth</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">module</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diameter</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">internal</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">allowance</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.involute_spline" title="Link to this definition">#</a></dt>
+<dd><p>Cross-section of an involute spline of DIN 5480 or ISO 4156, of a shaft or of the hole in its hub.</p>
+<p>See <a class="reference internal" href="../sheet_metal_and_details.html"><span class="doc">Sheet metal, threads and standard details</span></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>size</strong><span class="classifier">str, optional</span></dt><dd><p>DIN 5480: <code class="docutils literal notranslate"><span class="pre">&quot;W30x2x14&quot;</span></code> for a shaft and <code class="docutils literal notranslate"><span class="pre">&quot;N30x2x14&quot;</span></code> for a hub, with the reference diameter, the module and the number of teeth. ISO 4156: <code class="docutils literal notranslate"><span class="pre">&quot;EXT</span> <span class="pre">24z</span> <span class="pre">x</span> <span class="pre">2.5m</span> <span class="pre">x</span> <span class="pre">30P&quot;</span></code> and
+<code class="docutils literal notranslate"><span class="pre">&quot;INT</span> <span class="pre">24z</span> <span class="pre">x</span> <span class="pre">2.5m</span> <span class="pre">x</span> <span class="pre">30P&quot;</span></code>, with a flat root (30P) or a round one (30R, 37.5, 45).</p>
+</dd>
+<dt><strong>center</strong><span class="classifier">(3,) sequence of float or Expr, default (0, 0, 0)</span></dt><dd><p>Point on the axis.</p>
+</dd>
+<dt><strong>normal</strong><span class="classifier">(3,) sequence of float or Expr, default (0, 0, 1)</span></dt><dd><p>Direction of the axis.</p>
+</dd>
+<dt><strong>xdir</strong><span class="classifier">(3,) sequence of float or Expr, optional</span></dt><dd><p>Direction from the axis to the middle of a tooth of the shaft, or of a gap of the hub.</p>
+</dd>
+<dt><strong>teeth, module, diameter</strong><span class="classifier">optional</span></dt><dd><p>Instead of <span class="math notranslate nohighlight">\(size\)</span>: whole number, and two lengths that may be expressions, for the proportions of DIN 5480.</p>
+</dd>
+<dt><strong>internal</strong><span class="classifier">bool, default False</span></dt><dd><p>Without <span class="math notranslate nohighlight">\(size\)</span>: the hole in a hub.</p>
+</dd>
+<dt><strong>allowance</strong><span class="classifier">float or Expr, default 0</span></dt><dd><p>Clearance of the flanks on the pitch circle: the teeth of the shaft are thinner, or the gaps of the hub wider, by this length.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Shape</dt><dd><p>Sheet with the tag <code class="docutils literal notranslate"><span class="pre">&quot;spline&quot;</span></code>: extrude it to a shaft, or to the tool for a hub.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>TypeError</dt><dd><p>If neither a size nor all of teeth, module and diameter are given, or both.</p>
+</dd>
+<dt>ValueError</dt><dd><p>If the size is not known, DIN 5480 has another number of teeth for the diameter and the module, there are less than 6 teeth, or the allowance leaves no tooth or no room for the fillets.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.api.Model.slot" title="structcad.api.Model.slot"><code class="xref py py-obj docutils literal notranslate"><span class="pre">slot</span></code></a>, <a class="reference internal" href="shape.html#structcad.api.Shape.keyway" title="structcad.api.Shape.keyway"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.keyway</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>With the module <span class="math notranslate nohighlight">\(m\)</span>, the number of teeth <span class="math notranslate nohighlight">\(z\)</span>, the angle <span class="math notranslate nohighlight">\(\\alpha\)</span>, the base circle <span class="math notranslate nohighlight">\(r_b = \\frac{1}{2} m z \\cos\\alpha\)</span> and the thickness <span class="math notranslate nohighlight">\(s\)</span> of the teeth on the pitch
+circle, half the angle of a tooth at the radius <span class="math notranslate nohighlight">\(r\)</span> is</p>
+<div class="math notranslate nohighlight">
+\[\begin{split}\\theta(r) = \\frac{s}{m z} + \\mathrm{inv}\\,\\alpha - \\mathrm{inv}\\,\\arccos\\frac{r_b}{r} , \\qquad \\mathrm{inv}\\,x = \\tan x - x .\end{split}\]</div>
+<p>DIN 5480 has <span class="math notranslate nohighlight">\(\\alpha = 30°\)</span> and reaches the reference diameter <span class="math notranslate nohighlight">\(d_B\)</span> by the shift <span class="math notranslate nohighlight">\(x m = (d_B - m z - 1.1 m) / 2\)</span>, so <span class="math notranslate nohighlight">\(s = m (\\pi / 2 + 2 x \\tan\\alpha)\)</span>. Shaft: from
+<span class="math notranslate nohighlight">\(d_B - 2.2 m\)</span> to <span class="math notranslate nohighlight">\(d_B - 0.2 m\)</span>; hub: from <span class="math notranslate nohighlight">\(d_B - 2 m\)</span> to <span class="math notranslate nohighlight">\(d_B\)</span>; fillets of <span class="math notranslate nohighlight">\(0.16 m\)</span>. ISO 4156 has no shift. The diameters are the nominal ones of its class H/h, and the
+minor diameter of the hub is the form diameter of the shaft and <span class="math notranslate nohighlight">\(0.2 m\)</span>. The fillets are arcs, as those of the basic rack, not the curve that a hob leaves. Each flank is one polynomial of
+degree 9 in the angle of roll, within <span class="math notranslate nohighlight">\(10^{-9} r_b\)</span> of the involute. Below the base circle it goes on as a line to the axis.</p>
+<p>Proportions of DIN 5480: manuals of eAssistant (chapter 16) and HEXAGON (info letter 187); the diameters agree with those in the catalogue of Maedler. ISO 4156: roymech.co.uk, and the open sample of
+ISO 4156-1:2021 at iteh.ai for the major diameters. Tolerances, fits and tip chamfers are not included.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">b</span><span class="o">=</span><span class="mf">30.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">shaft</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">involute_spline</span><span class="p">(</span><span class="s2">"W30x2x14"</span><span class="p">)</span><span class="o">.</span><span class="n">extrude</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"b"</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">hub</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mi">25</span><span class="p">,</span> <span class="n">m</span><span class="p">[</span><span class="s2">"b"</span><span class="p">])</span> <span class="o">-</span> <span class="n">m</span><span class="o">.</span><span class="n">involute_spline</span><span class="p">(</span><span class="s2">"N30x2x14"</span><span class="p">)</span><span class="o">.</span><span class="n">extrude</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"b"</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tip</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">area</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">shaft</span><span class="o">.</span><span class="n">faces</span> <span class="k">if</span> <span class="n">f</span><span class="o">.</span><span class="n">type</span> <span class="o">==</span> <span class="s2">"cylinder"</span> <span class="ow">and</span> <span class="nb">abs</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="n">x</span> <span class="o">*</span> <span class="n">x</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">f</span><span class="o">.</span><span class="n">point</span><span class="p">[:</span><span class="mi">2</span><span class="p">])</span> <span class="o">**</span> <span class="mf">.5</span> <span class="o">-</span> <span class="mf">14.8</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1e-9</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">hub</span><span class="o">.</span><span class="n">solids</span><span class="p">),</span> <span class="n">tip</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">involute_spline</span><span class="p">(</span><span class="s2">"W30x2x14"</span><span class="p">)</span><span class="o">.</span><span class="n">area</span> <span class="o">&lt;</span> <span class="n">m</span><span class="o">.</span><span class="n">involute_spline</span><span class="p">(</span><span class="s2">"N30x2x14"</span><span class="p">)</span><span class="o">.</span><span class="n">area</span>
+<span class="go">(1, True, True)</span>
 </pre></div>
 </div>
 </dd></dl>
@@ -4742,6 +4874,7 @@ Vision - ECCV’98</em>, LNCS 1406, 671-686, Springer, 1998. doi:10.1007/BFb0055
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Model.rect"><code class="docutils literal notranslate"><span class="pre">Model.rect()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Model.disk"><code class="docutils literal notranslate"><span class="pre">Model.disk()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Model.slot"><code class="docutils literal notranslate"><span class="pre">Model.slot()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Model.involute_spline"><code class="docutils literal notranslate"><span class="pre">Model.involute_spline()</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#curved-surfaces">Curved surfaces</a><ul class="nav section-nav flex-column">

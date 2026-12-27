@@ -420,6 +420,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="welds.html">
+    Weld seams
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="notebooks/ex_first_part.html">
     A first part: plate with a hole
   </a>
@@ -588,6 +595,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="notebooks/show_cam.html">
+    A cam: how small may its radius of curvature be?
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="notebooks/show_design_loop.html">
     A design loop: the lightest lug for a given load
   </a>
@@ -604,6 +618,13 @@
 <li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="notebooks/show_gearbox.html">
     A planetary gearbox: will the teeth jam?
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="notebooks/show_gearbox_shaft.html">
+    A gearbox shaft: does it go together, and does it run smoothly?
   </a>
 </li>
 
@@ -639,6 +660,13 @@
 <li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="notebooks/show_tank.html">
     A launcher tank: how flat may the dome be?
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="notebooks/show_welded_bracket.html">
+    A welded bracket: how thick must the seams be?
   </a>
 </li>
 
@@ -1089,6 +1117,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="welds.html">
+    Weld seams
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="notebooks/ex_first_part.html">
     A first part: plate with a hole
   </a>
@@ -1257,6 +1292,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="notebooks/show_cam.html">
+    A cam: how small may its radius of curvature be?
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="notebooks/show_design_loop.html">
     A design loop: the lightest lug for a given load
   </a>
@@ -1273,6 +1315,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="notebooks/show_gearbox.html">
     A planetary gearbox: will the teeth jam?
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="notebooks/show_gearbox_shaft.html">
+    A gearbox shaft: does it go together, and does it run smoothly?
   </a>
 </li>
 
@@ -1308,6 +1357,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="notebooks/show_tank.html">
     A launcher tank: how flat may the dome be?
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="notebooks/show_welded_bracket.html">
+    A welded bracket: how thick must the seams be?
   </a>
 </li>
 
@@ -1570,6 +1626,24 @@ the main numbers are compared with independent values. The solvers are short fil
 </a>
 <p>A standard optimiser with exact derivatives takes a lug from 209 to 172 g, a tenth of a second for each step. A grid of 125 lugs built anew confirms the case of two parameters. <a class="reference internal" href="notebooks/show_design_loop.html"><span class="doc">Read the notebook</span></a>.</p>
 </section>
+<section id="welded-bracket">
+<h2>Welded bracket<a class="headerlink" href="#welded-bracket" title="Link to this heading">#</a></h2>
+<a class="reference external image-reference" href="notebooks/show_welded_bracket.html"><img alt="Welded bracket" class="dark-light" src="_images/show_welded_bracket.webp" style="width: 100%;" />
+</a>
+<p>Beads with mitred corners, stitches and a butt weld are solids of their own, and the same seam is a line on sheets. The rule of the design code asks for a throat of 3.1 mm; the mesh asks for 3.6 mm on a stiff wall plate and 7 mm on a thin one. <a class="reference internal" href="notebooks/show_welded_bracket.html"><span class="doc">Read the notebook</span></a>.</p>
+</section>
+<section id="gearbox-shaft">
+<h2>Gearbox shaft<a class="headerlink" href="#gearbox-shaft" title="Link to this heading">#</a></h2>
+<a class="reference external image-reference" href="notebooks/show_gearbox_shaft.html"><img alt="Gearbox shaft" class="dark-light" src="_images/show_gearbox_shaft.webp" style="width: 100%;" />
+</a>
+<p>Centre holes, undercuts, a keyway, ring grooves and an involute spline come by the names of their standards. The seven parts go together without an overlap, and exact derivatives give the depth of the hole that balances the rotor in one step. <a class="reference internal" href="notebooks/show_gearbox_shaft.html"><span class="doc">Read the notebook</span></a>.</p>
+</section>
+<section id="cam">
+<h2>Cam<a class="headerlink" href="#cam" title="Link to this heading">#</a></h2>
+<a class="reference external image-reference" href="notebooks/show_cam.html"><img alt="Cam" class="dark-light" src="_images/show_cam.webp" style="width: 100%;" />
+</a>
+<p>The curvature of a closed spline has no jump, and its exact derivatives for the design points make the smallest radius half as large again in three steps, with the same lift. <a class="reference internal" href="notebooks/show_cam.html"><span class="doc">Read the notebook</span></a>.</p>
+</section>
 </section>
 
 
@@ -1630,6 +1704,9 @@ the main numbers are compared with independent values. The solvers are short fil
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#bolted-pipe-joint">Bolted pipe joint</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#impeller">Impeller</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-lightest-lug">The lightest lug</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#welded-bracket">Welded bracket</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#gearbox-shaft">Gearbox shaft</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#cam">Cam</a></li>
 </ul>
   </nav></div>
 

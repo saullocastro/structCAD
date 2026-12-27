@@ -422,6 +422,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../welds.html">
+    Weld seams
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/ex_first_part.html">
     A first part: plate with a hole
   </a>
@@ -590,6 +597,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_cam.html">
+    A cam: how small may its radius of curvature be?
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_design_loop.html">
     A design loop: the lightest lug for a given load
   </a>
@@ -606,6 +620,13 @@
 <li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_gearbox.html">
     A planetary gearbox: will the teeth jam?
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_gearbox_shaft.html">
+    A gearbox shaft: does it go together, and does it run smoothly?
   </a>
 </li>
 
@@ -641,6 +662,13 @@
 <li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_tank.html">
     A launcher tank: how flat may the dome be?
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_welded_bracket.html">
+    A welded bracket: how thick must the seams be?
   </a>
 </li>
 
@@ -1091,6 +1119,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../welds.html">
+    Weld seams
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/ex_first_part.html">
     A first part: plate with a hole
   </a>
@@ -1259,6 +1294,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/show_cam.html">
+    A cam: how small may its radius of curvature be?
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/show_design_loop.html">
     A design loop: the lightest lug for a given load
   </a>
@@ -1275,6 +1317,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/show_gearbox.html">
     A planetary gearbox: will the teeth jam?
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/show_gearbox_shaft.html">
+    A gearbox shaft: does it go together, and does it run smoothly?
   </a>
 </li>
 
@@ -1310,6 +1359,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/show_tank.html">
     A launcher tank: how flat may the dome be?
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/show_welded_bracket.html">
+    A welded bracket: how thick must the seams be?
   </a>
 </li>
 
@@ -1735,7 +1791,7 @@ expressions, and for faces, edges and vertices that select parts.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>tag</strong><span class="classifier">str</span></dt><dd><p>Tag.</p>
+<dt><strong>tag</strong><span class="classifier">str</span></dt><dd><p>Tag, or several as in <code class="docutils literal notranslate"><span class="pre">&quot;lid</span> <span class="pre">&amp;</span> <span class="pre">zmax&quot;</span></code>: the faces that have all of them.</p>
 </dd>
 </dl>
 </dd>
@@ -1753,6 +1809,12 @@ expressions, and for faces, edges and vertices that select parts.</p>
 <span class="go">6.0</span>
 </pre></div>
 </div>
+<p>Those with two or more tags, here the top of a box that has a name of its own:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">lid</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">tag</span><span class="p">(</span><span class="s2">"lid"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">lid</span><span class="o">.</span><span class="n">faces_with</span><span class="p">(</span><span class="s2">"lid"</span><span class="p">)),</span> <span class="nb">len</span><span class="p">(</span><span class="n">lid</span><span class="o">.</span><span class="n">faces_with</span><span class="p">(</span><span class="s2">"lid &amp; zmax"</span><span class="p">))</span>
+<span class="go">(6, 1)</span>
+</pre></div>
+</div>
 </dd></dl>
 
 <dl class="py method">
@@ -1763,7 +1825,7 @@ expressions, and for faces, edges and vertices that select parts.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>tag</strong><span class="classifier">str</span></dt><dd><p>Tag.</p>
+<dt><strong>tag</strong><span class="classifier">str</span></dt><dd><p>Tag, or several as in <code class="docutils literal notranslate"><span class="pre">&quot;zmax</span> <span class="pre">&amp;</span> <span class="pre">ymax&quot;</span></code>: the edges that belong to all of them, by a tag of their own or of a face at the edge, as in <a class="reference internal" href="#structcad.api.Shape.fillet" title="structcad.api.Shape.fillet"><code class="xref py py-meth docutils literal notranslate"><span class="pre">fillet()</span></code></a>.</p>
 </dd>
 </dl>
 </dd>
@@ -1788,6 +1850,8 @@ expressions, and for faces, edges and vertices that select parts.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">b</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">_</span> <span class="o">=</span> <span class="n">b</span><span class="o">.</span><span class="n">edges</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">tag</span><span class="p">(</span><span class="s2">"weld"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="nb">round</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">length</span><span class="p">,</span> <span class="mi">9</span><span class="p">)</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">b</span><span class="o">.</span><span class="n">edges_with</span><span class="p">(</span><span class="s2">"weld"</span><span class="p">)]</span>
+<span class="go">[3.0]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="nb">round</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">length</span><span class="p">,</span> <span class="mi">9</span><span class="p">)</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">b</span><span class="o">.</span><span class="n">edges_with</span><span class="p">(</span><span class="s2">"zmax &amp; ymax"</span><span class="p">)]</span>
 <span class="go">[3.0]</span>
 </pre></div>
 </div>
@@ -2861,10 +2925,28 @@ centre where it has arcs. The ends are cut square.</p>
 <td><p>Keyway in a shaft, with round ends, or through the bore of a hub.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#structcad.api.Shape.ring_groove" title="structcad.api.Shape.ring_groove"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.ring_groove</span></code></a></p></td>
-<td><p>Groove around a shaft or in a bore, for a retaining ring by name or for an O-ring by its sizes.</p></td>
+<td><p>Groove around a shaft or in a bore, for a retaining ring by name, or by its sizes.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#structcad.api.Shape.bolt_circle" title="structcad.api.Shape.bolt_circle"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.bolt_circle</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#structcad.api.Shape.oring_groove" title="structcad.api.Shape.oring_groove"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.oring_groove</span></code></a></p></td>
+<td><p>Groove for a static O-ring by its number in AS568, in a shaft, a bore or a plane face.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#structcad.api.Shape.undercut" title="structcad.api.Shape.undercut"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.undercut</span></code></a></p></td>
+<td><p>Undercut of DIN 509 in the inner corner between a turned cylinder and its shoulder, so that a ground surface or a bearing meets no fillet.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#structcad.api.Shape.center_hole" title="structcad.api.Shape.center_hole"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.center_hole</span></code></a></p></td>
+<td><p>Centre hole of ISO 6411 (DIN 332) for turning between centres.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#structcad.api.Shape.bolt_circle" title="structcad.api.Shape.bolt_circle"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.bolt_circle</span></code></a></p></td>
 <td><p>Equal holes on a circle, for bolts by name.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#structcad.api.Shape.fillet_weld" title="structcad.api.Shape.fillet_weld"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.fillet_weld</span></code></a></p></td>
+<td><p>Fillet welds in the inner corners between parts, each bead as a solid of its own.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#structcad.api.Shape.butt_weld" title="structcad.api.Shape.butt_weld"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.butt_weld</span></code></a></p></td>
+<td><p>Butt welds between the ends of plates or tubes, each seam as a solid of its own.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#structcad.api.Shape.weld_line" title="structcad.api.Shape.weld_line"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.weld_line</span></code></a></p></td>
+<td><p>Fillet weld of a model of sheets as a line, for beam or link elements and for the check of the seam.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#structcad.api.Shape.until" title="structcad.api.Shape.until"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.until</span></code></a></p></td>
 <td><p>Part of this solid from its start face up to another body.</p></td>
@@ -3328,7 +3410,7 @@ With <span class="math notranslate nohighlight">\(k = 1/2\)</span> and cuts perp
 </dd>
 <dt><strong>width, depth</strong><span class="classifier">float or Expr, optional</span></dt><dd><p>Width, and depth from the outermost line of the cylinder. Default: those of DIN 6885-1 for the diameter in mm, 6 to 110.</p>
 </dd>
-<dt><strong>direction</strong><span class="classifier">(3,) sequence of float or Expr, optional</span></dt><dd><p>From the axis to the keyway.</p>
+<dt><strong>direction</strong><span class="classifier">(3,) sequence of float or Expr, optional</span></dt><dd><p>From the axis to the keyway. Default: towards <span class="math notranslate nohighlight">\(at\)</span> if that point is not on the axis.</p>
 </dd>
 </dl>
 </dd>
@@ -3370,7 +3452,7 @@ The size follows the diameter at a <a class="reference internal" href="#structca
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Shape.ring_groove">
 <span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">ring_groove</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">face</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">at</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">width</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">depth</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.ring_groove" title="Link to this definition">#</a></dt>
-<dd><p>Groove around a shaft or in a bore, for a retaining ring by name or for an O-ring by its sizes.</p>
+<dd><p>Groove around a shaft or in a bore, for a retaining ring by name, or by its sizes.</p>
 <p>See <a class="reference internal" href="../sheet_metal_and_details.html"><span class="doc">Sheet metal, threads and standard details</span></a>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -3381,7 +3463,7 @@ The size follows the diameter at a <a class="reference internal" href="#structca
 </dd>
 <dt><strong>size</strong><span class="classifier">{“DIN 471”, “DIN 472”}, optional</span></dt><dd><p>Groove of a retaining ring for shafts or for bores, for the diameter of the cylinder in mm.</p>
 </dd>
-<dt><strong>width, depth</strong><span class="classifier">float or Expr, optional</span></dt><dd><p>Instead of <span class="math notranslate nohighlight">\(size\)</span>. For an O-ring take them from the data sheet of its maker: they depend on the pressure and the material.</p>
+<dt><strong>width, depth</strong><span class="classifier">float or Expr, optional</span></dt><dd><p>Instead of <span class="math notranslate nohighlight">\(size\)</span>, for example from the data sheet of the maker of a seal. For static O-rings by number see <a class="reference internal" href="#structcad.api.Shape.oring_groove" title="structcad.api.Shape.oring_groove"><code class="xref py py-meth docutils literal notranslate"><span class="pre">oring_groove()</span></code></a>.</p>
 </dd>
 </dl>
 </dd>
@@ -3403,7 +3485,7 @@ The size follows the diameter at a <a class="reference internal" href="#structca
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
 <dl class="simple">
-<dt><a class="reference internal" href="#structcad.api.Shape.keyway" title="structcad.api.Shape.keyway"><code class="xref py py-obj docutils literal notranslate"><span class="pre">keyway</span></code></a>, <a class="reference internal" href="#structcad.api.Shape.groove" title="structcad.api.Shape.groove"><code class="xref py py-obj docutils literal notranslate"><span class="pre">groove</span></code></a></dt><dd></dd>
+<dt><a class="reference internal" href="#structcad.api.Shape.oring_groove" title="structcad.api.Shape.oring_groove"><code class="xref py py-obj docutils literal notranslate"><span class="pre">oring_groove</span></code></a>, <a class="reference internal" href="#structcad.api.Shape.keyway" title="structcad.api.Shape.keyway"><code class="xref py py-obj docutils literal notranslate"><span class="pre">keyway</span></code></a>, <a class="reference internal" href="#structcad.api.Shape.groove" title="structcad.api.Shape.groove"><code class="xref py py-obj docutils literal notranslate"><span class="pre">groove</span></code></a></dt><dd></dd>
 </dl>
 </div>
 <p class="rubric">Notes</p>
@@ -3415,6 +3497,177 @@ rounds 1.85 and 2.15 to one digit.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">40</span><span class="p">)</span><span class="o">.</span><span class="n">ring_groove</span><span class="p">(</span><span class="s2">"side"</span><span class="p">,</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">m</span><span class="p">[</span><span class="s2">"x"</span><span class="p">]),</span> <span class="s2">"DIN 471"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">((</span><span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">40</span><span class="p">)</span><span class="o">.</span><span class="n">volume</span> <span class="o">-</span> <span class="n">s</span><span class="o">.</span><span class="n">volume</span><span class="p">)</span> <span class="o">/</span> <span class="mf">1.3</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span> <span class="nb">round</span><span class="p">(</span><span class="mf">3.14159265</span> <span class="o">*</span> <span class="p">(</span><span class="mi">10</span><span class="o">**</span><span class="mi">2</span> <span class="o">-</span> <span class="mf">9.5</span><span class="o">**</span><span class="mi">2</span><span class="p">),</span> <span class="mi">4</span><span class="p">))</span>
 <span class="go">30.6305 30.6305</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.api.Shape.oring_groove">
+<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">oring_groove</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">face</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ring</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">at</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">clearance</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pressure</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'inside'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">medium</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'liquid'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.oring_groove" title="Link to this definition">#</a></dt>
+<dd><p>Groove for a static O-ring by its number in AS568, in a shaft, a bore or a plane face.</p>
+<p>See <a class="reference internal" href="../sheet_metal_and_details.html"><span class="doc">Sheet metal, threads and standard details</span></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>face</strong><span class="classifier">callable, str or list of Face</span></dt><dd><p>The cylinder in which the groove is cut (piston or bore), or a plane face.</p>
+</dd>
+<dt><strong>ring</strong><span class="classifier">str</span></dt><dd><p>Number of the ring, as <code class="docutils literal notranslate"><span class="pre">&quot;AS568-214&quot;</span></code>: -004 to -050, -102 to -178, -201 to -284, -309 to -395 and -425 to -475.</p>
+</dd>
+<dt><strong>at</strong><span class="classifier">(3,) sequence of float or Expr, optional</span></dt><dd><p>On a cylinder a point beside the middle of the groove, by default the middle of the cylinder. On a face its centre, by default that of the round outline.</p>
+</dd>
+<dt><strong>clearance</strong><span class="classifier">float or Expr, optional</span></dt><dd><p>Difference in mm between the diameters of the cylinder and its counterpart. Default: the least one of the table, 0.05 to 0.1 mm.</p>
+</dd>
+<dt><strong>pressure</strong><span class="classifier">{“inside”, “outside”}, optional</span></dt><dd><p>On a face: the ring lies against the outer wall of the groove if the pressure is inside of it, else against the inner wall.</p>
+</dd>
+<dt><strong>medium</strong><span class="classifier">{“liquid”, “gas”}, optional</span></dt><dd><p>On a face: grooves for vacuum and gases are narrower.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Shape</dt><dd><p>The part with the groove, whose faces have the tag <code class="docutils literal notranslate"><span class="pre">&quot;groove&quot;</span></code>. Its lengths are in mm.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>TypeError</dt><dd><p>If a clearance is given for a face.</p>
+</dd>
+<dt>ValueError</dt><dd><p>If the number is not known, the ring would be loose or stretched by more than 5 % (and 0.5 mm) on the diameter, the message then names those that fit, the groove leaves the face or the
+cylinder, or its tool would cut something else.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.api.Shape.ring_groove" title="structcad.api.Shape.ring_groove"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ring_groove</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>The depth is the middle of the range of the table, less half the clearance, and the width the middle of its range; edges are sharp. The ring sizes are the same in three tables: Apple Rubber,
+GT Weed and Global O-Ring. The radial grooves are those of the manual of ERIKS (tables AS.C1 and AS.C2, at o-ring.info); KasperCalc has the same values for faces, Canyon Components
+for cylinders and the sections up to 0.139 inch; for the two larger ones the depths agree with those of Apple Rubber, and the widths have this one source.
+The stretch was compared with the grooves of Apple Rubber for 207 rings. ISO 3601 has the same rings in its series of inches, and other tolerances. For high pressure, movement or uncommon
+materials take the sizes from the maker of the ring and use <a class="reference internal" href="#structcad.api.Shape.ring_groove" title="structcad.api.Shape.ring_groove"><code class="xref py py-meth docutils literal notranslate"><span class="pre">ring_groove()</span></code></a>.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">piston</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mi">15</span><span class="p">,</span> <span class="mi">40</span><span class="p">)</span><span class="o">.</span><span class="n">oring_groove</span><span class="p">(</span><span class="s2">"side"</span><span class="p">,</span> <span class="s2">"AS568-213"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">depth</span><span class="p">,</span> <span class="n">width</span> <span class="o">=</span> <span class="mf">0.112</span> <span class="o">*</span> <span class="mf">25.4</span> <span class="o">-</span> <span class="mf">0.003</span> <span class="o">*</span> <span class="mf">25.4</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span> <span class="mf">0.1895</span> <span class="o">*</span> <span class="mf">25.4</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">round</span><span class="p">((</span><span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mi">15</span><span class="p">,</span> <span class="mi">40</span><span class="p">)</span><span class="o">.</span><span class="n">volume</span> <span class="o">-</span> <span class="n">piston</span><span class="o">.</span><span class="n">volume</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="mf">3.141592653589793</span> <span class="o">*</span> <span class="n">width</span> <span class="o">*</span> <span class="p">(</span><span class="mi">15</span><span class="o">**</span><span class="mi">2</span> <span class="o">-</span> <span class="p">(</span><span class="mi">15</span> <span class="o">-</span> <span class="n">depth</span><span class="p">)</span><span class="o">**</span><span class="mi">2</span><span class="p">)),</span> <span class="mi">9</span><span class="p">)</span>
+<span class="go">1.0</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">cover</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mi">30</span><span class="p">,</span> <span class="mi">8</span><span class="p">)</span><span class="o">.</span><span class="n">oring_groove</span><span class="p">(</span><span class="s2">"end"</span><span class="p">,</span> <span class="s2">"AS568-128"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">cover</span><span class="o">.</span><span class="n">faces_with</span><span class="p">(</span><span class="s2">"groove"</span><span class="p">))</span> <span class="o">&gt;</span> <span class="mi">0</span>
+<span class="go">True</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.api.Shape.undercut">
+<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">undercut</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">edge</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">form</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'F'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.undercut" title="Link to this definition">#</a></dt>
+<dd><p>Undercut of DIN 509 in the inner corner between a turned cylinder and its shoulder, so that a ground surface or a bearing meets no fillet.</p>
+<p>See <a class="reference internal" href="../sheet_metal_and_details.html"><span class="doc">Sheet metal, threads and standard details</span></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>edge</strong><span class="classifier">callable, str or list of Edge</span></dt><dd><p>Round edges between a cylinder, a shaft or a bore, and a plane shoulder.</p>
+</dd>
+<dt><strong>form</strong><span class="classifier">{“E”, “F”}, optional</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">&quot;E&quot;</span></code> goes into the cylinder only, <code class="docutils literal notranslate"><span class="pre">&quot;F&quot;</span></code> also into the shoulder.</p>
+</dd>
+<dt><strong>size</strong><span class="classifier">str, optional</span></dt><dd><p>Radius times depth in mm, as <code class="docutils literal notranslate"><span class="pre">&quot;1.2x0.2&quot;</span></code>. Default: the preferred size for the diameter at normal load, from 1.6 mm on. The sizes 1x0.2, 1.2x0.2, 1.6x0.3, 2.5x0.4 and 4x0.5 are for
+higher alternating loads.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Shape</dt><dd><p>The part with the undercuts, whose faces have the tag <code class="docutils literal notranslate"><span class="pre">&quot;undercut&quot;</span></code>.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If an edge is no such corner, the size is not known, or the shoulder is too low or the cylinder too short for it.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.api.Shape.ring_groove" title="structcad.api.Shape.ring_groove"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ring_groove</span></code></a>, <a class="reference internal" href="#structcad.api.Shape.fillet" title="structcad.api.Shape.fillet"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fillet</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>With the radius <span class="math notranslate nohighlight">\(r\)</span>, the depth <span class="math notranslate nohighlight">\(t_1\)</span>, the width <span class="math notranslate nohighlight">\(f\)</span> from the shoulder and the depth <span class="math notranslate nohighlight">\(t_2\)</span> in the shoulder, the outline leaves the cylinder at <span class="math notranslate nohighlight">\(f\)</span> under 15 degrees,
+follows the bottom at <span class="math notranslate nohighlight">\(t_1\)</span>, turns up with <span class="math notranslate nohighlight">\(r\)</span>, and ends tangent to the shoulder (E), or at <span class="math notranslate nohighlight">\(t_2\)</span> in it and leaves under 8 degrees (F). Its height over the bottom is then</p>
+<div class="math notranslate nohighlight">
+\[g = r (1 + \sin 8°) + \frac{t_2 - r (1 - \cos 8°)}{\tan 8°} ,\]</div>
+<p>which gives the values of the published table for all twelve sizes to its last digit, 0.05 mm. Sizes: zencnc.com (all), dswerk.de (<span class="math notranslate nohighlight">\(r, t_1, f\)</span>) and cad-markt.de (<span class="math notranslate nohighlight">\(t_2\)</span>), which agree; the
+15 degrees are given by the first one only. The size follows the diameter at a <a class="reference internal" href="#structcad.api.Shape.rebuild" title="structcad.api.Shape.rebuild"><code class="xref py py-meth docutils literal notranslate"><span class="pre">rebuild()</span></code></a>; the derivative is that at a constant size.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">shaft</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mi">20</span><span class="p">,</span> <span class="mi">50</span><span class="p">)</span> <span class="o">+</span> <span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mi">30</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="o">-</span><span class="mi">20</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">seat</span> <span class="o">=</span> <span class="n">shaft</span><span class="o">.</span><span class="n">undercut</span><span class="p">(</span><span class="k">lambda</span> <span class="n">e</span><span class="p">:</span> <span class="n">e</span><span class="o">.</span><span class="n">concave</span><span class="p">)</span>                       <span class="c1"># F 0.8 x 0.3</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">seat</span><span class="o">.</span><span class="n">faces_with</span><span class="p">(</span><span class="s2">"undercut"</span><span class="p">))</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">,</span> <span class="n">seat</span><span class="o">.</span><span class="n">check</span><span class="p">()</span>
+<span class="go">(True, [])</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.api.Shape.center_hole">
+<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">center_hole</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">size</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">origin</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">axis</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0,</span> <span class="pre">0,</span> <span class="pre">-1)</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.center_hole" title="Link to this definition">#</a></dt>
+<dd><p>Centre hole of ISO 6411 (DIN 332) for turning between centres.</p>
+<p>See <a class="reference internal" href="../sheet_metal_and_details.html"><span class="doc">Sheet metal, threads and standard details</span></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>size</strong><span class="classifier">str</span></dt><dd><p>Form and diameter of the pilot hole, as <code class="docutils literal notranslate"><span class="pre">&quot;A2.5&quot;</span></code>, or with the outer diameter as in drawings, <code class="docutils literal notranslate"><span class="pre">&quot;B2.5x8&quot;</span></code>. Form A has a cone of 60 degrees, B a protecting chamfer of 120 degrees above it,
+R a round flank. Pilots of 1, 1.25, 1.6, 2, 2.5, 3.15, 4, 5, 6.3, 8 and 10 mm.</p>
+</dd>
+<dt><strong>origin</strong><span class="classifier">(3,) sequence of float or Expr</span></dt><dd><p>Centre on the end face. If the face moves with a parameter, give the same expression here: the rim lies on it only then for all values.</p>
+</dd>
+<dt><strong>axis</strong><span class="classifier">(3,) sequence of float or Expr, default (0, 0, -1)</span></dt><dd><p>Drilling direction, into the body.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Shape</dt><dd><p>The part with the hole, whose faces have the tag <code class="docutils literal notranslate"><span class="pre">&quot;center&quot;</span></code>.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the size is not known, or the hole does not lie with its whole rim on a plane face square to the axis.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.api.Shape.hole" title="structcad.api.Shape.hole"><code class="xref py py-obj docutils literal notranslate"><span class="pre">hole</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>With the pilot <span class="math notranslate nohighlight">\(d\)</span>, the outer diameter <span class="math notranslate nohighlight">\(D\)</span> of the cone and the depth <span class="math notranslate nohighlight">\(t\)</span> of form A, the hole is a cone of the depth <span class="math notranslate nohighlight">\((D - d) \sqrt{3} / 2\)</span> and a cylinder down to <span class="math notranslate nohighlight">\(t\)</span>,
+the least depth, with a flat bottom. Form B lies deeper by the height of its chamfer, <span class="math notranslate nohighlight">\((D_3 - D) / (2 \sqrt{3})\)</span>. The flank of form R is an arc with the largest radius of the
+table between the ends of that of form A. Sizes: IS 2473:1975, open at <a class="reference external" href="https://law.resource.org">https://law.resource.org</a>, and cad-markt.de for A and B, fasten.it (DIN 333) for the radii of R. Where the first one
+gives two different last digits of a depth, that of the second one is used.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">shaft</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">60</span><span class="p">)</span><span class="o">.</span><span class="n">center_hole</span><span class="p">(</span><span class="s2">"A2.5"</span><span class="p">,</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">60</span><span class="p">))</span><span class="o">.</span><span class="n">center_hole</span><span class="p">(</span><span class="s2">"R2.5"</span><span class="p">,</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">cone</span> <span class="o">=</span> <span class="p">(</span><span class="mf">5.3</span> <span class="o">-</span> <span class="mf">2.5</span><span class="p">)</span> <span class="o">/</span> <span class="mi">2</span> <span class="o">*</span> <span class="mi">3</span><span class="o">**</span><span class="mf">0.5</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">A</span> <span class="o">=</span> <span class="mf">3.141592653589793</span> <span class="o">*</span> <span class="p">(</span><span class="n">cone</span> <span class="o">/</span> <span class="mi">12</span> <span class="o">*</span> <span class="p">(</span><span class="mf">5.3</span><span class="o">**</span><span class="mi">2</span> <span class="o">+</span> <span class="mf">5.3</span> <span class="o">*</span> <span class="mf">2.5</span> <span class="o">+</span> <span class="mf">2.5</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span> <span class="o">+</span> <span class="mf">2.5</span><span class="o">**</span><span class="mi">2</span> <span class="o">/</span> <span class="mi">4</span> <span class="o">*</span> <span class="p">(</span><span class="mf">4.6</span> <span class="o">-</span> <span class="n">cone</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">round</span><span class="p">((</span><span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">60</span><span class="p">)</span><span class="o">.</span><span class="n">volume</span> <span class="o">-</span> <span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">60</span><span class="p">)</span><span class="o">.</span><span class="n">center_hole</span><span class="p">(</span><span class="s2">"A2.5"</span><span class="p">,</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">60</span><span class="p">))</span><span class="o">.</span><span class="n">volume</span><span class="p">)</span> <span class="o">/</span> <span class="n">A</span><span class="p">,</span> <span class="mi">9</span><span class="p">)</span>
+<span class="go">1.0</span>
 </pre></div>
 </div>
 </dd></dl>
@@ -3472,6 +3725,186 @@ rounds 1.85 and 2.15 to one digit.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">flange</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mi">55</span><span class="p">,</span> <span class="mi">10</span><span class="p">)</span><span class="o">.</span><span class="n">bolt_circle</span><span class="p">(</span><span class="mi">6</span><span class="p">,</span> <span class="n">m</span><span class="p">[</span><span class="s2">"R"</span><span class="p">],</span> <span class="s2">"M10"</span><span class="p">,</span> <span class="n">center</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">10</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">((</span><span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mi">55</span><span class="p">,</span> <span class="mi">10</span><span class="p">)</span><span class="o">.</span><span class="n">volume</span> <span class="o">-</span> <span class="n">flange</span><span class="o">.</span><span class="n">volume</span><span class="p">)</span> <span class="o">/</span> <span class="mi">60</span> <span class="o">/</span> <span class="mf">5.5</span><span class="o">**</span><span class="mi">2</span><span class="p">,</span> <span class="mi">6</span><span class="p">))</span>
 <span class="go">3.141593</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.api.Shape.fillet_weld">
+<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">fillet_weld</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">edges</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">leg</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">throat</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">length</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pitch</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">at</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.fillet_weld" title="Link to this definition">#</a></dt>
+<dd><p>Fillet welds in the inner corners between parts, each bead as a solid of its own.</p>
+<p>See <a class="reference internal" href="../welds.html"><span class="doc">Weld seams</span></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>edges</strong><span class="classifier">callable, str or list of Edge, optional</span></dt><dd><p>Lines of the root, where the surfaces of two parts meet in an inner corner. A rule is asked for the edges of the parts joined to one solid; outer edges are left out.
+Default: all inner corners.</p>
+</dd>
+<dt><strong>leg</strong><span class="classifier">float or Expr, optional</span></dt><dd><p>Leg <span class="math notranslate nohighlight">\(z\)</span>, along each of the two surfaces.</p>
+</dd>
+<dt><strong>throat</strong><span class="classifier">float or Expr, optional</span></dt><dd><p>Throat thickness <span class="math notranslate nohighlight">\(a\)</span> instead of the leg: height of the triangle over its root.</p>
+</dd>
+<dt><strong>length</strong><span class="classifier">float or Expr, optional</span></dt><dd><p>Length of a piece of an interrupted seam. Default: from end to end.</p>
+</dd>
+<dt><strong>pitch</strong><span class="classifier">float or Expr, optional</span></dt><dd><p>From the middle of a piece to the middle of the next one. Default: one piece.</p>
+</dd>
+<dt><strong>at</strong><span class="classifier">(3,) sequence of float or Expr, optional</span></dt><dd><p>Point beside the middle of one of the pieces, also for the seams parallel to that one. Default: the pieces lie in the middle of the edge. Round a full circle the steps are equal and not smaller than <span class="math notranslate nohighlight">\(pitch\)</span>.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Shape</dt><dd><p>The parts and the beads as solids that share their faces, so a mesh has common nodes. The faces of the beads have the tag <code class="docutils literal notranslate"><span class="pre">&quot;weld&quot;</span></code>. <code class="docutils literal notranslate"><span class="pre">info[&quot;welds&quot;]</span></code> has a dictionary for each
+seam: <span class="math notranslate nohighlight">\(kind\)</span>, <span class="math notranslate nohighlight">\(throat\)</span>, <span class="math notranslate nohighlight">\(leg\)</span>, <span class="math notranslate nohighlight">\(length\)</span> (of all pieces), <span class="math notranslate nohighlight">\(pieces\)</span>, <span class="math notranslate nohighlight">\(area\)</span> (throat times length) and <span class="math notranslate nohighlight">\(symbol\)</span>, the arguments for <code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.drawing.Drawing.weld()</span></code>.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>TypeError</dt><dd><p>If not exactly one of leg and throat is given, or a pitch without a length.</p>
+</dd>
+<dt>ValueError</dt><dd><p>If there is no inner corner, the angle between the surfaces changes along the edge and the throat is given, pieces are asked for on an edge that is neither a line nor a circle,
+a piece is too long, the leg is too large for a face, or the seam runs into another part.</p>
+</dd>
+<dt>RuntimeError</dt><dd><p>If the bead does not fit on the faces, as <a class="reference internal" href="#structcad.api.Shape.chamfer" title="structcad.api.Shape.chamfer"><code class="xref py py-meth docutils literal notranslate"><span class="pre">chamfer()</span></code></a>.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.api.Shape.butt_weld" title="structcad.api.Shape.butt_weld"><code class="xref py py-obj docutils literal notranslate"><span class="pre">butt_weld</span></code></a>, <a class="reference internal" href="#structcad.api.Shape.weld_line" title="structcad.api.Shape.weld_line"><code class="xref py py-obj docutils literal notranslate"><span class="pre">weld_line</span></code></a>, <code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.drawing.Drawing.weld</span></code></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>The bead is what <a class="reference internal" href="#structcad.api.Shape.chamfer" title="structcad.api.Shape.chamfer"><code class="xref py py-meth docutils literal notranslate"><span class="pre">chamfer()</span></code></a> adds in the corner of the united parts: flat, with equal legs, with mitres where two beads meet. For the angle <span class="math notranslate nohighlight">\(\gamma\)</span> between the surfaces</p>
+<div class="math notranslate nohighlight">
+\[a = z \cos(\gamma / 2) ,\]</div>
+<p>which is <span class="math notranslate nohighlight">\(z / \sqrt{2}\)</span> at a right angle. With one throat the legs differ where the angles do, and beads between plane faces still meet in mitres. Pieces run on over edges in one line. The parts are also joined where they touch, as solids that share a face are; leave a gap between them if all force has to go through the bead,
+then bridge it, or set that contact in the solver. Penetration, excess metal and distortion are not modelled.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">a</span><span class="o">=</span><span class="mf">4.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">plates</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">collect</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">200</span><span class="p">,</span> <span class="mi">80</span><span class="p">,</span> <span class="mi">10</span><span class="p">),</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">200</span><span class="p">,</span> <span class="mi">8</span><span class="p">,</span> <span class="mi">60</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">36</span><span class="p">,</span> <span class="mi">10</span><span class="p">)))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">joint</span> <span class="o">=</span> <span class="n">plates</span><span class="o">.</span><span class="n">fillet_weld</span><span class="p">(</span><span class="n">throat</span><span class="o">=</span><span class="n">m</span><span class="p">[</span><span class="s2">"a"</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">seam</span> <span class="o">=</span> <span class="n">joint</span><span class="o">.</span><span class="n">info</span><span class="p">[</span><span class="s2">"welds"</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">joint</span><span class="o">.</span><span class="n">solids</span><span class="p">),</span> <span class="nb">round</span><span class="p">(</span><span class="n">joint</span><span class="o">.</span><span class="n">volume</span> <span class="o">-</span> <span class="n">plates</span><span class="o">.</span><span class="n">volume</span><span class="p">,</span> <span class="mi">6</span><span class="p">),</span> <span class="nb">round</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">seam</span><span class="p">[</span><span class="s2">"area"</span><span class="p">]),</span> <span class="mi">6</span><span class="p">)</span>      <span class="c1"># two beads: 2 a^2 200, a 400</span>
+<span class="go">(4, 6400.0, 1600.0)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">plates</span><span class="o">.</span><span class="n">fillet_weld</span><span class="p">(</span><span class="n">throat</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">length</span><span class="o">=</span><span class="mi">30</span><span class="p">,</span> <span class="n">pitch</span><span class="o">=</span><span class="mi">60</span><span class="p">)</span><span class="o">.</span><span class="n">info</span><span class="p">[</span><span class="s2">"welds"</span><span class="p">][</span><span class="mi">0</span><span class="p">][</span><span class="s2">"symbol"</span><span class="p">]</span>
+<span class="go">{'kind': 'fillet', 'size': 'a4', 'length': '3x30(30)'}</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.api.Shape.butt_weld">
+<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">butt_weld</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">edges</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kind</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'V'</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0471975511965976</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">gap</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">towards</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.butt_weld" title="Link to this definition">#</a></dt>
+<dd><p>Butt welds between the ends of plates or tubes, each seam as a solid of its own.</p>
+<p>See <a class="reference internal" href="../welds.html"><span class="doc">Weld seams</span></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>edges</strong><span class="classifier">callable, str or list of Edge</span></dt><dd><p>Edge of the end of one of the two parts on the side from which it is welded: straight, or the outer or inner circle of a tube.</p>
+</dd>
+<dt><strong>kind</strong><span class="classifier">{“V”, “HV”, “X”, “I”}, optional</span></dt><dd><p>Both ends with a bevel, one end only, both ends from both sides, or none.</p>
+</dd>
+<dt><strong>angle</strong><span class="classifier">float or Expr, optional</span></dt><dd><p>Angle of the opening in radians, between the two sides of the groove. Default: 60 degrees.</p>
+</dd>
+<dt><strong>gap</strong><span class="classifier">float or Expr, optional</span></dt><dd><p>Width at the root. Default: the distance between the parts. More than this distance is cut from them.</p>
+</dd>
+<dt><strong>root</strong><span class="classifier">float or Expr, optional</span></dt><dd><p>Height of the root face, the part of the ends without a bevel. Default 0. Without a gap it is not welded.</p>
+</dd>
+<dt><strong>towards</strong><span class="classifier">(3,) sequence of float or Expr, optional</span></dt><dd><p>For <code class="docutils literal notranslate"><span class="pre">&quot;HV&quot;</span></code>: from the joint to the part that gets the bevel.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Shape</dt><dd><p>The parts with their ends cut to the groove and the seams, as solids that share their faces. The faces of a seam have the tag <code class="docutils literal notranslate"><span class="pre">&quot;weld&quot;</span></code>. <code class="docutils literal notranslate"><span class="pre">info[&quot;welds&quot;]</span></code> is that of <a class="reference internal" href="#structcad.api.Shape.fillet_weld" title="structcad.api.Shape.fillet_weld"><code class="xref py py-meth docutils literal notranslate"><span class="pre">fillet_weld()</span></code></a>;
+the throat is the thickness, less a root face that is not welded, and the length of a ring that at the middle of the throat.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>TypeError</dt><dd><p>If <span class="math notranslate nohighlight">\(towards\)</span> is missing for <code class="docutils literal notranslate"><span class="pre">&quot;HV&quot;</span></code> or given for another kind.</p>
+</dd>
+<dt>ValueError</dt><dd><p>If the shape has less than two solids, two equal plane ends do not lie opposite to each other at the edge, the gap is smaller than the distance of the parts, the root face is as high as
+the thickness, or the seam would cut another part.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.api.Shape.fillet_weld" title="structcad.api.Shape.fillet_weld"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fillet_weld</span></code></a>, <a class="reference internal" href="#structcad.api.Shape.weld_line" title="structcad.api.Shape.weld_line"><code class="xref py py-obj docutils literal notranslate"><span class="pre">weld_line</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>The ends must be equal rectangles or rings. With the thickness <span class="math notranslate nohighlight">\(t\)</span>, the gap <span class="math notranslate nohighlight">\(b\)</span>, the root face <span class="math notranslate nohighlight">\(c\)</span> and the angle <span class="math notranslate nohighlight">\(\alpha\)</span> the section of the seam has the area</p>
+<div class="math notranslate nohighlight">
+\[A_V = b t + (t - c)^2 \tan\frac{\alpha}{2}, \qquad A_{HV} = b t + \frac{(t - c)^2}{2} \tan\alpha, \qquad A_X = b t + \frac{(t - c)^2}{2} \tan\frac{\alpha}{2} .\]</div>
+<p>Without a gap <span class="math notranslate nohighlight">\(b t\)</span> is missing and the sides of a V meet in a line. Excess metal is not modelled.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">b</span><span class="o">=</span><span class="mf">2.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">plates</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">collect</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">100</span><span class="p">,</span> <span class="mi">50</span><span class="p">,</span> <span class="mi">10</span><span class="p">),</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">100</span><span class="p">,</span> <span class="mi">50</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mi">100</span> <span class="o">+</span> <span class="n">m</span><span class="p">[</span><span class="s2">"b"</span><span class="p">],</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">)))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">joint</span> <span class="o">=</span> <span class="n">plates</span><span class="o">.</span><span class="n">butt_weld</span><span class="p">(</span><span class="k">lambda</span> <span class="n">e</span><span class="p">:</span> <span class="n">e</span><span class="o">.</span><span class="n">midpoint</span> <span class="o">==</span> <span class="p">(</span><span class="mi">100</span><span class="p">,</span> <span class="mi">25</span><span class="p">,</span> <span class="mi">10</span><span class="p">),</span> <span class="s2">"V"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">area</span> <span class="o">=</span> <span class="mi">2</span> <span class="o">*</span> <span class="mi">10</span> <span class="o">+</span> <span class="mi">10</span><span class="o">**</span><span class="mi">2</span> <span class="o">*</span> <span class="mi">3</span><span class="o">**-</span><span class="mf">0.5</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">joint</span><span class="o">.</span><span class="n">solids</span><span class="p">),</span> <span class="nb">round</span><span class="p">(</span><span class="n">joint</span><span class="o">.</span><span class="n">solids</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">volume</span> <span class="o">/</span> <span class="mi">50</span> <span class="o">/</span> <span class="n">area</span><span class="p">,</span> <span class="mi">9</span><span class="p">)</span>
+<span class="go">(3, 1.0)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.api.Shape.weld_line">
+<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">weld_line</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">edges</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">leg</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">throat</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">length</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pitch</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">at</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.weld_line" title="Link to this definition">#</a></dt>
+<dd><p>Fillet weld of a model of sheets as a line, for beam or link elements and for the check of the seam.</p>
+<p>See <a class="reference internal" href="../welds.html"><span class="doc">Weld seams</span></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>edges</strong><span class="classifier">callable, str or list of Edge</span></dt><dd><p>The lines of the seam.</p>
+</dd>
+<dt><strong>leg, throat, length, pitch, at</strong><span class="classifier">optional</span></dt><dd><p>As for <a class="reference internal" href="#structcad.api.Shape.fillet_weld" title="structcad.api.Shape.fillet_weld"><code class="xref py py-meth docutils literal notranslate"><span class="pre">fillet_weld()</span></code></a>. Leg and throat are those of a right angle.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Shape</dt><dd><p>Wire with the tag <code class="docutils literal notranslate"><span class="pre">&quot;weld&quot;</span></code>, one edge or more for each piece. Without <span class="math notranslate nohighlight">\(length\)</span> its edges are those of the sheets. <code class="docutils literal notranslate"><span class="pre">sheets.fragment(line)</span></code> has common nodes; pieces divide the edges there. <code class="docutils literal notranslate"><span class="pre">info[&quot;welds&quot;]</span></code> as for <a class="reference internal" href="#structcad.api.Shape.fillet_weld" title="structcad.api.Shape.fillet_weld"><code class="xref py py-meth docutils literal notranslate"><span class="pre">fillet_weld()</span></code></a>, for one bead.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>TypeError</dt><dd><p>If not exactly one of leg and throat is given, or a pitch without a length.</p>
+</dd>
+<dt>ValueError</dt><dd><p>If no edges are selected, or for pieces as <a class="reference internal" href="#structcad.api.Shape.fillet_weld" title="structcad.api.Shape.fillet_weld"><code class="xref py py-meth docutils literal notranslate"><span class="pre">fillet_weld()</span></code></a>.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.api.Shape.fillet_weld" title="structcad.api.Shape.fillet_weld"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fillet_weld</span></code></a>, <a class="reference internal" href="#structcad.api.Shape.inertia" title="structcad.api.Shape.inertia"><code class="xref py py-obj docutils literal notranslate"><span class="pre">inertia</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p><a class="reference internal" href="#structcad.api.Shape.inertia" title="structcad.api.Shape.inertia"><code class="xref py py-attr docutils literal notranslate"><span class="pre">inertia</span></code></a> of the line is the tensor <span class="math notranslate nohighlight">\(J\)</span> below, and <a class="reference internal" href="#structcad.api.Shape.measure" title="structcad.api.Shape.measure"><code class="xref py py-meth docutils literal notranslate"><span class="pre">measure()</span></code></a> gives the length <span class="math notranslate nohighlight">\(l\)</span>, the centroid <span class="math notranslate nohighlight">\(c\)</span> and the second moments with their derivatives. A force <span class="math notranslate nohighlight">\(F\)</span> with the moment <span class="math notranslate nohighlight">\(M\)</span> about the centroid then gives the traction at the place <span class="math notranslate nohighlight">\(r\)</span> of the seam</p>
+<div class="math notranslate nohighlight">
+\[f = \frac{F}{a\,l} + \frac{1}{a} \left(J^{-1} M\right) \times (r - c) , \qquad J = \int \left(|r - c|^2 I - (r - c)(r - c)^T\right) ds .\]</div>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">L</span><span class="o">=</span><span class="mf">200.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">sheets</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">rect</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"L"</span><span class="p">],</span> <span class="mi">80</span><span class="p">)</span><span class="o">.</span><span class="n">fragment</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">rect</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"L"</span><span class="p">],</span> <span class="mi">60</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">40</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">normal</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">)))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">line</span> <span class="o">=</span> <span class="n">sheets</span><span class="o">.</span><span class="n">weld_line</span><span class="p">(</span><span class="k">lambda</span> <span class="n">e</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">faces</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">2</span><span class="p">,</span> <span class="n">throat</span><span class="o">=</span><span class="mi">4</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">length</span><span class="p">,</span> <span class="mi">6</span><span class="p">),</span> <span class="nb">round</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">info</span><span class="p">[</span><span class="s2">"welds"</span><span class="p">][</span><span class="mi">0</span><span class="p">][</span><span class="s2">"area"</span><span class="p">]),</span> <span class="mi">6</span><span class="p">),</span> <span class="n">line</span><span class="o">.</span><span class="n">measure</span><span class="p">()[</span><span class="s2">"d_measure"</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">6</span><span class="p">))</span>
+<span class="go">200.0 800.0 1.0</span>
 </pre></div>
 </div>
 </dd></dl>
@@ -4872,7 +5305,7 @@ The remedy is to express the dimensions that must stay together by the same para
 <li><p>“unsewn edge”: free edges of sheets that lie on each other without being joined (their distance);</p></li>
 <li><p>“tiny edge” (length), “tiny face” (extent), “sliver face” (mean width);</p></li>
 <li><p>“vertex off its edge”, “edge off its face”, “open outline” (the largest gap);</p></li>
-<li><p>“outline crosses itself”, “faces cross” (the remaining distance at the point; solids that only touch each other do not cross); “no triangulation”: the outline cannot be filled;
+<li><p>“outline crosses itself”, “faces cross” (the remaining distance at the point; solids that only touch each other do not cross); “faces touch”: two faces of sheets touch along a line or in a point without a common edge, also after <a class="reference internal" href="model.html#structcad.api.Model.fragment" title="structcad.api.Model.fragment"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Model.fragment()</span></code></a>, and a mesh is not joined there; “no triangulation”: the outline cannot be filled;
 “loose outline”: a hole of a face that is not inside of it, or inside another hole.</p></li>
 </ul>
 </dd>
@@ -5878,7 +6311,13 @@ National Conference, 1967, pp. 387-393.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Shape.unfold"><code class="docutils literal notranslate"><span class="pre">Shape.unfold()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Shape.keyway"><code class="docutils literal notranslate"><span class="pre">Shape.keyway()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Shape.ring_groove"><code class="docutils literal notranslate"><span class="pre">Shape.ring_groove()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Shape.oring_groove"><code class="docutils literal notranslate"><span class="pre">Shape.oring_groove()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Shape.undercut"><code class="docutils literal notranslate"><span class="pre">Shape.undercut()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Shape.center_hole"><code class="docutils literal notranslate"><span class="pre">Shape.center_hole()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Shape.bolt_circle"><code class="docutils literal notranslate"><span class="pre">Shape.bolt_circle()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Shape.fillet_weld"><code class="docutils literal notranslate"><span class="pre">Shape.fillet_weld()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Shape.butt_weld"><code class="docutils literal notranslate"><span class="pre">Shape.butt_weld()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Shape.weld_line"><code class="docutils literal notranslate"><span class="pre">Shape.weld_line()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Shape.until"><code class="docutils literal notranslate"><span class="pre">Shape.until()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Shape.extrude_to"><code class="docutils literal notranslate"><span class="pre">Shape.extrude_to()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Shape.extrude"><code class="docutils literal notranslate"><span class="pre">Shape.extrude()</span></code></a></li>
