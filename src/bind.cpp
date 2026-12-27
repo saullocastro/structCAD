@@ -179,6 +179,8 @@ PYBIND11_MODULE(_core, m) {
     .def("eexpr", [](py::object M, int e, double f) { return kept(M, M.cast<Model &>().eexpr(e, f)); })
     .def("edge_info", [](Model &M, int e) { const Edge &q = M.E.at(e); py::dict d; d["verts"] = py::make_tuple(q.v0, q.v1); d["length"] = q.len; d["tags"] = q.tags; d["mid"] = tup(M.epoint(e, 0.5)); d["type"] = M.edge_type(e); return d; })
     .def("edge_point", [](Model &M, int e, double f) { return tup(M.epoint(e, f)); }).def("edge_tangent", [](Model &M, int e, double f) { return tup(M.etangent(e, f)); })
+    .def("edge_curvature", [](Model &M, int e, double f) { return tup(edge_curvature(M, e, f)); })
+    .def("edge_curvature_expr", [](py::object M, int e, double f) -> py::object { E3 k; if (!edge_curvature(M.cast<Model &>(), e, f, k)) return py::none(); return kept(M, k); })
     .def("edge_poly", [](Model &M, int e) { return arr(M.E.at(e).poly); })
     .def("face_info", [](Model &M, int f) { const Face &q = M.F.at(f); py::dict d; static const char *nm[] = {"plane", "cone", "cone", "sphere", "torus", "nurbs"}; const auto &s = M.surfs[q.surf]; d["type"] = s.type == ST::Cone && is(s.b, 0) ? "cylinder" : nm[(int)s.type]; d["tags"] = q.tags; V2 c = M.interior_uv(f); const auto &S = M.ev().surf(q.surf); d["point"] = tup(S.eval<double>(c.u, c.v)); d["normal"] = tup(S.normal(c.u, c.v)); std::vector<std::vector<std::pair<int, bool>>> L; for (auto &l : q.loops) { L.emplace_back(); for (auto &h : l) L.back().push_back({h.e, h.rev}); } d["loops"] = L; return d; })
     .def("tag_face", [](Model &M, int f, std::string t) { add_tag(M.F.at(f).tags, t); })

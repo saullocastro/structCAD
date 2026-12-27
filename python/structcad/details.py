@@ -24,7 +24,7 @@ UNDERCUTS = {(.2, .1): (1, .1, 1.6, 3), (.4, .2): (2, .1, 3, 18), (.8, .3): (2.5
              (1, .2): (2.5, .1, 18, 50), (1.2, .2): (2.5, .1, 18, 50), (1.6, .3): (4, .2, 50, 80), (2.5, .4): (5, .3, 80, 125), (4, .5): (7, .3, 125, math.inf)}
 # AS568: first number and inner diameters in 1/1000 inch of the rings with a section in inch, and their static grooves in inch: depth from the other part, width and least clearance of the diameters
 # (radial), depth, width for liquids and for gases (face). Rings: tables of Apple Rubber, GT Weed and Global O-Ring, which agree but for two misprints (-391, -469), where two of them are against one.
-# Grooves: ERIKS, tables AS.C1 and AS.C2 (o-ring.info), and Canyon Components (face, radial for the smaller sections), KasperCalc (face)
+# Grooves: ERIKS, tables AS.C1 and AS.C2 (o-ring.info), and Canyon Components (face, radial for the smaller sections), KasperCalc (face); GT Weed has the same widths for the sections .210 and .275
 AS568 = {
     0.07: (4, "70 101 114 145 176 208 239 301 364 426 489 551 614 676 739 801 864 926 989 1051 1114 1176 1239 1301 1364 1489 1614 1739 1864 1989 2114 2239 2364 2489 2614 2739 2864 2989 3239 "
           "3489 3739 3989 4239 4489 4739 4989 5239",

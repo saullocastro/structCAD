@@ -68,3 +68,69 @@ def test_splines_of_the_series_with_a_large_shift(d, module, z):
     assert sum(q.length for q in p) == pytest.approx(2 * R * half * z, rel=1e-7)
     with pytest.raises(ValueError, match=f"has {z} or {z + 1} teeth"):
         m.involute_spline(f"W{d}x{module}x{z - 1}")
+
+
+def test_contacts_are_made_again_after_step(tmp_path):
+    m = sc.Model()
+    parts = [m.box(20, 20, 2, origin=(-10, 0, -2)), m.cylinder(3, 20, origin=(0, 0, 3), axis=(0, 1, 0)), m.box(20, 20, 2, origin=(-10, 0, 6))]
+    parts = [p.rotate(.7, (1, 2, 3)) for p in parts]
+    m.fragment(parts).export(str(tmp_path / "a.step"))
+    n = sc.Model()
+    r = n.read_step(str(tmp_path / "a.step"))
+    assert _shared(r) == 0 and _shared(n.fragment(r.solids)) == pytest.approx(40)
+
+
+# ---- curvature of edges
+def _by_points(e, f, h=2e-3):
+    """Curvature vector from five points of the edge, by differences of fourth order."""
+    x = [np.array(e.point_at(f + k * h)) for k in (-2, -1, 0, 1, 2)]
+    a, b = (x[0] - 8 * x[1] + 8 * x[3] - x[4]) / 12, (-x[0] + 16 * x[1] - 30 * x[2] + 16 * x[3] - x[4]) / 12
+    return (b - a * (a @ b) / (a @ a)) / (a @ a)
+
+
+@pytest.mark.parametrize("u", [1e-3, 1, 1e3])
+def test_curvature_of_edges(u):
+    m = sc.Model()
+    pipe = m.cylinder(5 * u, 30 * u, origin=(0, 0, -15 * u)).rotate(.4, (1, 2, 3))
+    shapes = [m.spline([(0, 0, 0), (1 * u, 2 * u, 0), (3 * u, 1 * u, 1 * u), (4 * u, -2 * u, 2 * u)]), m.circle(3 * u), pipe & m.sphere(8 * u, center=(3 * u, 0, 0)), pipe - m.cylinder(3 * u, 20 * u, axis=(1, .2, .3)),
+              m.torus(8 * u, 3 * u) & m.box(20 * u, 20 * u, 20 * u, origin=(1 * u, 2 * u, .5 * u)), m.cone(4 * u, 1 * u, 6 * u) & m.box(9 * u, 9 * u, 9 * u, origin=(-u, -u, 1 * u)).rotate(.3, (1, 1, 0))]
+    n = 0
+    for e in (e for s in shapes for e in s.edges):
+        for f in (.23, .5, .81):
+            k, d = np.array(e.curvature_at(f)), _by_points(e, f)
+            assert np.linalg.norm(k - d) < 2e-5 * max(np.linalg.norm(k), .1 / u), (e.type, f)
+            assert abs(k @ e.tangent_at(f)) < 1e-9 / u
+            n += e.type == "intersection"
+        assert e.curvature == pytest.approx(np.linalg.norm(e.curvature_at(.5)))
+    assert n > 20
+
+
+def test_curvature_with_derivatives():
+    from scipy.optimize import minimize_scalar
+    ring = [(3, 3, 0), (0, 4, 1), (-3, 2, 0), (-4, -1, 0), (0, -3, 1)]
+    make = {"spline": lambda m: m.spline([(0, 0, 0), (1, 2 * m["h"], 0), (m["r"], 1, 1), (5, -2, 2)], tangents=((1, 0, 0), (0, 0, 1))), "closed": lambda m: m.spline([(m["r"], 0, m["h"]), *ring], closed=True),
+            "circle": lambda m: m.circle(m["r"]), "hole": lambda m: m.box(20, 20, 2, origin=(-10, -10, 0)) - m.cylinder(m["r"], 9, origin=(0, 0, -3))}
+    for name, f in make.items():
+        m = sc.Model(r=4.0, h=1.0)
+        e = [e for e in f(m).edges if e.type != "line"][0]
+        k = e.curvature_expr_at(.4)
+        d = lambda x: np.array(m.line((0, 0, 0), (x, 0, 0)).measure()["d_measure"])
+        assert float(k) == pytest.approx(math.hypot(*e.curvature_at(.4)), rel=1e-9)
+        if name in ("circle", "hole"):
+            assert d(k) == pytest.approx([-1 / 16, 0], abs=1e-9)
+            continue
+        x, dx = np.array(e.point_at(.4)), np.array([d(10 + q) for q in e.expr_at(.4)])                     # the place moves as expr_at() says, and is searched on the changed curve
+        for i in (0, 1):
+            v = []
+            for s in (1e-4, -1e-4):
+                q, y = f(sc.Model(r=4 + s * (i == 0), h=1 + s * (i == 1))).edges[0], x + s * dx[:, i]
+                t = minimize_scalar(lambda t: np.sum((np.array(q.point_at(t)) - y) ** 2), bounds=(.35, .45), method="bounded", options=dict(xatol=1e-13)).x
+                v.append(math.hypot(*q.curvature_at(t)))
+            assert d(k)[i] == pytest.approx((v[0] - v[1]) / 2e-4, rel=1e-5, abs=1e-6)
+    # a circle at the present angle only
+    m = sc.Model(a=0.0)
+    s = m.cone(4, 2, 10) - m.box(20, 20, 20, origin=(-10, -10, 5)).rotate(m["a"], (1, 0, 0), (0, 0, 5))
+    e = next(e for e in s.edges if e.type != "line" and abs(e.midpoint[2] - 5) < 1e-9)
+    assert e.curvature == pytest.approx(1 / 3)
+    with pytest.raises(ValueError, match="no derivative"):
+        e.curvature_expr_at(.5)

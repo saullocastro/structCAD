@@ -474,6 +474,120 @@ class Edge(_Entity):
         return tuple(x / n for x in t) if n > 0 else tuple(t)
 
     @property
+    def curvature(self):
+        """Curvature at :attr:`midpoint`: one over the radius of the circle that fits best there, 0 on a line.
+
+        Returns
+        -------
+        float
+            Curvature, 1/length.
+
+        See Also
+        --------
+        Edge.curvature_at : The vector, at any point.
+        Edge.curvature_expr_at : With derivatives.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> [round(e.curvature, 12) for e in sc.Model().circle(4).edges]
+        [0.25, 0.25]
+        """
+        return _math.hypot(*self.curvature_at(0.5))
+
+    def curvature_at(self, f):
+        r"""Curvature vector at a fraction of the parameter range.
+
+        Parameters
+        ----------
+        f : float
+            Fraction, 0 at the start and 1 at the end.
+
+        Returns
+        -------
+        tuple of float
+            Vector square to the edge that points to the centre of the circle that fits best. Its length is the curvature, 1/length.
+
+        Raises
+        ------
+        ValueError
+            On an intersection of two surfaces, where they have one tangent plane or one of them has no normal.
+
+        See Also
+        --------
+        Edge.point_at, Edge.tangent_at
+
+        Notes
+        -----
+        With the first two derivatives of the curve and the unit vector :math:`t` along it the vector is :math:`k = (x'' - t\,(t \cdot x'')) / |x'|^2`. An intersection of two surfaces has
+        no curve of its own: there :math:`k` is the vector square to :math:`t` with the components :math:`k \cdot n_i = \kappa_i` along both normals, where :math:`\kappa_i` is the normal
+        curvature of the surface :math:`i` in the direction :math:`t`, a quotient of its fundamental forms. Both are exact. At a joint of a spline the value is that of the side towards the end.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> e = sc.Model().arc3((3, 0, 0), (0, 3, 0), (-3, 0, 0)).edges[0]
+        >>> [round(x, 9) + 0.0 for x in e.curvature_at(0.5)]
+        [0.0, -0.333333333, 0.0]
+        """
+        return self.model._m.edge_curvature(self.index, f)
+
+    def curvature_expr_at(self, f):
+        """Curvature at a fraction of the parameter range, as an expression with derivatives.
+
+        Parameters
+        ----------
+        f : float
+            Fraction, 0 at the start and 1 at the end.
+
+        Returns
+        -------
+        Expr or float
+            Curvature, 1/length; 0.0 on a line.
+
+        Raises
+        ------
+        ValueError
+            If the edge is not a line, a circle or a whole spline: on other curves the place itself moves along the edge with the parameters.
+
+        See Also
+        --------
+        Edge.curvature_at : Numbers for every edge.
+        Edge.expr_at : The point.
+
+        Notes
+        -----
+        On an interpolating spline whose points move, the place keeps its fraction between two of these points, as in :meth:`expr_at`.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(r=4.0)
+        >>> k = m.circle(m["r"]).edges[0].curvature_expr_at(0.3)
+        >>> round(float(k), 12), round(float(m.line((0, 0, 0), (k, 0, 0)).measure()["d_measure"][0]), 9)
+        (0.25, -0.0625)
+        """
+        if self.type == "line":
+            return 0.0
+        k = self.model._m.edge_curvature_expr(self.index, f)
+        if k is not None:
+            return sqrt(_dot(k, k))
+        from .features import circle
+        try:
+            r = circle(self)[1]
+            # the edge may be a circle at the present values only: then circles through other points of it change differently
+            x = [self.expr_at(q) for q in (0.1, 0.4, 0.8)]
+            a, b = _vsub(x[1], x[0]), _vsub(x[2], x[0])
+            n = _cross(a, b)
+            c = _cross(tuple(_dot(a, a) * v - _dot(b, b) * u for u, v in zip(a, b)), n)
+            d = self.model.line((0, 0, 0), (1 + (sqrt(_dot(c, c)) / (2 * _dot(n, n)) - r) / _val(r), 0, 0)).measure()["d_measure"]
+            if max(map(abs, d), default=0) > 1e-7 * max(1, *map(abs, self.model.line((0, 0, 0), (r / _val(r), 0, 0)).measure()["d_measure"])):
+                raise ValueError
+            return 1 / r
+        except ValueError:
+            raise ValueError(f"curvature_expr_at(): the edge at {tuple(round(x, 6) for x in self.midpoint)} is no line, circle or whole spline: its curvature has no derivative here, curvature_at() gives the number") from None
+
+    @property
     def faces(self):
         """Faces of the shape that meet at the edge.
 
@@ -3220,7 +3334,7 @@ class Shape:
         -----
         The depth is the middle of the range of the table, less half the clearance, and the width the middle of its range; edges are sharp. The ring sizes are the same in three tables: Apple Rubber,
         GT Weed and Global O-Ring. The radial grooves are those of the manual of ERIKS (tables AS.C1 and AS.C2, at o-ring.info); KasperCalc has the same values for faces, Canyon Components
-        for cylinders and the sections up to 0.139 inch; for the two larger ones the depths agree with those of Apple Rubber, and the widths have this one source.
+        for cylinders and the sections up to 0.139 inch; for the two larger ones the depths agree with those of Apple Rubber, and the widths with those in the catalogue of GT Weed.
         The stretch was compared with the grooves of Apple Rubber for 207 rings. ISO 3601 has the same rings in its series of inches, and other tolerances. For high pressure, movement or uncommon
         materials take the sizes from the maker of the ring and use :meth:`ring_groove`.
 
@@ -3279,7 +3393,7 @@ class Shape:
             g = r (1 + \sin 8°) + \frac{t_2 - r (1 - \cos 8°)}{\tan 8°} ,
 
         which gives the values of the published table for all twelve sizes to its last digit, 0.05 mm. Sizes: zencnc.com (all), dswerk.de (:math:`r, t_1, f`) and cad-markt.de (:math:`t_2`), which agree; the
-        15 degrees are given by the first one only. The size follows the diameter at a :meth:`rebuild`; the derivative is that at a constant size.
+        15 degrees are given by the first one and by a manual of Heidenhain for its controls (manualsdir.com), which has the same widths, depths and 8 degrees. The size follows the diameter at a :meth:`rebuild`; the derivative is that at a constant size.
 
         Examples
         --------
@@ -3327,7 +3441,7 @@ class Shape:
         -----
         With the pilot :math:`d`, the outer diameter :math:`D` of the cone and the depth :math:`t` of form A, the hole is a cone of the depth :math:`(D - d) \sqrt{3} / 2` and a cylinder down to :math:`t`,
         the least depth, with a flat bottom. Form B lies deeper by the height of its chamfer, :math:`(D_3 - D) / (2 \sqrt{3})`. The flank of form R is an arc with the largest radius of the
-        table between the ends of that of form A. Sizes: IS 2473:1975, open at https://law.resource.org, and cad-markt.de for A and B, fasten.it (DIN 333) for the radii of R. Where the first one
+        table between the ends of that of form A. Sizes: IS 2473:1975, open at https://law.resource.org, and cad-markt.de for A and B, fasten.it (DIN 333) and the open sample of ISO 2541:1972 at iteh.ai for the radii of R. Where the first one
         gives two different last digits of a depth, that of the second one is used.
 
         Examples
