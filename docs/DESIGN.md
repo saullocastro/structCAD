@@ -400,7 +400,9 @@ give an `Apex` surface. Across the sections `Across` (`src/interp.hpp`) solves t
 Slopes tangent to a neighbour are fields along the edge: in the tangent plane of the face, and at a corner along the line that both tangent
 planes share.
 
-A closed spline is only C1 where its two parts join. If the joints of two sections lie at different shares of the length, the loft has a small corner there, and no fillet
+A closed spline is the periodic cubic one (`Across` in `src/interp.hpp`, the cyclic system that closed lofts and sweeps use): C2 at every point. Its slopes at two points give the two
+edges, each interpolated between them, which is the same curve with simple knots. Until December 2026 the slopes there were central differences: a jump of curvature, and 5e-4 of the volume
+of a cam. If the joints of two sections lie at different shares of the length, the loft has a small corner there, and no fillet
 crosses it. `align_joints` divides the parts of the other sections at the share of the first one.
 
 Angles of circle points are measured from their stored value (`angle_on`), not by a bare atan2: a half circle lies on its cut, where building

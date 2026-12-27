@@ -10,3 +10,4 @@
 | D7 | 2026-12-23 | Python environments `structcad` (build) and `structcad_ref` (OCCT 8.0.1, Gmsh 4.15.2) | OCCT and Gmsh run there, so DelftBlue is needed only for ESP |
 | D8 | 2026-12-23 | Private GitHub repository saullocastro/structCAD; public only when the author says so | decided by the author (Q3) |
 | D9 | 2026-12-23 | Next features: structural modelling (general fillets first), then STEP and IGES import | decided by the author (Q2: A then B) |
+| D10 | 2026-12-27 | `spline(closed=True)` is the periodic spline (C2); the older one with central differences at two points is gone, without an option | nothing is released, so no part depends on it; the result no longer depends on which point is given first; a cam, an offset or a fillet needs the curvature |

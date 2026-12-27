@@ -274,6 +274,9 @@ Examples:
   >>> s = sc.Model().spline([(math.cos(k / 4), math.sin(k / 4), 0) for k in range(5)])
   >>> abs(s.length - 1) < 1e-3
   True
+  >>> ring = sc.Model().spline([(math.cos(k * math.pi / 4), math.sin(k * math.pi / 4), 0) for k in range(8)], closed=True)
+  >>> len(ring.edges), abs(ring.length / (2 * math.pi) - 1) < 1e-3
+  (2, True)
 
 ### Model.bspline(control, degree=3, knots=(), weights=())
 Make a B-spline or NURBS curve from control points.

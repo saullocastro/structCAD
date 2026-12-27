@@ -5396,8 +5396,9 @@ class Model:
         Tiller [1]_. The control points solve a linear system whose matrix depends on the points as well, and its derivatives are
         included. With one given tangent the second derivative vanishes at the other end.
 
-        A closed curve is made of two halves. The tangents where they meet are central differences of the neighbouring points, or
-        the given ones at the first point, so the direction is continuous there, but in general not the curvature.
+        A closed curve is the periodic cubic spline: its first and second derivatives with respect to the chord length are
+        continuous at every point, so the curvature is as well. All points enter one cyclic system. With tangents given at the first point,
+        the curvature may jump there, and only there. The curve is stored as two edges, because every edge has two different ends.
 
         References
         ----------
@@ -5410,6 +5411,9 @@ class Model:
         >>> s = sc.Model().spline([(math.cos(k / 4), math.sin(k / 4), 0) for k in range(5)])
         >>> abs(s.length - 1) < 1e-3
         True
+        >>> ring = sc.Model().spline([(math.cos(k * math.pi / 4), math.sin(k * math.pi / 4), 0) for k in range(8)], closed=True)
+        >>> len(ring.edges), abs(ring.length / (2 * math.pi) - 1) < 1e-3
+        (2, True)
         """
         t = (None, None) if tangents is None else tuple(tangents)
         if len(t) != 2:

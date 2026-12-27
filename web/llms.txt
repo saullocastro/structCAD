@@ -79,7 +79,7 @@ fairing = m.loft([m.rect(40, 20), m.rect(30, 15, origin=(5, 2.5, 50)), m.rect(10
 - `m.rect(a, b, origin, normal)` and `m.disk(radius, center, normal)` are plane sheets. Holes in a sheet: `m.face(outer, *holes)`, or subtract sheets.
 - `+` of sheets in one plane keeps the edges between them, and an extrusion then gives several solids. `(a + b).unify()` makes one face.
 - `m.sweep` moves a face as it stands: put it at the start of the path, perpendicular to it. With radii this is done for you.
-- A spline is smooth all along; a closed one has a jump of curvature at two points. For a sharp corner, as at a trailing edge, begin and end the spline there: `m.wire(m.spline([p0, ..., p0]))`.
+- A spline has a continuous curvature all along, a closed one too. For a sharp corner, as at a trailing edge, begin and end the spline there: `m.wire(m.spline([p0, ..., p0]))`.
 - `thicken(t, side)` of a wire: `side` is "mid", "left" or "right" of its direction, "inside" or "outside" of a closed wire.
 
 ## Changing solids
