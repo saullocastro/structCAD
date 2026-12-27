@@ -314,6 +314,7 @@ SHAPE = dict(
     flange=dict(length=positive, radius=positive, angle=not_zero, inside=flag, trim=either(together(2, not_negative, "two lengths"), not_negative), relief=together(2, positive, "a width and a depth"), gap=positive, thickness=positive),
     joggle=dict(depth=direction, length=positive, radius=positive, origin=point, axis=direction), unfold=dict(neutral=not_negative, thickness=positive),
     keyway=dict(length=positive, at=point, width=positive, depth=positive, direction=direction), ring_groove=dict(at=point, size=tag, width=positive, depth=positive),
+    oring_groove=dict(ring=name, at=point, clearance=positive), undercut=dict(form=name, size=tag), center_hole=dict(size=name, origin=point, axis=direction),
     bolt_circle=dict(count=whole(1), radius=positive, size=lambda x, what: None if isinstance(x, str) else positive(x, what), center=point, axis=direction, start=number),
     fillet_weld=dict(leg=positive, throat=positive, length=positive, pitch=positive, at=point), weld_line=dict(leg=positive, throat=positive, length=positive, pitch=positive, at=point),
     butt_weld=dict(angle=positive, gap=not_negative, root=not_negative, towards=direction),

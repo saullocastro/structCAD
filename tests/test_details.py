@@ -6,6 +6,8 @@ import numpy as np
 import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "python"))
 import structcad as sc
+from structcad import details
+from test_mesh import gradcheck
 
 
 def cap(R, b, t):
@@ -63,3 +65,111 @@ def test_one_detail_after_the_other_finds_the_shaft():
     u = (math.cos(a), math.sin(a), 0)
     h = m.cylinder(40, 50).hole(3.4, (40 * u[0], 40 * u[1], 25), tuple(-c for c in u), depth=30)
     assert {f.type for f in h.faces} == {"plane", "cylinder"}
+
+
+# ---- centre holes, undercuts, O-rings
+def turned(P):
+    """Volume of a closed outline (distance from the axis, height) that turns round the axis, from its corners."""
+    r, z = np.array(P).T
+    q, w = np.roll(r, -1), np.roll(z, -1)
+    return abs(np.sum((r * w - q * z) * (r + q))) * math.pi / 3
+
+
+@pytest.mark.parametrize("d", [1, 1.6, 2.5, 4, 6.3, 10])
+def test_center_holes(d):
+    D, t, D3, flank = details.CENTERS[d]
+    m = sc.Model()
+    s, h = m.cylinder(20, 40), (D - d) / 2 * math.sqrt(3)
+    A = [(0, 0), (D / 2, 0), (d / 2, h), (d / 2, t), (0, t)]
+    up = (D3 - D) / 2 / math.sqrt(3)
+    B = [(0, 0), (D3 / 2, 0), (D / 2, up), (d / 2, up + h), (d / 2, up + t), (0, up + t)]
+    a, b = np.array(A[1]), np.array(A[2])
+    c = np.linalg.norm(b - a)
+    k = np.array([b[1] - a[1], a[0] - b[0]]) / c                                           # away from the axis: the centre of the arc lies there, so the flank is round towards the axis
+    centre = (a + b) / 2 + math.sqrt(flank**2 - c**2 / 4) * k
+    w = np.linspace(*(math.atan2(*(p - centre)[::-1]) % (2 * math.pi) for p in (a, b)), 4001)
+    R = [A[0], *(centre + flank * np.stack([np.cos(w), np.sin(w)], 1)), *A[3:]]
+    for form, P in (("A", A), ("B", B), ("R", R)):
+        x = s.center_hole(f"{form}{d:g}", (0, 0, 40))
+        assert s.volume - x.volume == pytest.approx(turned(P), rel=1e-6) and x.check() == [] and x.faces_with("center")
+
+
+def clip(P, a, b):
+    """The part of an outline with a x + b y > 0."""
+    out, h = [], [a * x + b * y for x, y in P]
+    for k, p in enumerate(P):
+        q, u, v = P[k - 1], h[k - 1], h[k]
+        if u * v < 0:
+            out.append(tuple(s + (t - s) * u / (u - v) for s, t in zip(q, p)))
+        if v >= 0:
+            out.append(p)
+    return out
+
+
+@pytest.mark.parametrize("bore", [False, True])
+@pytest.mark.parametrize("form", ["E", "F"])
+def test_undercuts(form, bore):
+    """The outline drawn anew from r, t1, f, t2 and the angles of 15 and 8 degrees, as a polygon of small steps."""
+    m = sc.Model()
+    for (r, t), (f, t2, *_) in details.UNDERCUTS.items():
+        x0 = r - (t2 if form == "F" else 0)
+        a = np.linspace(0, math.pi / 2 + (math.radians(8) if form == "F" else 0), 2001)
+        P = [(f, 0), (f - t / math.tan(math.radians(15)), t), *zip(x0 - r * np.sin(a), t - r * (1 - np.cos(a)))]
+        if form == "F":
+            P.append((0, P[-1][1] + P[-1][0] / math.tan(math.radians(8))))
+        P.append((f, P[-1][1]))
+        side = 1 if bore else -1
+        below, rest = clip(P, 0, 1), clip(clip(P, 0, -1), -1, 0)                            # in the material of the cylinder, and above it in the shoulder; the remainder is air
+        inside = sum(turned([(30 + side * y, x) for x, y in q]) for q in (below, rest) if len(q) > 2)
+        s = m.cylinder(50, 40) - m.cylinder(30, 30, origin=(0, 0, 10)) if bore else m.cylinder(30, 40) + m.cylinder(50, 10, origin=(0, 0, -10))
+        x = s.undercut(lambda e: e.concave, form, f"{r:g}x{t:g}")
+        assert s.volume - x.volume == pytest.approx(inside, rel=2e-5) and x.check() == [] and x.faces_with("undercut")
+
+
+def test_undercut_heights_are_those_of_the_table():
+    """Column g of DIN 509, form F, from another column of the source: it follows from r, t2 and 8 degrees."""
+    G = {(.2, .1): .9, (.4, .2): 1.1, (.6, .2): 1.4, (.6, .3): 2.1, (.8, .3): 2.3, (1, .4): 3.2, (1.2, .4): 3.4, (1, .2): 1.8, (1.2, .2): 2, (1.6, .3): 3.1, (2.5, .4): 4.8, (4, .5): 6.4}
+    w = math.radians(8)
+    for (r, t), g in G.items():
+        assert abs(r * (1 + math.sin(w)) + (details.UNDERCUTS[r, t][1] - r * (1 - math.cos(w))) / math.tan(w) - g) <= .0501
+
+
+def test_orings():
+    sizes = details.ring_sizes()
+    assert len(sizes) == 346 and sizes[4] == pytest.approx((1.778, 1.778)) and sizes[214] == pytest.approx((24.9936, 3.5306)) and sizes[475] == pytest.approx((658.876, 6.985))
+    for v in details.AS568.values():                                       # the sizes grow, without a jump from a misprint
+        d = np.array(v[1].split(), dtype=float)
+        assert (np.diff(d) > 0).all() and np.diff(d).max() <= 1025
+    m = sc.Model()
+    s = m.cylinder(15, 40)
+    x = s.oring_groove("side", "AS568-213", (0, 0, 12), clearance=.1)
+    e = .112 * 25.4 - .05
+    assert s.volume - x.volume == pytest.approx(math.pi * .1895 * 25.4 * (15**2 - (15 - e)**2), rel=1e-10)
+    s = m.box(80, 80, 8)
+    for pressure, sign in (("inside", -1), ("outside", 1)):
+        d, w = sizes[128]
+        x = s.oring_groove("zmax", "AS568-128", (40, 40, 8), pressure=pressure)
+        a, b = d / 2 + (w if sign < 0 else 0), d / 2 + (w if sign < 0 else 0) + sign * .139 * 25.4
+        assert s.volume - x.volume == pytest.approx(math.pi * abs(a * a - b * b) * .077 * 25.4, rel=1e-10) and x.check() == []
+
+
+def test_details_mesh_and_step(tmp_path):
+    m = sc.Model(r=20.0)
+    s = m.cylinder(m["r"], 60) + m.cylinder(30, 20, origin=(0, 0, -20))
+    s = s.undercut(lambda e: e.concave).center_hole("B4", (0, 0, 60)).center_hole("R4", (0, 0, -20), (0, 0, 1)).oring_groove(lambda f: f.type == "cylinder" and f.centroid[2] > 25 and abs(math.hypot(*f.point[:2]) - 20) < 1e-6, "AS568-219", (20, 0, 30))
+    assert s.check() == []
+    gradcheck(s.mesh(9.0))
+    s.export(str(tmp_path / "s.step"))
+    assert sc.read_step(str(tmp_path / "s.step")).volume == pytest.approx(s.volume, rel=1e-8)
+
+
+def test_refusals_of_named_details():
+    m = sc.Model()
+    c = m.cylinder(5, 60)
+    step = m.cylinder(20, 50) + m.cylinder(21.5, 20, origin=(0, 0, -20))
+    for f, words in ((lambda: c.center_hole("A2.5", (3, 0, 60)), "outline"), (lambda: c.center_hole("A2.5", (0, 0, 50)), "plane face"), (lambda: c.center_hole("A2.5", (0, 0, 60), (0, 0, 1)), "into the material"), (lambda: c.center_hole("C2.5", (0, 0, 60)), "not known"),
+                     (lambda: c.center_hole("A2.5x5", (0, 0, 60)), "is 5.3"), (lambda: step.undercut(lambda e: e.concave), "1.98 high|1.979 high"), (lambda: step.undercut(lambda e: e.midpoint[2] == 50), "inner corner"), (lambda: step.undercut(lambda e: e.concave, "E", "0.7x0.3"), "0.8x0.3"),
+                     (lambda: m.cylinder(20, 40).oring_groove("side", "AS568-214"), "fit: -219"), (lambda: m.cylinder(20, 40).oring_groove("side", "AS568-060"), "-004 to -050"), (lambda: m.box(80, 80, 8).oring_groove("zmax", "AS568-128"), "centre"),
+                     (lambda: m.box(80, 80, 8).oring_groove("zmax", "AS568-128", (10, 40, 8)), "leaves the face"), (lambda: m.box(80, 80, 1.9).oring_groove("zmax", "AS568-128", (40, 40, 1.9)), "leaves the face|falls|through")):
+        with pytest.raises(ValueError, match=words):
+            f()

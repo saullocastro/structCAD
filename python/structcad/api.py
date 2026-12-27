@@ -3097,7 +3097,7 @@ class Shape:
         return self.model._new("_keyway", self, face, length, None if at is None else tuple(at), width, depth, None if direction is None else tuple(direction))
 
     def ring_groove(self, face, at=None, size=None, *, width=None, depth=None):
-        """Groove around a shaft or in a bore, for a retaining ring by name or for an O-ring by its sizes.
+        """Groove around a shaft or in a bore, for a retaining ring by name, or by its sizes.
 
         See :doc:`/sheet_metal_and_details`.
 
@@ -3110,7 +3110,7 @@ class Shape:
         size : {"DIN 471", "DIN 472"}, optional
             Groove of a retaining ring for shafts or for bores, for the diameter of the cylinder in mm.
         width, depth : float or Expr, optional
-            Instead of `size`. For an O-ring take them from the data sheet of its maker: they depend on the pressure and the material.
+            Instead of `size`, for example from the data sheet of the maker of a seal. For static O-rings by number see :meth:`oring_groove`.
 
         Returns
         -------
@@ -3126,7 +3126,7 @@ class Shape:
 
         See Also
         --------
-        keyway, groove
+        oring_groove, keyway, groove
 
         Notes
         -----
@@ -3144,6 +3144,168 @@ class Shape:
         if (size is None) == (width is None and depth is None) or (width is None) != (depth is None):
             raise TypeError("ring_groove(): give size='DIN 471' (shafts) or 'DIN 472' (bores), or width and depth")
         return self.model._new("_ring_groove", self, face, None if at is None else tuple(at), size, width, depth)
+
+    def oring_groove(self, face, ring, at=None, *, clearance=None, pressure="inside", medium="liquid"):
+        """Groove for a static O-ring by its number in AS568, in a shaft, a bore or a plane face.
+
+        See :doc:`/sheet_metal_and_details`.
+
+        Parameters
+        ----------
+        face : callable, str or list of Face
+            The cylinder in which the groove is cut (piston or bore), or a plane face.
+        ring : str
+            Number of the ring, as ``"AS568-214"``: -004 to -050, -102 to -178, -201 to -284, -309 to -395 and -425 to -475.
+        at : (3,) sequence of float or Expr, optional
+            On a cylinder a point beside the middle of the groove, by default the middle of the cylinder. On a face its centre, by default that of the round outline.
+        clearance : float or Expr, optional
+            Difference in mm between the diameters of the cylinder and its counterpart. Default: the least one of the table, 0.05 to 0.1 mm.
+        pressure : {"inside", "outside"}, optional
+            On a face: the ring lies against the outer wall of the groove if the pressure is inside of it, else against the inner wall.
+        medium : {"liquid", "gas"}, optional
+            On a face: grooves for vacuum and gases are narrower.
+
+        Returns
+        -------
+        Shape
+            The part with the groove, whose faces have the tag ``"groove"``. Its lengths are in mm.
+
+        Raises
+        ------
+        TypeError
+            If a clearance is given for a face.
+        ValueError
+            If the number is not known, the ring would be loose or stretched by more than 5 % (and 0.5 mm) on the diameter, the message then names those that fit, the groove leaves the face or the
+            cylinder, or its tool would cut something else.
+
+        See Also
+        --------
+        ring_groove
+
+        Notes
+        -----
+        The depth is the middle of the range of the table, less half the clearance, and the width the middle of its range; edges are sharp. The ring sizes are the same in three tables: Apple Rubber,
+        GT Weed and Global O-Ring. The radial grooves are those of the manual of ERIKS (tables AS.C1 and AS.C2, at o-ring.info); Canyon Components has the same values, KasperCalc those of the faces.
+        The stretch was compared with the grooves of Apple Rubber for 207 rings. ISO 3601 has the same rings in its series of inches, and other tolerances. For high pressure, movement or uncommon
+        materials take the sizes from the maker of the ring and use :meth:`ring_groove`.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model()
+        >>> piston = m.cylinder(15, 40).oring_groove("side", "AS568-213")
+        >>> depth, width = 0.112 * 25.4 - 0.003 * 25.4 / 2, 0.1895 * 25.4
+        >>> round((m.cylinder(15, 40).volume - piston.volume) / (3.141592653589793 * width * (15**2 - (15 - depth)**2)), 9)
+        1.0
+        >>> cover = m.cylinder(30, 8).oring_groove("end", "AS568-128")
+        >>> len(cover.faces_with("groove")) > 0
+        True
+        """
+        if pressure not in ("inside", "outside") or medium not in ("liquid", "gas"):
+            raise ValueError(f"oring_groove(): pressure is 'inside' or 'outside' and medium 'liquid' or 'gas', not {pressure!r} and {medium!r}")
+        return self.model._new("_oring_groove", self, face, ring, None if at is None else tuple(at), clearance, pressure, medium)
+
+    def undercut(self, edge, form="F", size=None):
+        r"""Undercut of DIN 509 in the inner corner between a turned cylinder and its shoulder, so that a ground surface or a bearing meets no fillet.
+
+        See :doc:`/sheet_metal_and_details`.
+
+        Parameters
+        ----------
+        edge : callable, str or list of Edge
+            Round edges between a cylinder, a shaft or a bore, and a plane shoulder.
+        form : {"E", "F"}, optional
+            ``"E"`` goes into the cylinder only, ``"F"`` also into the shoulder.
+        size : str, optional
+            Radius times depth in mm, as ``"1.2x0.2"``. Default: the preferred size for the diameter at normal load, from 1.6 mm on. The sizes 1x0.2, 1.2x0.2, 1.6x0.3, 2.5x0.4 and 4x0.5 are for
+            higher alternating loads.
+
+        Returns
+        -------
+        Shape
+            The part with the undercuts, whose faces have the tag ``"undercut"``.
+
+        Raises
+        ------
+        ValueError
+            If an edge is no such corner, the size is not known, or the shoulder is too low or the cylinder too short for it.
+
+        See Also
+        --------
+        ring_groove, fillet
+
+        Notes
+        -----
+        With the radius :math:`r`, the depth :math:`t_1`, the width :math:`f` from the shoulder and the depth :math:`t_2` in the shoulder, the outline leaves the cylinder at :math:`f` under 15 degrees,
+        follows the bottom at :math:`t_1`, turns up with :math:`r`, and ends tangent to the shoulder (E), or at :math:`t_2` in it and leaves under 8 degrees (F). Its height over the bottom is then
+
+        .. math::
+
+            g = r (1 + \sin 8°) + \frac{t_2 - r (1 - \cos 8°)}{\tan 8°} ,
+
+        which gives the values of the published table for all twelve sizes to its last digit, 0.05 mm. Sizes: zencnc.com (all), dswerk.de (:math:`r, t_1, f`) and cad-markt.de (:math:`t_2`), which agree; the
+        15 degrees are given by the first one only. The size follows the diameter at a :meth:`rebuild`; the derivative is that at a constant size.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model()
+        >>> shaft = m.cylinder(20, 50) + m.cylinder(30, 20, origin=(0, 0, -20))
+        >>> seat = shaft.undercut(lambda e: e.concave)                       # F 0.8 x 0.3
+        >>> len(seat.faces_with("undercut")) > 0, seat.check()
+        (True, [])
+        """
+        if form not in ("E", "F"):
+            raise ValueError(f"undercut(): form {form!r} is not known: use 'E' or 'F'")
+        return self.model._new("_undercut", self, edge, form, size)
+
+    def center_hole(self, size, origin, axis=(0, 0, -1)):
+        r"""Centre hole of ISO 6411 (DIN 332) for turning between centres.
+
+        See :doc:`/sheet_metal_and_details`.
+
+        Parameters
+        ----------
+        size : str
+            Form and diameter of the pilot hole, as ``"A2.5"``, or with the outer diameter as in drawings, ``"B2.5x8"``. Form A has a cone of 60 degrees, B a protecting chamfer of 120 degrees above it,
+            R a round flank. Pilots of 1, 1.25, 1.6, 2, 2.5, 3.15, 4, 5, 6.3, 8 and 10 mm.
+        origin : (3,) sequence of float or Expr
+            Centre on the end face.
+        axis : (3,) sequence of float or Expr, default (0, 0, -1)
+            Drilling direction, into the body.
+
+        Returns
+        -------
+        Shape
+            The part with the hole, whose faces have the tag ``"center"``.
+
+        Raises
+        ------
+        ValueError
+            If the size is not known, or the hole does not lie with its whole rim on a plane face square to the axis.
+
+        See Also
+        --------
+        hole
+
+        Notes
+        -----
+        With the pilot :math:`d`, the outer diameter :math:`D` of the cone and the depth :math:`t` of form A, the hole is a cone of the depth :math:`(D - d) \sqrt{3} / 2` and a cylinder down to :math:`t`,
+        the least depth, with a flat bottom. Form B lies deeper by the height of its chamfer, :math:`(D_3 - D) / (2 \sqrt{3})`. The flank of form R is an arc with the largest radius of the
+        table between the ends of that of form A. Sizes: IS 2473:1975, open at https://law.resource.org, and cad-markt.de for A and B, fasten.it (DIN 333) for the radii of R. Where the first one
+        gives two different last digits of a depth, that of the second one is used.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model()
+        >>> shaft = m.cylinder(10, 60).center_hole("A2.5", (0, 0, 60)).center_hole("R2.5", (0, 0, 0), axis=(0, 0, 1))
+        >>> cone = (5.3 - 2.5) / 2 * 3**0.5
+        >>> A = 3.141592653589793 * (cone / 12 * (5.3**2 + 5.3 * 2.5 + 2.5**2) + 2.5**2 / 4 * (4.6 - cone))
+        >>> round((m.cylinder(10, 60).volume - m.cylinder(10, 60).center_hole("A2.5", (0, 0, 60)).volume) / A, 9)
+        1.0
+        """
+        return self.model._new("_center_hole", self, size, tuple(origin), tuple(axis))
 
     def bolt_circle(self, count, radius, size, center=(0, 0, 0), axis=(0, 0, -1), start=0.0, **options):
         r"""Equal holes on a circle, for bolts by name.
@@ -8596,6 +8758,18 @@ class Model:
     def _ring_groove_(self, s, *a):
         from .details import ring_groove
         return ring_groove(self, s, *a)
+
+    def _oring_groove_(self, s, *a):
+        from .details import oring_groove
+        return oring_groove(self, s, *a)
+
+    def _undercut_(self, s, *a):
+        from .details import undercut
+        return undercut(self, s, *a)
+
+    def _center_hole_(self, s, *a):
+        from .details import center_hole
+        return center_hole(self, s, *a)
 
     def _bolt_circle_(self, s, *a):
         from .details import bolt_circle

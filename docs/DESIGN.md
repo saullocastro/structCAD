@@ -1080,3 +1080,9 @@ is seen from the end where it begins.
   expression of the normals; edges are chamfered together only if this factor has equal values *and* derivatives (`_speeds`), as a web that is square only now opens on one side and closes on the other.
 - *Pieces* are the common part of a bead and a window along a `Run`: a line, or the arcs of one circle. Their number is constant in the recipe and changes at a rebuild only.
 - *Butt welds* are an outline in the plane across the joint, extruded or revolved. The outline is measured from the end face that is not cut (HV) or from the middle of the gap. Without a gap the two halves of an X are two solids.
+
+## Details by name (`details.py`)
+- *Tables* hold only numbers that two open sources give; the docstrings name them. Two of them could be tested against themselves: the height g of an undercut F follows from its radius, its depth in the shoulder and 8 degrees
+  for all twelve sizes, and the depths of centre holes B are those of A and the height of the chamfer.
+- *Undercuts* are one revolved outline, lines and one arc; form E touches the shoulder. The places just beside its ends are classified, so a low shoulder or a short seat is refused, not cut to a sliver.
+- *O-rings*: the number of the ring is checked by the diameter on which it sits, and the refusal lists the ones that fit.

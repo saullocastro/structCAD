@@ -20,6 +20,8 @@ class Setting:
         self.arc = m.arc(1, 0, 1, (0, 0, 0))
         self.curve = m.spline([(0, 0, 0), (1, 1, 0), (2, 0, 0), (3, 1, 0)])
         self.ring = m.circle(1)
+        self.pin = m.cylinder(4.35, 20)
+        self.step = m.cylinder(2, 10) + m.cylinder(5, 3, origin=(0, 0, -3))
         self.tee = m.collect(m.box(1, 1, 0.2), m.box(1, 0.2, 1, origin=(0, 0.4, 0.2)))
         self.ends = m.collect(m.box(1, 1, 0.5), m.box(1, 1, 0.5, origin=(1, 0, 0)))
         self.end = lambda e: e.midpoint == (1, 0.5, 0.5)
@@ -114,6 +116,9 @@ SHAPE = {                                                    # method: (shape, a
     "joggle": ("sheet", lambda s: dict(depth=(0, 0, 0.1), length=0.3, radius=0.1, origin=(0.3, 0, 0), axis=(1, 0, 0)), dict(depth="direction", length="size", radius="size", origin="point", axis="direction")),
     "unfold": ("sheet", lambda s: dict(neutral=0.4, thickness=0.1), dict(neutral="number+", thickness="size")),
     "keyway": ("rod", lambda s: dict(face="side", length=0.8, at=(0, 0, 1), width=0.2, depth=0.1, direction=(1, 0, 0)), dict(face="select", length="size", at="point", width="size", depth="size", direction="direction")),
+    "oring_groove": ("pin", lambda s: dict(face="side", ring="AS568-010", at=(0, 0, 10), clearance=0.1), dict(face="select", ring="name", at="point", clearance="size")),
+    "undercut": ("step", lambda s: dict(edge=lambda e: e.concave, form="E", size="0.2x0.1"), dict(edge="select", form="name")),
+    "center_hole": ("pin", lambda s: dict(size="A1", origin=(0, 0, 20), axis=(0, 0, -1)), dict(size="name", origin="point", axis="direction")),
     "fillet_weld": ("tee", lambda s: dict(edges=None, throat=0.05, length=0.2, pitch=0.4, at=(0.5, 0.4, 0.2)), dict(throat="size", length="size", pitch="size", at="point")),
     "butt_weld": ("ends", lambda s: dict(edges=s.end, kind="HV", angle=0.8, gap=0.1, root=0.05, towards=(1, 0, 0)), dict(edges="select", angle="size", gap="number+", root="number+", towards="direction")),
     "weld_line": ("angle", lambda s: dict(edges=lambda e: e.type == "line", leg=0.1, length=0.2, pitch=0.4), dict(edges="select", leg="size", length="size", pitch="size")),

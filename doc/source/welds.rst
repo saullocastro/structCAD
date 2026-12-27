@@ -54,12 +54,12 @@ line what a check by hand needs. Two seams of 100 mm, 60 mm apart, under a force
 >>> lap = m.rect(100, 60)
 >>> line = lap.weld_line(lambda e: abs(e.tangent[0]) > 0.9, throat=4)
 >>> J = line.inertia[2, 2]                                  # polar second moment of the line
->>> round(J / (2 * (100**3 / 12 + 100 * 30**2)), 9)
+>>> round(float(J) / (2 * (100**3 / 12 + 100 * 30**2)), 9)
 1.0
 >>> F, M, x, y = 10e3, 10e3 * 80, 50, 30                                    # at the end of a seam
 >>> tau = ((M / J * y / 4)**2 + (F / (4 * line.length) + M / J * x / 4)**2)**0.5
->>> round(tau, 2)
-42.54
+>>> round(float(tau), 2)
+44.82
 
 A mesh of ``sheets.fragment(line)`` has nodes at the ends of all pieces.
 

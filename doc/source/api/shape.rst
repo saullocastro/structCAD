@@ -104,6 +104,9 @@ See :doc:`../sweeps_lofts_features`.
     Shape.unfold
     Shape.keyway
     Shape.ring_groove
+    Shape.oring_groove
+    Shape.undercut
+    Shape.center_hole
     Shape.bolt_circle
     Shape.fillet_weld
     Shape.butt_weld
@@ -128,6 +131,12 @@ See :doc:`../sweeps_lofts_features`.
 .. automethod:: Shape.keyway
 
 .. automethod:: Shape.ring_groove
+
+.. automethod:: Shape.oring_groove
+
+.. automethod:: Shape.undercut
+
+.. automethod:: Shape.center_hole
 
 .. automethod:: Shape.bolt_circle
 
