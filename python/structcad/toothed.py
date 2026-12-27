@@ -2,7 +2,7 @@
 import math
 import re
 import numpy as np
-from .api import _frame, _val, asin, atan2, cos, sin, sqrt
+from .api import Expr, _frame, _val, asin, atan2, cos, sin, sqrt
 
 # ISO 4156: angle and root (P flat, R fillet): over m, the major diameter of the hub less m z, that of the shaft, the minor one of the shaft (negative), form height and radius at the root
 ISO = {(30, "P"): (1.5, 1., 1.5, .6, .2), (30, "R"): (1.8, 1., 1.8, .6, .4), (37.5, "R"): (1.4, .9, 1.4, .55, .3), (45, "R"): (1.2, .8, 1.2, .5, .25)}
@@ -98,7 +98,7 @@ def involute_spline(m, size, center, normal, xdir, teeth, module, diameter, inte
         std, internal, diameter, module, teeth, angle, form = parse(size)
     else:
         std, angle = "DIN", 30.0
-    z, M, D = teeth, module, diameter
+    z, M, D, allowance = teeth, *(x if x is None or isinstance(x, Expr) else float(x) for x in (module, diameter, allowance))     # a float32 would take the digits of all others
     if z < 6:
         raise ValueError(f"involute_spline(): at least 6 teeth are needed, not {z}")
     alpha = math.radians(angle)

@@ -2535,7 +2535,7 @@ Parameters:
       Form and diameter of the pilot hole, as ``"A2.5"``, or with the outer diameter as in drawings, ``"B2.5x8"``. Form A has a cone of 60 degrees, B a protecting chamfer of 120 degrees above it,
       R a round flank. Pilots of 1, 1.25, 1.6, 2, 2.5, 3.15, 4, 5, 6.3, 8 and 10 mm.
   origin : (3,) sequence of float or Expr
-      Centre on the end face.
+      Centre on the end face. If the face moves with a parameter, give the same expression here: the rim lies on it only then for all values.
   axis : (3,) sequence of float or Expr, default (0, 0, -1)
       Drilling direction, into the body.
 Returns:
