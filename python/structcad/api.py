@@ -1209,7 +1209,8 @@ class Shape:
         *Tolerance.* Let :math:`d` be the diagonal of the bounding box of the operands and :math:`\tau = 10^{-7} d`. Entities closer than
         :math:`\tau` coincide, and so do two faces that are nowhere farther apart than :math:`2 \tau` where they overlap. A sliver between two
         surfaces thinner than about :math:`20 \tau` can be left out. The answer is then that for touching surfaces, and its volume is off by no more
-        than the gap times the area of the smaller operand. All other results are exact up to rounding: the tolerance decides whether things meet and not where.
+        than the gap times the area of the smaller operand. All other results are exact up to rounding: the tolerance decides whether things meet and not where. A warning gives this
+        bound for unions of shapes that overlap, or miss each other, by about the tolerance.
 
         *Several solids.* A shape made by :meth:`fragment` has solids that share faces. They stay separate, with their shared faces. Where `o` overlaps them, the
         material stays with the solid that is there. What `o` adds outside of them falls into connected parts, and each part joins the solid that it shares a piece of
@@ -6459,12 +6460,13 @@ class Model:
             \\theta(r) = \\frac{s}{m z} + \\mathrm{inv}\\,\\alpha - \\mathrm{inv}\\,\\arccos\\frac{r_b}{r} , \\qquad \\mathrm{inv}\\,x = \\tan x - x .
 
         DIN 5480 has :math:`\\alpha = 30°` and reaches the reference diameter :math:`d_B` by the shift :math:`x m = (d_B - m z - 1.1 m) / 2`, so :math:`s = m (\\pi / 2 + 2 x \\tan\\alpha)`. Shaft: from
-        :math:`d_B - 2.2 m` to :math:`d_B - 0.2 m`; hub: from :math:`d_B - 2 m` to :math:`d_B`; fillets of :math:`0.16 m`. ISO 4156 has no shift. The diameters are the nominal ones of its class H/h, and the
+        :math:`d_B - 2.2 m` to :math:`d_B - 0.2 m`; hub: from :math:`d_B - 2 m` to :math:`d_B`; fillets of :math:`0.16 m`. The root is that of a broach, :math:`0.55 m`
+        below the pitch line; a hob leaves :math:`0.6 m`, a shaft :math:`0.1 m` smaller there. The shift is -0.05 to 0.45, and up to 0.88 for eleven sizes of the standard, as W50x0.8x60. ISO 4156 has no shift. The diameters are the nominal ones of its class H/h, and the
         minor diameter of the hub is the form diameter of the shaft and :math:`0.2 m`. The fillets are arcs, as those of the basic rack, not the curve that a hob leaves. Each flank is one polynomial of
         degree 9 in the angle of roll, within :math:`10^{-9} r_b` of the involute. Below the base circle it goes on as a line to the axis.
 
-        Proportions of DIN 5480: manuals of eAssistant (chapter 16) and HEXAGON (info letter 187); the diameters agree with those in the catalogue of Maedler. ISO 4156: roymech.co.uk, and the open sample of
-        ISO 4156-1:2021 at iteh.ai for the major diameters. Tolerances, fits and tip chamfers are not included.
+        Proportions of DIN 5480: manuals of eAssistant (chapter 16) and HEXAGON (info letter 187); the diameters agree with those in the catalogue of Maedler. All 556 sizes of an open table of the series (files.engineering.com) can be made.
+        ISO 4156: roymech.co.uk, and the open samples at iteh.ai: ISO 4156-1:2021 for the major diameters, ISO 4156:1981 for the minor ones, the form heights and the radii at the root. Tolerances, fits and tip chamfers are not included.
 
         Examples
         --------

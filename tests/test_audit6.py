@@ -35,3 +35,36 @@ def test_collect_keeps_the_welds():
     assert [float(w["length"]) for w in c.info["welds"]] == [40.0]
     assert float(c.rebuild(a=2.0).info["welds"][0]["throat"]) == pytest.approx(math.sqrt(2))
     assert not m.collect(m.box(1, 1, 1)).info
+
+
+@pytest.mark.parametrize("deep", [1e-6, 1e-7, 1e-8])
+@pytest.mark.parametrize("many", [False, True])
+def test_union_as_thin_as_the_tolerance_tells_its_error(deep, many):
+    m = sc.Model()
+    a, b = m.box(20, 20, 2, origin=(-10, -10, -2)), m.box(10, 10, 2, origin=(-5, -5, -deep))
+    with pytest.warns(UserWarning, match="fuse: the shapes overlap by about the tolerance only") as w:
+        r = m.fuse(a, b, b) if many else a + b
+    bound = float(str(w[0].message).split()[-1])
+    assert abs(r.volume - (1000 - 100 * deep)) <= bound < 1000 * deep
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        a + m.box(10, 10, 2, origin=(-5, -5, 0))
+        a + m.box(10, 10, 2, origin=(-5, -5, -1e-3))
+
+
+@pytest.mark.parametrize("d, module, z", [(40, .6, 64), (110, 1.75, 60), (78, 1.25, 60)])
+def test_splines_of_the_series_with_a_large_shift(d, module, z):
+    """Normal sizes of DIN 5480, refused with the advice to take a number of teeth that is not in the series."""
+    m = sc.Model()
+    shaft, hub = m.involute_spline(f"W{d}x{module}x{z}"), m.involute_spline(f"N{d}x{module}x{z}")
+    r = [math.hypot(*e.midpoint[:2]) for e in shaft.edges]
+    assert 2 * max(r) == pytest.approx(d - .2 * module) and 2 * min(r) == pytest.approx(d - 2.2 * module)
+    assert not hub.check() and (shaft - hub).area < 1e-9 and shaft.area < hub.area
+    # thickness of the teeth on a circle between root and tip, written from the definition; the pitch circle is below the root here
+    x, R, base = (d / module - z - 1.1) / 2, d / 2 - .6 * module, module * z / 2 * math.cos(math.pi / 6)
+    inv = lambda a: math.tan(a) - a
+    half = (math.pi / 2 + 2 * x * math.tan(math.pi / 6)) / z + inv(math.pi / 6) - inv(math.acos(base / R))
+    p = [q for q in shaft.common(m.face(m.circle(R))).edges if abs(math.hypot(*q.midpoint[:2]) - R) < 1e-9 and q.type != "line"]
+    assert sum(q.length for q in p) == pytest.approx(2 * R * half * z, rel=1e-7)
+    with pytest.raises(ValueError, match=f"has {z} or {z + 1} teeth"):
+        m.involute_spline(f"W{d}x{module}x{z - 1}")
