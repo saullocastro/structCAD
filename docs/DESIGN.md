@@ -1135,3 +1135,6 @@ Faults without a word, found by the review audit5:
 - *A plane and a torus.* The bound of their distance had left out the radius of the tube: a ring through a plate did not interfere. It is now the distance of the plane from the centre less both radii in its direction.
 - *Sizes across thin parts* (`across` in `mesh.cpp`). The nearest walls are asked first, and every node of the tree knows the smallest size below it: what cannot make the size smaller is left out. The nodes stay the same.
 - *A sheet that comes back to its own end* (`mk_thicken`). Only triangles that the wall can reach are asked.
+- *Ends of long faces* (`own` in `face_int`). An edge at the far end of a blend starts its integrals at the knot before it, and a rectangle makes up for it. The rectangle has two rows for every knot
+  along v; where the edge has no more, as the tip of a wing, it is left out.
+- *Seeds of offset surfaces* are evaluated by the patches, as the search that follows; blends make hundreds of offset surfaces.
