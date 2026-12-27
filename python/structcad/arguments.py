@@ -315,6 +315,8 @@ SHAPE = dict(
     joggle=dict(depth=direction, length=positive, radius=positive, origin=point, axis=direction), unfold=dict(neutral=not_negative, thickness=positive),
     keyway=dict(length=positive, at=point, width=positive, depth=positive, direction=direction), ring_groove=dict(at=point, size=tag, width=positive, depth=positive),
     bolt_circle=dict(count=whole(1), radius=positive, size=lambda x, what: None if isinstance(x, str) else positive(x, what), center=point, axis=direction, start=number),
+    fillet_weld=dict(leg=positive, throat=positive, length=positive, pitch=positive, at=point), weld_line=dict(leg=positive, throat=positive, length=positive, pitch=positive, at=point),
+    butt_weld=dict(angle=positive, gap=not_negative, root=not_negative, towards=direction),
     thread=dict(size=tag, length=positive, start=point, pitch=positive, profile=together(3, positive, "a depth, an angle and a width"), left=flag, runout=not_negative, chamfer=positive, real=flag),
     groove=dict(profile=content, width=positive, depth=direction), tag=dict(name=tag), faces_with=dict(tag=name), edges_with=dict(tag=name), contains=dict(point=point), fit=dict(target=lambda x, what: _target(x, what), parameters=several(tag, 0, "names of parameters"), max_iterations=whole(1), size=plain(positive), partners=flag), distance=dict(other=place),
     interferes=dict(other=place, touching=flag), distances=dict(points=array(3), signed=flag, gradient=flag), thickness=dict(points=array(3)), measure=dict(dim=whole(0)), min_thickness=dict(mesh=lambda x, what: (mesh if not hasattr(x, '__float__') else plain(positive))(x, what), facing=plain(number)), heal=dict(tol=plain(positive), small=plain(not_negative)), check=dict(tol=plain(positive)),

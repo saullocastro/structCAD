@@ -1074,3 +1074,9 @@ now also with each other (`sooner`). So parts that touch along a line stay separ
 
 Drawings: an edge with the tag "bend" between two faces of one plane is a smooth edge for the hidden lines (it was a seam) and goes to the layer BEND. A marked thread gives three quarters of a thin circle in the layer THREAD, if its rim
 is seen from the end where it begins.
+
+## Weld seams (`welds.py`)
+- *Fillet welds* are what `chamfer` adds in a concave edge of the united parts, cut out again with the parts, so mitres, tubes and saddles need no code of their own. The throat over the leg is cos(angle in air / 2), an
+  expression of the normals; edges are chamfered together only if this factor has equal values *and* derivatives (`_speeds`), as a web that is square only now opens on one side and closes on the other.
+- *Pieces* are the common part of a bead and a window along a `Run`: a line, or the arcs of one circle. Their number is constant in the recipe and changes at a rebuild only.
+- *Butt welds* are an outline in the plane across the joint, extruded or revolved. The outline is measured from the end face that is not cut (HV) or from the middle of the gap. Without a gap the two halves of an X are two solids.

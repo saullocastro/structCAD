@@ -105,6 +105,9 @@ See :doc:`../sweeps_lofts_features`.
     Shape.keyway
     Shape.ring_groove
     Shape.bolt_circle
+    Shape.fillet_weld
+    Shape.butt_weld
+    Shape.weld_line
     Shape.until
     Shape.extrude_to
     Shape.extrude
@@ -127,6 +130,13 @@ See :doc:`../sweeps_lofts_features`.
 .. automethod:: Shape.ring_groove
 
 .. automethod:: Shape.bolt_circle
+
+.. automethod:: Shape.fillet_weld
+
+.. automethod:: Shape.butt_weld
+
+.. automethod:: Shape.weld_line
+
 .. automethod:: Shape.until
 .. automethod:: Shape.extrude_to
 .. automethod:: Shape.extrude

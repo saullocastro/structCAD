@@ -20,6 +20,9 @@ class Setting:
         self.arc = m.arc(1, 0, 1, (0, 0, 0))
         self.curve = m.spline([(0, 0, 0), (1, 1, 0), (2, 0, 0), (3, 1, 0)])
         self.ring = m.circle(1)
+        self.tee = m.collect(m.box(1, 1, 0.2), m.box(1, 0.2, 1, origin=(0, 0.4, 0.2)))
+        self.ends = m.collect(m.box(1, 1, 0.5), m.box(1, 1, 0.5, origin=(1, 0, 0)))
+        self.end = lambda e: e.midpoint == (1, 0.5, 0.5)
         self.empty = m.box(1, 1, 1) & m.box(1, 1, 1, origin=(5, 0, 0))
         self.sections = [m.rect(1, 1), m.rect(1, 1, origin=(0, 0, 1))]
 
@@ -111,6 +114,9 @@ SHAPE = {                                                    # method: (shape, a
     "joggle": ("sheet", lambda s: dict(depth=(0, 0, 0.1), length=0.3, radius=0.1, origin=(0.3, 0, 0), axis=(1, 0, 0)), dict(depth="direction", length="size", radius="size", origin="point", axis="direction")),
     "unfold": ("sheet", lambda s: dict(neutral=0.4, thickness=0.1), dict(neutral="number+", thickness="size")),
     "keyway": ("rod", lambda s: dict(face="side", length=0.8, at=(0, 0, 1), width=0.2, depth=0.1, direction=(1, 0, 0)), dict(face="select", length="size", at="point", width="size", depth="size", direction="direction")),
+    "fillet_weld": ("tee", lambda s: dict(edges=None, throat=0.05, length=0.2, pitch=0.4, at=(0.5, 0.4, 0.2)), dict(throat="size", length="size", pitch="size", at="point")),
+    "butt_weld": ("ends", lambda s: dict(edges=s.end, kind="HV", angle=0.8, gap=0.1, root=0.05, towards=(1, 0, 0)), dict(edges="select", angle="size", gap="number+", root="number+", towards="direction")),
+    "weld_line": ("angle", lambda s: dict(edges=lambda e: e.type == "line", leg=0.1, length=0.2, pitch=0.4), dict(edges="select", leg="size", length="size", pitch="size")),
     "ring_groove": ("rod", lambda s: dict(face="side", at=(0, 0, 1), width=0.2, depth=0.1), dict(face="select", at="point", width="size", depth="size")),
     "bolt_circle": ("plate", lambda s: dict(count=2, radius=0.5, size=0.2, center=(2, 2, 1), axis=(0, 0, -1), start=0.1), dict(count="count", radius="size", size="size", center="point", axis="direction", start="number")),
     "tag": ("box", lambda s: dict(name="t"), dict(name="name")),

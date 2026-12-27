@@ -2460,6 +2460,108 @@ Examples:
   >>> print(round((m.cylinder(55, 10).volume - flange.volume) / 60 / 5.5**2, 6))
   3.141593
 
+### Shape.fillet_weld(edges=None, leg=None, throat=None, length=None, pitch=None, at=None)
+Fillet welds in the inner corners between parts, each bead as a solid of its own.
+
+See `/welds`.
+Parameters:
+  edges : callable, str or list of Edge, optional
+      Lines of the root, where the surfaces of two parts meet in an inner corner. A rule is asked for the edges of the parts joined to one solid; outer edges are left out.
+      Default: all inner corners.
+  leg : float or Expr, optional
+      Leg `z`, along each of the two surfaces.
+  throat : float or Expr, optional
+      Throat thickness `a` instead of the leg: height of the triangle over its root.
+  length : float or Expr, optional
+      Length of a piece of an interrupted seam. Default: from end to end.
+  pitch : float or Expr, optional
+      From the middle of a piece to the middle of the next one. Default: one piece.
+  at : (3,) sequence of float or Expr, optional
+      Point beside the middle of one of the pieces, also for the seams parallel to that one. Default: the pieces lie in the middle of the edge. Round a full circle the steps are equal and not smaller than `pitch`.
+Returns:
+  Shape
+      The parts and the beads as solids that share their faces, so a mesh has common nodes. The faces of the beads have the tag ``"weld"``. ``info["welds"]`` has a dictionary for each
+      seam: `kind`, `throat`, `leg`, `length` (of all pieces), `pieces`, `area` (throat times length) and `symbol`, the arguments for `structcad.drawing.Drawing.weld`.
+Raises:
+  TypeError
+      If not exactly one of leg and throat is given, or a pitch without a length.
+  ValueError
+      If there is no inner corner, the angle between the surfaces changes along the edge and the throat is given, pieces are asked for on an edge that is neither a line nor a circle,
+      a piece is too long, or the seam runs into another part.
+  RuntimeError
+      If the bead does not fit on the faces, as `chamfer`.
+Examples:
+  >>> import structcad as sc
+  >>> m = sc.Model(a=4.0)
+  >>> plates = m.collect(m.box(200, 80, 10), m.box(200, 8, 60, origin=(0, 36, 10)))
+  >>> joint = plates.fillet_weld(throat=m["a"])
+  >>> seam = joint.info["welds"][0]
+  >>> len(joint.solids), round(joint.volume - plates.volume, 6), round(float(seam["area"]), 6)      # two beads: 2 a^2 200, a 400
+  (4, 6400.0, 1600.0)
+  >>> plates.fillet_weld(throat=4, length=30, pitch=60).info["welds"][0]["symbol"]
+  {'kind': 'fillet', 'size': 'a4', 'length': '3x30(30)'}
+
+### Shape.butt_weld(edges, kind='V', angle=1.0471975511965976, gap=None, root=0.0, towards=None)
+Butt welds between the ends of plates or tubes, each seam as a solid of its own.
+
+See `/welds`.
+Parameters:
+  edges : callable, str or list of Edge
+      Edge of the end of one of the two parts on the side from which it is welded: straight, or the outer or inner circle of a tube.
+  kind : {"V", "HV", "X", "I"}, optional
+      Both ends with a bevel, one end only, both ends from both sides, or none.
+  angle : float or Expr, optional
+      Angle of the opening in radians, between the two sides of the groove. Default: 60 degrees.
+  gap : float or Expr, optional
+      Width at the root. Default: the distance between the parts. More than this distance is cut from them.
+  root : float or Expr, optional
+      Height of the root face, the part of the ends without a bevel. Default 0. Without a gap it is not welded.
+  towards : (3,) sequence of float or Expr, optional
+      For ``"HV"``: from the joint to the part that gets the bevel.
+Returns:
+  Shape
+      The parts with their ends cut to the groove and the seams, as solids that share their faces. The faces of a seam have the tag ``"weld"``. ``info["welds"]`` is that of `fillet_weld`;
+      the throat is the thickness, less a root face that is not welded, and the length of a ring that at the middle of the throat.
+Raises:
+  TypeError
+      If `towards` is missing for ``"HV"`` or given for another kind.
+  ValueError
+      If the shape has less than two solids, two equal plane ends do not lie opposite to each other at the edge, the gap is smaller than the distance of the parts, the root face is as high as
+      the thickness, or the seam would cut another part.
+Examples:
+  >>> import structcad as sc
+  >>> m = sc.Model(b=2.0)
+  >>> plates = m.collect(m.box(100, 50, 10), m.box(100, 50, 10, origin=(100 + m["b"], 0, 0)))
+  >>> joint = plates.butt_weld(lambda e: e.midpoint == (100, 25, 10), "V")
+  >>> area = 2 * 10 + 10**2 * 3**-0.5
+  >>> len(joint.solids), round(joint.solids[-1].volume / 50 / area, 9)
+  (3, 1.0)
+
+### Shape.weld_line(edges, leg=None, throat=None, length=None, pitch=None, at=None)
+Fillet weld of a model of sheets as a line, for beam or link elements and for the check of the seam.
+
+See `/welds`.
+Parameters:
+  edges : callable, str or list of Edge
+      The lines of the seam.
+  leg, throat, length, pitch, at : optional
+      As for `fillet_weld`. Leg and throat are those of a right angle.
+Returns:
+  Shape
+      Wire with the tag ``"weld"``, one edge or more for each piece. Without `length` its edges are those of the sheets. ``sheets.fragment(line)`` has common nodes; pieces divide the edges there. ``info["welds"]`` as for `fillet_weld`, for one bead.
+Raises:
+  TypeError
+      If not exactly one of leg and throat is given, or a pitch without a length.
+  ValueError
+      If no edges are selected, or for pieces as `fillet_weld`.
+Examples:
+  >>> import structcad as sc
+  >>> m = sc.Model(L=200.0)
+  >>> sheets = m.rect(m["L"], 80).fragment(m.rect(m["L"], 60, origin=(0, 40, 0), normal=(0, 1, 0)))
+  >>> line = sheets.weld_line(lambda e: len(e.faces) > 2, throat=4)
+  >>> print(round(line.length, 6), round(float(line.info["welds"][0]["area"]), 6), line.measure()["d_measure"][0].round(6))
+  200.0 800.0 1.0
+
 ### Shape.rib(profile, thickness, direction)
 Add a rib between a profile and the body.
 

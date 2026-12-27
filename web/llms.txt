@@ -106,6 +106,7 @@ moved = part.translate(0, 0, 10).rotate(sc.rad(90), axis=(1, 0, 0))
 - `hole(radius, origin, axis=(0, 0, -1), depth=None, counterbore=(radius, depth), countersink=(radius, angle))`; without `depth` it goes through. With `diameter=` the first numbers of `counterbore` and `countersink` are diameters too.
 - Sheet metal: `m.box(200, 120, 1.5).flange("zmax", 30, 2, inside=True, gap=0.5)` is a tray (height, bend radius); `flange("tip", 10, 2, gap=0.5)` adds lips, `angle=sc.rad(180), measure="flat"` makes a hem; `joggle(depth, length, radius, origin, axis)`; `unfold(neutral=0.42)` gives the blank with edges tagged "bend".
 - `thread("shank", "M10", length)` marks a cylinder (tag) by its name, `real=True` cuts it; `keyway(face, length)`, `ring_groove(face, at, "DIN 471")` (shaft; "DIN 472" bore; `at` is a point beside it), `bolt_circle(6, radius, "M10", center)`, `m.slot(length, width, center)`.
+- Welds: `m.collect(plate, web).fillet_weld(throat=4)` (or `leg=`; edges as a rule; `length=30, pitch=60` for pieces) and `butt_weld(edges, "V")` ("HV", "X", "I") return the parts and the seams as solids with common faces, tag "weld"; `sheets.weld_line(edges, throat=4)` is the line. `info["welds"]` has length, throat and area.
 - `translate(x, y, z)` or `translate((x, y, z))`, `rotate(angle, axis, origin)`, `mirror(normal, origin)`, `scale(factor, origin)`.
 
 ## Tags and rules

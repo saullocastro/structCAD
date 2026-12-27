@@ -57,6 +57,11 @@ def _half(m, s, e, what):
     return sqrt((1 - _dot(*n)) / 2)
 
 
+def _speeds(m, x):
+    """Derivatives of a positive expression."""
+    return () if getattr(x, "is_constant", True) else tuple(np.round(m.line((0, 0, 0), (x, 0, 0)).measure()["d_measure"], 9))
+
+
 def _circle(e):
     if e.type == "line":
         return None, None, None
@@ -110,7 +115,7 @@ class Run:
         L, l = _val(self.length), _val(length)
         full = not self.straight and self.full
         if l > L * (1 + 1e-9) or full and l > L * (1 - 1e-9):
-            raise ValueError(f"{what}(): a piece of {l:.6g} is longer than the edge at {_near(self.edges[0].midpoint)}, which has {L:.6g}; leave length out for a seam from end to end")
+            raise ValueError(f"{what}(): a piece of {l:.6g} is longer than the edge at {_near(self.edges[0].midpoint)}, which has {L:.6g}; leave length out for a seam from end to end, or choose other edges")
         if pitch is None:
             n, pitch = 1, 0.0
         elif _val(pitch) <= l:
@@ -192,7 +197,7 @@ def _total(runs, cuts):
 
 
 def _text(x):
-    return f"{_val(x):.4g}"
+    return f"{_val(x):.6g}"
 
 
 def _record(kind, runs, cuts, length, pitch, throat, leg, of):
@@ -221,7 +226,7 @@ def fillet_weld(m, s, edges, leg, throat, length, pitch, at):
         groups = {}
         for e in sel:
             c = _half(m, whole, e, what)
-            key = round(_val(c), 9), tuple(np.round(m._m.derivs(c), 9))   # two angles may be equal only at the current values
+            key = round(_val(c), 9), _speeds(m, c)   # two angles may be equal only at the current values
             groups.setdefault(key, (throat / c, []))[1].append(e)
         groups = list(groups.values())
     runs = _runs(sel)
@@ -254,14 +259,15 @@ def fillet_weld(m, s, edges, leg, throat, length, pitch, at):
 
 
 def _beside(at, r, runs):
-    """`at` for the run beside it, None for the others."""
+    """`at` for the run beside it and those parallel to that one, None for the others."""
     def off(q):
         x = _num(at) - (_num(q.p) if q.straight else _num(q.c))
         if q.straight:
             return np.linalg.norm(np.cross(x, _num(q.d)))
         h = x @ _num(q.z)
         return math.hypot(h, np.linalg.norm(x - h * _num(q.z)) - _val(q.r))
-    return at if off(r) <= min(map(off, runs)) * (1 + 1e-9) + 1e-12 else None
+    o = min(runs, key=off)
+    return at if r.straight and o.straight and np.linalg.norm(np.cross(_num(r.d), _num(o.d))) < 1e-9 or not r.straight and not o.straight and np.linalg.norm(np.cross(_num(r.z), _num(o.z))) < 1e-9 else None
 
 
 def weld_line(m, s, edges, leg, throat, length, pitch, at):
@@ -283,8 +289,7 @@ def weld_line(m, s, edges, leg, throat, length, pitch, at):
         _known(runs, what)
         cuts = [r.pieces(length, pitch, at if at is None or len(runs) == 1 else _beside(at, r, runs), what) for r in runs]
         out = m.collect([r.line(m, a, b) for r, q in zip(runs, cuts) for a, b in q])
-    out.tag("weld")
-    return out._b, {"welds": [_record("fillet", runs, cuts, length, pitch, throat, leg, given)]}
+    return out.tag("weld")._b, {"welds": [_record("fillet", runs, cuts, length, pitch, throat, leg, given)]}
 
 
 class Butt:
@@ -378,17 +383,14 @@ def butt_weld(m, s, edges, kind, angle, gap, root, towards):
     points = _middles(m, s, edges, what) or [e.midpoint for e in s.edges if edges is None or edges(e)]
     if not points:
         raise ValueError("butt_weld(): no edges are selected")
-    joints, why = [], None
+    joints, seams = [], []
     for x in points:
         b = Butt(m, parts, x, size, what)
         if not b.ok:
             raise ValueError(f"butt_weld(): there is no butt joint at the edge at {_near(x)}: {b.why}")
         q = _num(b.e.midpoint) + _val(b.gap) / 2 * _num(b.n)
-        side = _num(b.t) if b.run.straight else np.array([1.0 if _val(_dot(b.t, _vsub(b.e.expr_at(0.5), b.run.c))) > 0 else -1.0])
         if not any(np.linalg.norm(q - p) < 1e-6 * size or c is not None and b.run.c is not None and b.run.joins(c) for p, c in joints):      # the two parts of a circle, and the edges of both plates
             joints.append((q, b.run if not b.run.straight else None))
-            if len(joints) == 1:
-                out, seams = [], []
             seams.append(b)
     tools, area, length = [], 0.0, 0.0
     for b in seams:
@@ -406,23 +408,23 @@ def butt_weld(m, s, edges, kind, angle, gap, root, towards):
                 raise ValueError("butt_weld(): towards must point from the joint to the part with the bevel, not along the joint")
             n, shift = (tuple(-c for c in n), 0.0) if d > 0 else (n, b.gap)           # the outline has the bevel on its negative side; the origin is the face that stays
         r = b.run
-        full = None
+        seam = []
         for q in _section(kind, b.T, g, root, angle, _val(root) > 0):
             at = lambda o: [_on(o, (x if n is b.n else x, n), (shift if n is b.n else 0.0, b.n), (y, b.t)) for x, y in q]
             if r.straight:
                 tool = m.polygon(at(r.p)).extrude(tuple(r.length * c for c in r.d))
             else:
-                p = r.edges[0].expr_at(0.5)
-                tool = m.polygon(at(p)).revolve(axis=r.z, origin=r.c)
-            full = tool if full is None else full.fuse(tool)
-        full = full.tag("weld")
+                tool = m.polygon(at(r.edges[0].expr_at(0.5))).revolve(axis=r.z, origin=r.c)
+            seam.append(tool.tag("weld"))
         for k, p in enumerate(parts):
-            if k not in (b.i, b.j) and (hit := p & full).solids and hit.volume > 1e-9 * full.volume:
-                raise ValueError(f"butt_weld(): the seam at {_near(b.e.midpoint)} would cut another part at {_near(hit.faces[0].point)}")
-        parts[b.i], parts[b.j] = parts[b.i].cut(full), parts[b.j].cut(full)
-        tools.append(full)
-        l = r.length if r.straight else 2 * math.pi * r.r
+            for q in seam if k not in (b.i, b.j) else ():
+                if (hit := p & q).solids and hit.volume > 1e-9 * q.volume:
+                    raise ValueError(f"butt_weld(): the seam at {_near(b.e.midpoint)} would cut another part at {_near(hit.faces[0].point)}")
+        parts[b.i], parts[b.j] = parts[b.i].cut(*seam), parts[b.j].cut(*seam)
+        tools += seam
         a = b.T if _val(g) > 0 or _val(root) == 0 else b.T - root
+        out = 1 if r.straight or _val(_dot(b.t, _vsub(b.e.expr_at(0.5), r.c))) > 0 else -1
+        l = r.length if r.straight else 2 * math.pi * (r.r + out * (b.T if kind == "X" else a) / 2)
         area, length = area + a * l, length + l
     if not all(p.solids for p in parts):
         raise ValueError("butt_weld(): the seam is wider than one of the parts is long")
