@@ -69,6 +69,9 @@ start of the path, perpendicular to it:
     >>> print('%.9f' % (pipe.volume/(np.pi*(30**2 - 25**2)*50*np.pi)))
     1.000000000
 
+The legs of a spring are tangent to its helix: ``m.helix(12, pitch=5, turns=4).extend(40, 40)`` adds them. Lines from computed numbers would not stay tangent when the
+radius changes, and the sweep refuses them.
+
 The Frenet frame does not exist where the path is straight: a straight part takes the frame of the curved part beside it. At a point of inflection, where the frame would jump, the sweep is refused. A closed path in space does not
 bring the minimal frame back to its start: the angle that is missing is a property of the path.
 ``twist='close'`` distributes it over the length.

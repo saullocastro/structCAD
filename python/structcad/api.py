@@ -1611,12 +1611,12 @@ class Shape:
         return self.model._new("_ends", self, start, end, None)
 
     def extend(self, start=None, end=None, natural=False):
-        """Lengthen an open planar wire at its ends.
+        """Lengthen an open wire at its ends.
 
         Parameters
         ----------
         start, end : float, Expr or Shape, optional
-            Length to add, or a wire in the same plane to reach. Default: the end stays.
+            Length to add, or a wire in the same plane to reach. Default: the end stays. With lengths the wire may be a curve in space, such as a helix.
         natural : bool, optional
             Arcs go on as circles; otherwise, and for other curves, a tangent line is added. Lines get longer in both cases.
 
@@ -1646,6 +1646,12 @@ class Shape:
         >>> w = m.line((0, 0, 0), (1, 0, 0)).extend(end=m.line((3, -1, 0), (3, 1, 0)))
         >>> round(w.length, 9)
         3.0
+
+        A torsion spring with two straight legs:
+
+        >>> spring = m.sweep(1.5, m.helix(12, pitch=5, turns=4).extend(40, 40))
+        >>> len(spring.solids)
+        1
         """
         return self.model._new("_ends", self, start, end, bool(natural))
 
@@ -3197,6 +3203,11 @@ class Shape:
         ValueError
             If the profile is closed, not in one plane with `direction` or inside the body, if its ends are outside the body, or
             if the rib does not end at the body in the given direction.
+
+        Warns
+        -----
+        UserWarning
+            If an end of the rib touches the body along a line only, as a profile that ends exactly at the side of a round boss: let it reach into the boss.
 
         See Also
         --------
@@ -7712,7 +7723,7 @@ class Model:
             self._warn_thin(r, shapes)
         return r
 
-    def _warn_thin(self, r, shapes):
+    def _warn_thin(self, r, shapes, advice="Let the parts overlap, or use fragment() or an Assembly if they are meant to stay apart"):
         """Say where a union hangs together by a line or a point only."""
         edges, verts = self._m.thin_contacts(r)
         if not edges and not verts:
@@ -7738,7 +7749,7 @@ class Model:
         if new[0] or new[1]:
             what = "along a line" if new[0] else "in a point"
             _warn(f"the union touches only {what} at {_place((new[0] or new[1])[0])}" + (f" and at {len(new[0]) + len(new[1]) - 1} other places" if len(new[0]) + len(new[1]) > 1 else "")
-                  + ": nothing is carried over there, and the solid is not sound (not manifold). Let the parts overlap, or use fragment() or an Assembly if they are meant to stay apart")
+                  + ": nothing is carried over there, and the solid is not sound (not manifold). " + advice)
 
     def _boolean_(self, a, b, op, seams=False): return self._seamless(self._m.boolean(a._b, b._b, op), op, (a, b), seams)
 
@@ -8181,7 +8192,8 @@ class Model:
             if kind == "edge" and s.dim == 3:
                 of += f"; {sum(e.concave for e in s.edges)} concave"
             hint = ""
-            if kind == "edge" and not any(e.tags for e in s.edges) and any(f.tags for f in s.faces):
+            asks = "tags" in getattr(getattr(rule, "__code__", None), "co_names", ())
+            if asks and kind == "edge" and not any(e.tags for e in s.edges) and any(f.tags for f in s.faces):
                 hint = '. No edge has a tag of its own, so e.tags is empty; the faces have tags: give one instead of a rule, as "zmax", or two for the edges between them, as "zmax & ymax"'
             return f"the rule is false for all {len(have[kind])} {kind}s" + (f" ({of})" if of else "") + hint
         if not isinstance(rule, str):
@@ -8449,7 +8461,9 @@ class Model:
         u = [L * _val(c) for c in _unit(d)]
         if any(self._m.classify(part, tuple(a + b for a, b in zip(p, u))) >= 0 for p in mid):
             raise ValueError("the rib does not end at the body in the given direction")
-        return self._m.boolean(s._b, part, 0)
+        r = self._m.boolean(s._b, part, 0)
+        self._warn_thin(r, (s, Shape(self, part)), "Let the ends of the profile reach into the body")
+        return r
 
     def _groove_(self, s, profile, width, depth):
         if not _val(width) > 0:

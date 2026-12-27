@@ -22,8 +22,8 @@ struct Plane2 {
   double cr(const V3 &a, const V3 &b) const { return dot(cross(a, b), N); }
   int count() const { return (int)he.size(); }
 
-  // with: another wire in the same plane, or null; any: a straight wire needs no particular plane
-  void read(const Body &w, const E3 *normal, const Body *with = nullptr, bool any = false) {
+  // with: another wire in the same plane, or null; any: a straight wire needs no particular plane; space: neither does any other wire, only its ends are asked for
+  void read(const Body &w, const E3 *normal, const Body *with = nullptr, bool any = false, bool space = false) {
     if (w.edges.empty() || !w.faces.empty() || !w.solids.empty()) throw std::invalid_argument("a wire is needed"); std::vector<bool> rv; const auto o = order_wire(m, w.edges, rv, closed); for (size_t i = 0; i < o.size(); i++) { he.push_back({o[i], (bool)rv[i]}); arc.emplace_back(m, o[i], (bool)rv[i]); }
     // plane through the first point, the farthest one, and the one farthest from their line
     std::vector<std::pair<int, double>> q; std::vector<V3> P; for (int i = 0; i < count(); i++) for (double f : {0.0, 0.3, 0.7, 1.0}) { q.push_back({i, f}); P.push_back(val(point(i, f))); } BBox bx; for (int e : o) bx.add(m.E[e].box); size = bx.diag(); const size_t mine = P.size(); std::vector<E3> more; if (with) for (int e : with->edges) for (double f : {0.0, 0.3, 0.7, 1.0}) { more.push_back(f == 0 ? m.vexpr(m.E[e].v0) : f == 1 ? m.vexpr(m.E[e].v1) : m.eexpr(e, f)); P.push_back(val(more.back())); } auto pt = [&](size_t i) { return i < mine ? point(q[i].first, q[i].second) : more[i - mine]; };
@@ -31,7 +31,7 @@ struct Plane2 {
     if (d > 1e-7 * size) { const E3 A = pt(0); n = unit(cross(pt(b) - A, pt(c) - A)); const V3 z = val(n); const int k = std::fabs(z.z) > 0.9 ? 2 : std::fabs(z.y) > 0.9 ? 1 : 0; if (z[k] < 0) n = -n;
       if (normal) { const V3 g = unit(val(*normal)); if (std::fabs(dot(g, val(n))) < 1 - 1e-9) throw std::invalid_argument("the given normal is not perpendicular to the plane of the wire"); if (dot(g, val(n)) < 0) n = -n; } }
     else { E3 t; arc[0].at(Expr(0.0), &t); if (normal) { n = unit(*normal); if (std::fabs(dot(val(n), val(t))) > 1e-9) throw std::invalid_argument("the given normal is not perpendicular to the wire"); } else if (std::fabs(val(t).z) < 1e-9) n = E3(0, 0, 1); else if (any) n = unit(cross(t, E3(1, 0, 0) + E3(0, 1, 0) * Expr(val(t).x > 0 ? -1.0 : 1.0))); else throw std::invalid_argument("a straight wire does not define a plane: give its normal"); }
-    N = val(n); for (int e : o) for (auto &x : m.E[e].poly) if (std::fabs(dot(x - P[0], N)) > 1e-7 * size) throw std::invalid_argument("the wire is not planar: " + where(x) + " is " + std::to_string(std::fabs(dot(x - P[0], N))) + " off its plane"); e1 = unit(std::fabs(N.x) < 0.6 ? cross(N, V3(1, 0, 0)) : cross(N, V3(0, 1, 0))); e2 = cross(N, e1); }
+    N = val(n); if (!space) for (int e : o) for (auto &x : m.E[e].poly) if (std::fabs(dot(x - P[0], N)) > 1e-7 * size) throw std::invalid_argument("the wire is not planar: " + where(x) + " is " + std::to_string(std::fabs(dot(x - P[0], N))) + " off its plane"); e1 = unit(std::fabs(N.x) < 0.6 ? cross(N, V3(1, 0, 0)) : cross(N, V3(0, 1, 0))); e2 = cross(N, e1); }
   E3 point(int i, double f) { return arc[i].at(f == 0 ? Expr(0.0) : f == 1 ? Expr(1.0) : Expr(f)); }
   double area() const { double a = 0; V3 O = m.E[he[0].e].poly[0]; for (auto &h : he) { const auto &p = m.E[h.e].poly; for (size_t k = 0; k + 1 < p.size(); k++) a += cr(p[k] - O, p[k + 1] - O) * (h.rev ? -1 : 1); } return a / 2; }
   void reverse() { std::reverse(he.begin(), he.end()); std::vector<Arclen> r; for (auto &h : he) { h.rev = !h.rev; r.emplace_back(m, h.e, h.rev); } arc.swap(r); }
@@ -212,7 +212,7 @@ struct Plane2 {
 Body mk_offset_wire(Model &m, const Body &w, const Expr &d, int joint, const E3 *normal, int &loops) { Plane2 p(m); p.read(w, normal); Body b; const auto r = p.offset(d, joint); loops = (int)r.size(); for (auto &l : r) b.edges.insert(b.edges.end(), l.begin(), l.end()); return b; }
 Body mk_corners(Model &m, const Body &w, const std::vector<int> &verts, const Expr &a, const Expr &b, bool chamfer) { Plane2 p(m); p.read(w, nullptr); Body r; r.edges = p.corners(verts, a, b, chamfer); return r; }
 Body mk_trim(Model &m, const Body &w, const Expr *a, const Expr *b, const Body *wa, const Body *wb) { Plane2 p(m); p.read(w, nullptr, wa ? wa : wb, true); Body r; r.edges = p.cut_ends(a, b, wa, wb); return r; }
-Body mk_extend(Model &m, const Body &w, const Expr *a, const Expr *b, const Body *wa, const Body *wb, bool natural) { Plane2 p(m); p.read(w, nullptr, wa ? wa : wb, true); Body r; r.edges = p.extend(a, b, wa, wb, natural); return r; }
+Body mk_extend(Model &m, const Body &w, const Expr *a, const Expr *b, const Body *wa, const Body *wb, bool natural) { Plane2 p(m); p.read(w, nullptr, wa ? wa : wb, true, !wa && !wb); Body r; r.edges = p.extend(a, b, wa, wb, natural); return r; }
 // The loops of a planar face: in its plane, simple, apart from each other, and the holes inside the outline but not inside each other.
 void check_loops(Model &m, int s, const std::vector<std::vector<HE>> &L) {
   const Surf<double> S = m.ev().surf(s); Plane2 p(m); p.N = S.normal(0, 0); BBox bx; for (auto &h : L[0]) bx.add(m.E[h.e].box);

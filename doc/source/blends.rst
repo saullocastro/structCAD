@@ -278,7 +278,7 @@ rolls on over the sides of the arm, and the fillet ends in a point where they to
     >>> lever = m.box(100, 40, 12, origin=(0, -20, 5)) + m.cylinder(20, 22)
     >>> s = lever.fillet(m['r'], lambda e: e.concave)
     >>> print('%.6f' % (s.volume - lever.volume), s.check())
-    PLACE []
+    196.834551 []
 
 Both numbers agree with an integral of the definition (``verification/blends/rolled.py``). The edge beside the boss has to be straight. At the corner of the plate, or where another feature stands in the way,
 the fillet is refused, and the message gives the radius up to which it stays on the plate.

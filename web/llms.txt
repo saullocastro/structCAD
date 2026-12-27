@@ -67,7 +67,7 @@ ring = m.rect(t, h, origin=(m["R"], 0, 0)).revolve(axis=(0, 1, 0))
 
 # a tube along a path, and a loft between sections
 path = m.wire(m.line((0, 0, 0), (0, 0, 100)), m.arc3((0, 0, 100), (0, 14.644660940672622, 135.35533905932738), (0, 50, 150)))
-tube = m.sweep((10, 8), path)                       # outer and inner radius; m.sweep(4, path) is a round bar, for a spring along m.helix(...)
+tube = m.sweep((10, 8), path)                       # outer and inner radius; m.sweep(4, path) is a round bar, for a spring along m.helix(...); .extend(40, 40) gives the wire straight legs
 
 # a bent sheet or a thin-walled profile from its middle line
 bent = m.polyline([(0, 0, 0), (w, 0, 0), (w, h, 0)]).fillet_corners(5).thicken(2).extrude((0, 0, 80))

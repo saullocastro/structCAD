@@ -1,6 +1,7 @@
 """What a second new user met with other parts: two grooves in one bore, the edge between two tagged faces, a gusset with a flat top, the foot of the boss of a lever, and sheets of revolution with normals on both sides."""
 import math
 import sys
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -102,3 +103,36 @@ def test_normals_of_a_sheet_from_a_wire():
     s = vessel.revolve()
     side = [np.dot(f.normal, np.array(f.point) - (0, 0, 60)) > 0 for f in s.faces]
     assert all(side) or not any(side)
+
+
+def test_legs_of_a_spring():
+    m = sc.Model(R=12., p=5., d=3.)
+    h = m.helix(m["R"], pitch=m["p"], turns=4)
+    s = m.sweep(m["d"] / 2, h.extend(40, 30))
+    assert abs(s.volume / (math.pi * 2.25 * (70 + 4 * math.hypot(24 * math.pi, 5))) - 1) < 1e-10 and not s.check()      # Pappus
+    for k in ("R", "p", "d"):
+        assert np.allclose(*slope(s, k, 1e-3), rtol=1e-7)
+    e, x = h.edges[0], np.array(h.edges[0].point_at(0))
+    leg = m.line(tuple(x - 40 * np.array(e.tangent_at(0))), tuple(x))                 # numbers: right for one radius only
+    with pytest.raises(ValueError, match=r"only for the current value of parameter [Rp]: any change opens a kink"):
+        m.sweep(1.5, m.wire(leg, h))
+    with pytest.raises(ValueError, match="not planar"):
+        h.extend(end=m.line((50, -99, 20), (50, 99, 20)))
+
+
+def test_a_rib_that_only_touches_a_boss():
+    m = sc.Model()
+    s = m.fuse(m.box(100, 60, 5), m.box(8, 60, 40), m.cylinder(12, 20, origin=(65, 30, 0)))
+    rib = lambda end: s.rib(m.polyline([(8, 30, 35), (end, 30, 12)]), 5, (0, 0, -1))
+    with pytest.warns(UserWarning, match=r"only along a line at \(53, 30, .*reach into the body"):
+        rib(53)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert not rib(55).fillet(2, lambda e: e.concave).check()
+
+
+def test_the_hint_about_tags_is_for_rules_with_tags():
+    b = sc.Model().box(1, 1, 1)
+    with pytest.raises(ValueError) as e:
+        b.fillet(.1, lambda e: e.length > 5)
+    assert "tag" not in str(e.value) and "false for all 12 edges" in str(e.value)
