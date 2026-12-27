@@ -189,3 +189,27 @@ def test_butt_weld_takes_the_nearest_end(order):
     s = m.collect([p[i] for i in order])
     r = s.butt_weld([e for e in s.edges if np.linalg.norm(np.subtract(e.midpoint, (0, 10, 6))) < 1e-9][:1], "V", angle=math.pi / 3)
     assert r.volume == pytest.approx(7800, rel=1e-12) and min(q.volume for q in r.solids) == pytest.approx(5 * 120 - 36 * 20 * math.tan(math.pi / 6) / 2, rel=1e-9)
+
+
+def test_half_circle_on_one_element_side():
+    """A rim smaller than min_size was one side, a chord across the hole that it leaves: nodes of the face lay beyond the rim, up to a tenth of the element size."""
+    m = sc.Model()
+    r, h, d = 0.3912405259108933, 0.40261674184795737, 0.2843396708953489
+    s = (m.box(2, 2, 1, origin=(-1, -1, 0)) + m.cone(r, r / 2, h, origin=(0, 0, 1))).offset(-d, joints="round")
+    rims = [e for e in s.edges if e.type == "circle" and abs(e.midpoint[2] - (1 + h - d)) < 1e-6]
+    assert len(rims) == 2 and all(e.length < 0.06 for e in rims)
+    for order in (1, 2):
+        M = s.sheet().mesh(0.4, element="tri", min_size=0.1, order=order)
+        assert np.abs(s.distances(M.nodes).value).max() < 1e-9 and M.n_inverted == 0
+        assert all(len(M.nodes_of(e)) >= 3 for e in M.shape.edges if e.type == "circle" and e.length < 0.06)
+
+
+def test_triangles_larger_than_the_radius_are_told():
+    """A hole of the radius 0.008 with elements of 0.1: triangles span the half circle of a wall and stand square to it. It was silent."""
+    m = sc.Model()
+    s = (m.box(1, 1, 1) - m.cylinder(0.008, 3, origin=(0.5, 0.5, -1))).sheet()
+    with pytest.warns(UserWarning, match="folded over"):
+        s.mesh(0.4, element="tri", min_size=0.1)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert s.mesh(0.4, element="tri", min_size=0.004).n_inverted == 0

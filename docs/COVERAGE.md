@@ -85,7 +85,7 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
 - layers of swept solids: number, ratio, given heights (plies), by solid; `swept_parts()` divides plates with bosses and pads, flanges, tees and brackets into parts for hexahedra, or cuts where told.
   Not: automatic cuts other than planes and cylinders of faces; side faces with more than four edges need a cut
 - rows of elements along edges and around holes (`rows`): number, first height, ratio; refused if they do not fit
-- sizes from the curvature stop at a tenth of `size` (less on small faces, not below 1/40) unless `min_size` is given, with a warning where elements turn by more than one radian
+- sizes from the curvature stop at a tenth of `size` (less on small faces, not below 1/40) unless `min_size` is given, with a warning where elements turn by more than one radian; an edge has at least one side for every 120 degrees at any size, and with `min_size` a warning tells triangles of sheets that stand square to their surface or are folded over
 - equal meshes on opposite faces (`periodic`), by a translation or a rotation: all element types; for sheets also edges
 - sheets, edges and vertices inside a solid are kept by tetrahedra; a sheet that ends inside a sweep or lies across it is refused for hexahedra
 - a ring of solids that are swept into each other all the way round is refused for one of them
