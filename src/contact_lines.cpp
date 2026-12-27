@@ -64,6 +64,9 @@ Body only(const std::vector<int> &f) { Body b; b.faces = f; return b; }
 
 // Pieces of the fragment of a and t, whose faces also share the lines and points where they only touch. said: what was not joined, or only within the tolerance.
 Body mk_fragment(Model &m, const Body &a, const std::vector<Body> &t, std::vector<int> *groups, std::vector<std::string> &said) {
+  // flat faces alone never touch along a line within both
+  const auto flat = [&](const Body &b) { auto plane = [&](int f) { return m.surfs[m.F[f].surf].type == ST::Plane; }; for (auto &s : b.solids) for (auto &h : s.shells) for (auto &u : h) if (!plane(u.f)) return false; return std::all_of(b.faces.begin(), b.faces.end(), plane); };
+  if (flat(a) && std::all_of(t.begin(), t.end(), flat)) return mk_boolean_near(m, a, t, BoolOp::Fragment, groups);
   struct Item { int f, body; }; std::vector<Item> F; std::vector<BBox> box; std::vector<Body> B{a}; B.insert(B.end(), t.begin(), t.end()); BBox all;
   for (size_t i = 0; i < B.size(); i++) { std::vector<int> f, e, v; collect(m, B[i], f, e, v); for (int q : f) F.push_back({q, (int)i}), box.push_back(m.fbox(q)), all.add(box.back()); }
   const double D = m.bbox(a).diag() > 0 || !F.empty() ? all.diag() : 0, tol = m.tol * D, near = 100 * tol; double far = 0; for (int k = 0; k < 3; k++) far = std::max({far, std::fabs(all.lo[k]), std::fabs(all.hi[k])}); const double noise = 1e-12 * D + 1e-15 * far; for (auto &b : box) b.grow(near);
