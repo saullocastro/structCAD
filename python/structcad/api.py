@@ -6376,6 +6376,77 @@ class Model:
         at = lambda p, q: tuple(c + p * u + q * v for c, u, v in zip(center, x, y))
         return self.face(self.wire(self.line(at(-a, -r), at(a, -r)), self.arc3(at(a, -r), at(a + r, 0.0), at(a, r)), self.line(at(a, r), at(-a, r)), self.arc3(at(-a, r), at(-a - r, 0.0), at(-a, -r))))
 
+    def involute_spline(self, size=None, center=(0, 0, 0), normal=(0, 0, 1), xdir=None, *, teeth=None, module=None, diameter=None, internal=False, allowance=0.0):
+        r"""Cross-section of an involute spline of DIN 5480 or ISO 4156, of a shaft or of the hole in its hub.
+
+        See :doc:`/sheet_metal_and_details`.
+
+        Parameters
+        ----------
+        size : str, optional
+            DIN 5480: ``"W30x2x14"`` for a shaft and ``"N30x2x14"`` for a hub, with the reference diameter, the module and the number of teeth. ISO 4156: ``"EXT 24z x 2.5m x 30P"`` and
+            ``"INT 24z x 2.5m x 30P"``, with a flat root (30P) or a round one (30R, 37.5, 45).
+        center : (3,) sequence of float or Expr, default (0, 0, 0)
+            Point on the axis.
+        normal : (3,) sequence of float or Expr, default (0, 0, 1)
+            Direction of the axis.
+        xdir : (3,) sequence of float or Expr, optional
+            Direction from the axis to the middle of a tooth of the shaft, or of a gap of the hub.
+        teeth, module, diameter : optional
+            Instead of `size`: whole number, and two lengths that may be expressions, for the proportions of DIN 5480.
+        internal : bool, default False
+            Without `size`: the hole in a hub.
+        allowance : float or Expr, default 0
+            Clearance of the flanks on the pitch circle: the teeth of the shaft are thinner, or the gaps of the hub wider, by this length.
+
+        Returns
+        -------
+        Shape
+            Sheet with the tag ``"spline"``: extrude it to a shaft, or to the tool for a hub.
+
+        Raises
+        ------
+        TypeError
+            If neither a size nor all of teeth, module and diameter are given, or both.
+        ValueError
+            If the size is not known, DIN 5480 has another number of teeth for the diameter and the module, there are less than 6 teeth, or the allowance leaves no tooth or no room for the fillets.
+
+        See Also
+        --------
+        slot, Shape.keyway
+
+        Notes
+        -----
+        With the module :math:`m`, the number of teeth :math:`z`, the angle :math:`\\alpha`, the base circle :math:`r_b = \\frac{1}{2} m z \\cos\\alpha` and the thickness :math:`s` of the teeth on the pitch
+        circle, half the angle of a tooth at the radius :math:`r` is
+
+        .. math::
+
+            \\theta(r) = \\frac{s}{m z} + \\mathrm{inv}\\,\\alpha - \\mathrm{inv}\\,\\arccos\\frac{r_b}{r} , \\qquad \\mathrm{inv}\\,x = \\tan x - x .
+
+        DIN 5480 has :math:`\\alpha = 30°` and reaches the reference diameter :math:`d_B` by the shift :math:`x m = (d_B - m z - 1.1 m) / 2`, so :math:`s = m (\\pi / 2 + 2 x \\tan\\alpha)`. Shaft: from
+        :math:`d_B - 2.2 m` to :math:`d_B - 0.2 m`; hub: from :math:`d_B - 2 m` to :math:`d_B`; fillets of :math:`0.16 m`. ISO 4156 has no shift. The diameters are the nominal ones of its class H/h, and the
+        minor diameter of the hub is the form diameter of the shaft and :math:`0.2 m`. The fillets are arcs, as those of the basic rack, not the curve that a hob leaves. Each flank is one polynomial of
+        degree 9 in the angle of roll, within :math:`10^{-9} r_b` of the involute. Below the base circle it goes on as a line to the axis.
+
+        Proportions of DIN 5480: manuals of eAssistant (chapter 16) and HEXAGON (info letter 187); the diameters agree with those in the catalogue of Maedler. ISO 4156: roymech.co.uk, and the open sample of
+        ISO 4156-1:2021 at iteh.ai for the major diameters. Tolerances, fits and tip chamfers are not included.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(b=30.0)
+        >>> shaft = m.involute_spline("W30x2x14").extrude(m["b"])
+        >>> hub = m.cylinder(25, m["b"]) - m.involute_spline("N30x2x14").extrude(m["b"])
+        >>> tip = max(f.area for f in shaft.faces if f.type == "cylinder" and abs(sum(x * x for x in f.point[:2]) ** .5 - 14.8) < 1e-9)
+        >>> len(hub.solids), tip > 0, m.involute_spline("W30x2x14").area < m.involute_spline("N30x2x14").area
+        (1, True, True)
+        """
+        given = [x is not None for x in (teeth, module, diameter)]
+        if (size is None) != all(given) or size is not None and (any(given) or internal):
+            raise TypeError("involute_spline(): give a size, as 'W30x2x14', or teeth, module and diameter, with internal=True for a hub")
+        return self._new("_involute_spline", size, tuple(center), tuple(normal), None if xdir is None else tuple(xdir), teeth, module, diameter, internal, allowance)
+
     def nurbs_face(self, control, degree=3, knots=(None, None), weights=None):
         r"""Make a B-spline or NURBS surface from control points.
 
@@ -8770,6 +8841,10 @@ class Model:
     def _center_hole_(self, s, *a):
         from .details import center_hole
         return center_hole(self, s, *a)
+
+    def _involute_spline_(self, *a):
+        from .toothed import involute_spline
+        return involute_spline(self, *a)
 
     def _bolt_circle_(self, s, *a):
         from .details import bolt_circle

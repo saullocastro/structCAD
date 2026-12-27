@@ -1086,3 +1086,9 @@ is seen from the end where it begins.
   for all twelve sizes, and the depths of centre holes B are those of A and the height of the chamfer.
 - *Undercuts* are one revolved outline, lines and one arc; form E touches the shoulder. The places just beside its ends are classified, so a low shoulder or a short seat is refused, not cut to a sliver.
 - *O-rings*: the number of the ring is checked by the diameter on which it sits, and the refusal lists the ones that fit.
+
+## Involute splines (`toothed.py`)
+- The flank is one Bezier curve of degree 9 through the involute at Chebyshev places of the angle of roll. The curve is smooth in this angle also at the base circle, where it is not in its length, so an interpolation by chords
+  would be poor there. The factors are constant: the control points depend on module, diameter and clearance as the points do.
+- A fillet circle of the radius q has its centre on the involute parallel to the flank, which is the same involute begun q / r_b farther round the base circle. At the root it touches the flank q before its own length of roll,
+  at the tip q after it. If that is below the base circle, it touches the line to the axis. No equation has to be solved.

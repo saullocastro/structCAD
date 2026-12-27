@@ -593,6 +593,43 @@ Examples:
   >>> print(round(60 * 30 - plate.volume / 5, 4), round(20 * 10 + 3.14159265 * 25, 4))
   278.5398 278.5398
 
+### Model.involute_spline(size=None, center=(0, 0, 0), normal=(0, 0, 1), xdir=None, teeth=None, module=None, diameter=None, internal=False, allowance=0.0)
+Cross-section of an involute spline of DIN 5480 or ISO 4156, of a shaft or of the hole in its hub.
+
+See `/sheet_metal_and_details`.
+Parameters:
+  size : str, optional
+      DIN 5480: ``"W30x2x14"`` for a shaft and ``"N30x2x14"`` for a hub, with the reference diameter, the module and the number of teeth. ISO 4156: ``"EXT 24z x 2.5m x 30P"`` and
+      ``"INT 24z x 2.5m x 30P"``, with a flat root (30P) or a round one (30R, 37.5, 45).
+  center : (3,) sequence of float or Expr, default (0, 0, 0)
+      Point on the axis.
+  normal : (3,) sequence of float or Expr, default (0, 0, 1)
+      Direction of the axis.
+  xdir : (3,) sequence of float or Expr, optional
+      Direction from the axis to the middle of a tooth of the shaft, or of a gap of the hub.
+  teeth, module, diameter : optional
+      Instead of `size`: whole number, and two lengths that may be expressions, for the proportions of DIN 5480.
+  internal : bool, default False
+      Without `size`: the hole in a hub.
+  allowance : float or Expr, default 0
+      Clearance of the flanks on the pitch circle: the teeth of the shaft are thinner, or the gaps of the hub wider, by this length.
+Returns:
+  Shape
+      Sheet with the tag ``"spline"``: extrude it to a shaft, or to the tool for a hub.
+Raises:
+  TypeError
+      If neither a size nor all of teeth, module and diameter are given, or both.
+  ValueError
+      If the size is not known, DIN 5480 has another number of teeth for the diameter and the module, there are less than 6 teeth, or the allowance leaves no tooth or no room for the fillets.
+Examples:
+  >>> import structcad as sc
+  >>> m = sc.Model(b=30.0)
+  >>> shaft = m.involute_spline("W30x2x14").extrude(m["b"])
+  >>> hub = m.cylinder(25, m["b"]) - m.involute_spline("N30x2x14").extrude(m["b"])
+  >>> tip = max(f.area for f in shaft.faces if f.type == "cylinder" and abs(sum(x * x for x in f.point[:2]) ** .5 - 14.8) < 1e-9)
+  >>> len(hub.solids), tip > 0, m.involute_spline("W30x2x14").area < m.involute_spline("N30x2x14").area
+  (1, True, True)
+
 ### Model.nurbs_face(control, degree=3, knots=(None, None), weights=None)
 Make a B-spline or NURBS surface from control points.
 Parameters:

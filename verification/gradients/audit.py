@@ -561,6 +561,8 @@ C.update({
     **{f"undercut-{k}": (lambda m, k=k: (m.cylinder(m["r"], 50) + m.cylinder(30, m["h"], origin=(0, 0, -m["h"]))).undercut(lambda e: e.concave, k), dict(r=20., h=15.)) for k in "EF"},
     "undercut-bore": (lambda m: (m.cylinder(40, 30) - m.cylinder(m["r"], 40, origin=(0, 0, m["z"]))).undercut(lambda e: e.concave), dict(r=20., z=10.)),
     **{f"center-hole-{k}": (lambda m, k=k: m.cylinder(m["r"], m["h"]).center_hole(k + "2.5", (m["x"], 0, m["h"])), dict(r=10., h=30., x=1.2)) for k in "ABR"},
+    **{f"involute-spline-{'hub' if i else 'shaft'}": (lambda m, i=i: m.involute_spline(teeth=14, module=m["m"], diameter=m["d"], internal=i, allowance=m["a"]).extrude(m["h"]), dict(m=2., d=30.3, a=.05, h=9.)) for i in (False, True)},
+    "involute-spline-few-teeth": (lambda m: m.involute_spline(teeth=7, module=m["m"], diameter=m["d"]).extrude(5), dict(m=2., d=16.4)),
     "fillet-weld-corners": (lambda m: _tee(m).fillet_weld(throat=m["a"]), dict(L=60., a=4., t=8.)),
     "fillet-weld-pieces": (lambda m: _tee(m, 100.).fillet_weld(lambda e: abs(e.tangent[0]) > .9, leg=m["a"], length=m["l"], pitch=m["p"], at=(m["x"], 0, 10)), dict(L=79., a=4., t=8., l=12., p=25., x=33.)),
     "fillet-weld-skew": (lambda m: _skew(m).fillet_weld(throat=m["a"]), dict(q=.3, a=4.)),

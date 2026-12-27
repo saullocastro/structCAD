@@ -59,6 +59,7 @@ MODEL = {
     "polygon": (lambda s: dict(points=P4[:3]), dict(points=("point", 3))),
     "rect": (lambda s: dict(a=1, b=2, origin=(0, 0, 0), normal=(0, 0, 1), xdir=(1, 0, 0)), dict(a="size", b="size", origin="point", normal="direction", xdir="direction")),
     "disk": (lambda s: dict(center=(0, 0, 0), radius=1, normal=(0, 0, 1), xdir=(1, 0, 0)), dict(center="point", radius="size", normal="direction", xdir="direction")),
+    "involute_spline": (lambda s: dict(center=(0, 0, 0), normal=(0, 0, 1), xdir=(1, 0, 0), teeth=14, module=2, diameter=30), dict(center="point", normal="direction", xdir="direction", teeth="count", module="size", diameter="size")),
     "nurbs_face": (lambda s: dict(control=GRID, degree=3, weights=[[1] * 4] * 4), dict(control="grid", degree="count")),
     "coons": (lambda s: tuple(s.m.line(*q) for q in (((0, 0, 0), (1, 0, 0)), ((1, 0, 0), (1, 1, 0)), ((1, 1, 0), (0, 1, 0)), ((0, 1, 0), (0, 0, 0)))), {0: "shape"}),
     "gordon": (lambda s: dict(us=[s.m.line((0, j, 0), (1, j, 0)) for j in (0, 1)], vs=[s.m.line((j, 0, 0), (j, 1, 0)) for j in (0, 1)]), dict(us=("shape", 2), vs=("shape", 2))),
