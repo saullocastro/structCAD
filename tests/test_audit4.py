@@ -142,3 +142,11 @@ def test_ball_on_a_joined_plate_is_named():
     with warnings.catch_warnings():                                     # said once
         warnings.simplefilter("error")
         pair.fuse(m.box(2, 2, 2, origin=(18, 8, 9)))
+
+
+def test_fillets_too_large_for_a_groove_beside_a_marked_part():
+    """Taking the groove away left a face without an outline: the process ended."""
+    m = sc.Model()
+    s = (m.cylinder(6, 28) - m.cylinder(7, .9, origin=(0, 0, 13.55)) + m.cylinder(5.4, 28)).fragment(m.circle(6, (0, 0, 11.2)))
+    with pytest.raises((ValueError, RuntimeError), match="too large"):
+        s.fillet(.7074, lambda e: e.concave)
