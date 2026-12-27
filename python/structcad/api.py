@@ -3185,7 +3185,8 @@ class Shape:
         Notes
         -----
         The depth is the middle of the range of the table, less half the clearance, and the width the middle of its range; edges are sharp. The ring sizes are the same in three tables: Apple Rubber,
-        GT Weed and Global O-Ring. The radial grooves are those of the manual of ERIKS (tables AS.C1 and AS.C2, at o-ring.info); Canyon Components has the same values, KasperCalc those of the faces.
+        GT Weed and Global O-Ring. The radial grooves are those of the manual of ERIKS (tables AS.C1 and AS.C2, at o-ring.info); KasperCalc has the same values for faces, Canyon Components
+        for cylinders and the sections up to 0.139 inch; for the two larger ones the depths agree with those of Apple Rubber, and the widths have this one source.
         The stretch was compared with the grooves of Apple Rubber for 207 rings. ISO 3601 has the same rings in its series of inches, and other tolerances. For high pressure, movement or uncommon
         materials take the sizes from the maker of the ring and use :meth:`ring_groove`.
 
