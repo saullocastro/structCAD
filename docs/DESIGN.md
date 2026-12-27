@@ -1060,8 +1060,15 @@ second search: their section is narrower than the pitch.
 
 ## Sheets that meet, long threads and lines of contact (`offset.cpp`, `distance.cpp`, `reshape.cpp`)
 `thicken` tests its result: walls that would cross themselves (`meets_itself`) and pairs of faces that cross (`crossed`). Most pairs are proven apart without a search: by the sides of planes and cylinders, by triangles with
-their deviation (`aside`), for gentle splines by the bound of their normals (`keeps_off`). The rest goes to the search of `defects`. If the direct way fails, the sheet is thickened face by face and united. The gap of `flange` is that
+their deviation (`aside`), for splines by blocks (`blocks.cpp`, below). Only the blocks without a proof go to the search of `defects`. If the direct way fails, the sheet is thickened face by face and united. The gap of `flange` is that
 of the middle surface; with `thickness` the plane of the mitre moves back by the share of the thickness that leans over it (`_lean`).
+
+The deviation of the triangles of a wing skin was bounded by 0.15 with a thickness of .003, so triangles prove nothing there, and the search compared them all (22 s, 2.1 GB). `blocks_apart` divides the charts of both faces instead. A block
+lies in the hull of its control points, cut out of the Bezier patches, and its normals in a cone from the control vectors of both derivatives, which bounds the offset of a spline as well as the spline itself. A pair of blocks is done if a
+plane along the axes of one of them is between both. Two sides of one sheet are also done for a block whose normals and derivatives change little: the way from one side to the other goes along the normals, a path in the chart goes along the
+tangents, and `blocks.cpp` has the inequality that excludes both at once. A block is cut where the bend is large or where the other block overlaps the least of it, so blocks along a corner stay long. Blocks outside the outline are dropped (`Trim`),
+and next to a common corner, where no plane is between the faces, the triangles have to cross. What is left after 40 000 pairs is open: `crossings` gets these blocks and looks at no other triangles, and it holds at most some 8 million
+candidates at a time. Checked with 3800 random pairs against meshes: no crossing was called apart.
 
 Two threads that fit are near each other everywhere, so distance bounds decide nothing. `contact` looks for one point of a part inside of the other, which proves an overlap, before it searches for the place of contact; `only_touch` asks this
 before an intersection of two parts with 1000 control points or more. `Assembly` computes equal pairs once: same parts, same relative position (`_alike`).
