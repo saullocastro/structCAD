@@ -435,4 +435,6 @@ struct Sweeper {
 };
 }  // namespace
 Body mk_sweep(Model &m, const Body &sec, const Body &path, const SweepOptions &o) { Sweeper s(m, sec, o); return s.run(path); }
+// whether a path without a kink comes back to itself up to 2 rho
+bool path_returns(Model &m, const Body &path, double rho) { try { apart_from_itself(m, path, rho); } catch (const std::invalid_argument &) { return true; } return false; }
 }  // namespace sc

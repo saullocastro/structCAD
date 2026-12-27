@@ -150,3 +150,15 @@ def test_fillets_too_large_for_a_groove_beside_a_marked_part():
     s = (m.cylinder(6, 28) - m.cylinder(7, .9, origin=(0, 0, 13.55)) + m.cylinder(5.4, 28)).fragment(m.circle(6, (0, 0, 11.2)))
     with pytest.raises((ValueError, RuntimeError), match="too large"):
         s.fillet(.7074, lambda e: e.concave)
+
+
+def test_coils_of_other_sections():
+    m = sc.Model()
+    up = dict(frame=(0, 0, 1))
+    path = lambda p: m.helix(5, pitch=p, height=9)
+    oval = m.face(m.ellipse(.5, 1.5, (5, 0, 0), (0, 1, 0), (1, 0, 0)))
+    bar = m.polygon([(4.5, 0, -1.5), (5.5, 0, -1.5), (5.5, 0, 1.5), (4.5, 0, 1.5)])
+    for f in (lambda: m.sweep(oval, path(2), **up), lambda: m.sweep(bar, path(2), **up), lambda: m.sweep(1, path(2.2), scale=[(0, 1), (1, 1.4)]), lambda: m.sweep(m.circle(1, (5, 0, 0), (0, 1, 0)), path(1.9))):
+        with pytest.raises(ValueError, match="crosses itself"):
+            f()
+    assert m.sweep(oval, path(3.2), **up).check() == [] and m.sweep(bar, path(3.1), **up).check() == []

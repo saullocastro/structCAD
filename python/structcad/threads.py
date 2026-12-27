@@ -2,7 +2,7 @@
 import math
 import re
 import numpy as np
-from .api import _val, cos, sin, tan
+from .api import Shape, _val, cos, sin, tan
 from .features import FULL, rounds
 
 # coarse pitches in mm of ISO 261, the usual sizes
@@ -149,7 +149,8 @@ def thread(m, s, faces, size, pitch, length, start, profile, left, runout, chamf
             c = at(h)
             corner = lambda q, w: tuple(o + q * p + w * z for o, p, z in zip(c, e, n))
             path = m.helix(R, pitch=P, height=height, end_radius=last, origin=c, axis=n, xdir=e, left=left)
-            return m.sweep(m.polygon([corner(bottom, -wb), corner(bottom, wb), corner(top, wt), corner(top, -wt)]), path, frame=n)
+            s = m.polygon([corner(bottom, -wb), corner(bottom, wb), corner(top, wt), corner(top, -wt)])
+            return Shape(m, m._m.sweep(s._b, path._b, dict(frame="upright", up=n)))     # the groove is narrower than the pitch: no search for turns that cross
         tools.append(groove(begin, end - begin, 0.0, None))
         if not (through and free[1 - k]) and _val(out) > 0:
             tools.append(groove(end, out, (end - begin) / P, 2 * R - bottom + side * ext))

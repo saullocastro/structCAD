@@ -7683,7 +7683,15 @@ class Model:
 
     def _sweep_(self, s, p, **o):
         o = {k: v._b if isinstance(v, Shape) else [q._b for q in v] if k == "more" else v for k, v in o.items()}
-        return self._m.sweep(s._b, p._b, o)
+        b = self._m.sweep(s._b, p._b, o)
+        # turns that lie beside each other share corners, so the search in the sweep leaves them out: where the path comes back within the reach of the section, the faces are compared
+        x = _np.array([_val(c) for c in self._m.wire_ends(p._b)[0][0][0]])
+        far = max(_np.linalg.norm(_np.asarray(self._m.edge_poly(e.index)) - x, axis=1).max() for e in s.edges) * max([1.0] + [abs(_val(k)) for _, k in o.get("scale", ())])
+        if self._m.path_returns(p._b, 1.001 * far):
+            hit = next((d for d in _core.defects(self._m, b, 1e-7) if d[0] == "faces cross"), None)
+            if hit:
+                raise ValueError(f"sweep: the swept body crosses itself at {_place(hit[-1])}: take a larger pitch or a thinner section")
+        return b
 
     def _seamless(self, r, op, shapes, seams):
         """What unions and cuts do after the operation itself: names of sides that are none any more, and edges that divide nothing."""
