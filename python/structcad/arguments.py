@@ -311,7 +311,7 @@ SHAPE = dict(
     rotate=dict(angle=number, axis=direction, origin=point), mirror=dict(normal=direction, origin=point), scale=dict(factor=either(together(3, factor, "three factors"), factor), origin=point),
     sheet={}, extrude=dict(vector=move), until=dict(other=content, through=flag), extrude_to=dict(direction=direction, of=content),
     hole=dict(radius=positive, diameter=positive, origin=point, axis=direction, depth=positive, counterbore=together(2, positive, "a radius and a depth"), countersink=together(2, positive, "a radius and an angle"), tip=positive), rib=dict(profile=content, thickness=number, direction=direction),
-    flange=dict(length=positive, radius=positive, angle=not_zero, inside=flag, trim=either(together(2, not_negative, "two lengths"), not_negative), relief=together(2, positive, "a width and a depth"), gap=positive),
+    flange=dict(length=positive, radius=positive, angle=not_zero, inside=flag, trim=either(together(2, not_negative, "two lengths"), not_negative), relief=together(2, positive, "a width and a depth"), gap=positive, thickness=positive),
     joggle=dict(depth=direction, length=positive, radius=positive, origin=point, axis=direction), unfold=dict(neutral=not_negative, thickness=positive),
     keyway=dict(length=positive, at=point, width=positive, depth=positive, direction=direction), ring_groove=dict(at=point, size=tag, width=positive, depth=positive),
     bolt_circle=dict(count=whole(1), radius=positive, size=lambda x, what: None if isinstance(x, str) else positive(x, what), center=point, axis=direction, start=number),

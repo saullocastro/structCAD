@@ -2380,7 +2380,7 @@ class Shape:
         ------
         ValueError
             If ``side`` is unknown, if the thickness is not positive, if the sheet is curved too much for the thickness, or if its
-            parts run into each other away from a common edge and ``side`` is not ``"mid"``. A sheet without two sides (a T joint, a Moebius strip) allows only
+            parts run into each other away from a common edge and ``side`` is not ``"mid"``. The message gives the place. A sheet without two sides (a T joint, a Moebius strip) allows only
             ``"mid"``. Thicken its parts one by one there, each on the side wanted, and join them with `fuse`. If a wire branches, or bends more tightly
             than the thickness allows.
 
@@ -2854,7 +2854,7 @@ class Shape:
             raise TypeError("thread(): a name has its own profile; give a pitch with profile=(depth, angle, root)")
         return self.model._new("_thread", self, faces, size, pitch, length, None if start is None else tuple(start), None if profile is None else tuple(profile), bool(left), runout, chamfer, bool(real))
 
-    def flange(self, edges, length, radius, angle=_math.pi / 2, *, measure="outside", inside=False, trim=0.0, relief=None, gap=None):
+    def flange(self, edges, length, radius, angle=_math.pi / 2, *, measure="outside", inside=False, trim=0.0, relief=None, gap=None, thickness=None):
         r"""Bend up flanges at straight edges of a sheet or of a plate with thickness.
 
         See :doc:`/sheet_metal_and_details`.
@@ -2875,11 +2875,15 @@ class Shape:
         inside : bool, default False
             Cut the plate back so that the outer faces of plate and flange meet where the edge was: the outer size of a tray is then that of the plate.
         trim : float, Expr or (float, float), default 0
-            How much shorter than the edge the flange is at its two ends, the first at ``e.vertices[0]``.
+            How much shorter than the edge the flange is at its two ends, the first at ``e.vertices[0]``. At a corner such a flange ends there, without a mitre, whatever `gap` says.
         relief : (width, depth), optional
             Notches in the plate beside the ends of a trimmed bend, and at corners where two bends meet: `width` along the edge, `depth` from the bend into the plate.
         gap : float or Expr, optional
             Close the corners between flanges of this call: both are extended, or cut, to the plane that divides the corner, and stay apart by this gap. By default flanges end where the edge does.
+            At a sheet it is the gap of the sheet itself, in the middle of the metal: :meth:`thicken` puts walls perpendicular to the sheet, whose edges come closer to each other by :math:`t/\sqrt{2}` at a corner of 90 degrees between
+            flanges of 90 degrees. Give `thickness` to have the gap in the metal.
+        thickness : float or Expr, optional
+            Only for a sheet and with `gap`: the thickness it gets afterwards by ``thicken(thickness)``, as mid-surface. The gap is then the smallest distance of the thick flanges.
 
         Returns
         -------
@@ -2911,11 +2915,17 @@ class Shape:
         >>> tray = m.box(200, 120, m["t"]).flange("zmax", 30, m["r"], inside=True, gap=0.5)
         >>> print(len(tray.solids), [round(float(b - a), 9) for a, b in zip(*tray.bbox)])
         1 [200.0, 120.0, 30.0]
+
+        The same from a sheet, with 0.5 between the walls after it has got its thickness:
+
+        >>> sheet = m.rect(193, 113).flange(None, 30, m["r"] + m["t"] / 2, gap=0.5, thickness=m["t"])
+        >>> len(sheet.thicken(m["t"]).solids)
+        1
         >>> hem = m.box(100, 40, 1).flange(lambda e: "ymax" in e.tags or e.midpoint[1] == 40 and e.midpoint[2] == 1, 8, 0.5, sc.rad(180), measure="flat")
         """
         if measure not in ("outside", "flat"):
             raise ValueError(f"flange(): measure must be 'outside' or 'flat', not {measure!r}")
-        return self.model._new("_flange", self, edges, length, radius, angle, measure, bool(inside), tuple(trim) if _many(trim) else trim, None if relief is None else tuple(relief), gap)
+        return self.model._new("_flange", self, edges, length, radius, angle, measure, bool(inside), tuple(trim) if _many(trim) else trim, None if relief is None else tuple(relief), gap, *(() if thickness is None else (thickness,)))
 
     def joggle(self, depth, length, radius, origin, axis):
         r"""Step to the side in a sheet or a profile, for example over the edge of another part.

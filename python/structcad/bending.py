@@ -76,7 +76,7 @@ def _meet(p, u, q, v):
     return _dot(_cross(_vsub(q, p), v), n) / _dot(n, n)
 
 
-def flange(m, s, edges, length, radius, angle, measure, inside, trim, relief, gap):
+def flange(m, s, edges, length, radius, angle, measure, inside, trim, relief, gap, thickness=None):
     """The body with the flanges; see :meth:`structcad.Shape.flange` for the arguments."""
     pick = {e.index: e for e in s.edges}
     if isinstance(edges, str) or edges is None:                         # a tag means the straight free edges of the outline
@@ -90,6 +90,8 @@ def flange(m, s, edges, length, radius, angle, measure, inside, trim, relief, ga
     else:
         chosen = [pick[i] for i in m._edges(s, edges)]
     A = angle if _val(angle) > 0 else -angle
+    if thickness is not None and (s.solids or gap is None):
+        raise ValueError("flange(): thickness is that which a sheet gets afterwards, for the gap between its flanges: " + ("this part has a thickness, and its gap is that of the metal already" if s.solids else "give the gap as well"))
     if not 0 < _val(A) < 2 * math.pi:
         raise ValueError(f"flange(): the angle {_val(angle):.6g} must lie between 0 and 2 pi, and not be zero")
     B = [_Bend(m, s, e, angle) for e in chosen]
@@ -124,6 +126,7 @@ def flange(m, s, edges, length, radius, angle, measure, inside, trim, relief, ga
             if r <= far * (1 + 1e-9):
                 pairs.append((r, i, k, j, l))
     strips, notches, taken = [], [], set()
+    short = lambda z: _val(trim[z] if isinstance(trim, tuple) else trim) > 0      # a flange that ends before the corner does not take part in it
     for r, i, k, j, l in sorted(pairs):
         if {(i, k), (j, l)} & taken:
             continue
@@ -133,18 +136,18 @@ def flange(m, s, edges, length, radius, angle, measure, inside, trim, relief, ga
         away = [tuple(z * q for q in v.d) for v, z in ((a, 1 - 2 * k), (b, 1 - 2 * l))]
         shared = r <= 1e-9 * reach
         for v, z, mine, other in ((a, k, away[0], away[1]), (b, l, away[1], away[0])):
+            if short(z):
+                continue
             n = _unit(_vsub(mine, other))                               # of the plane that divides the corner, to the side of this flange
             v.corner[z] = (c, n)
             here = _dot(_vsub(c, v.o), v.d)
             if shared:
-                if _val(trim[z] if isinstance(trim, tuple) else trim) > 0:
-                    raise ValueError(f"flange(): the bends meet at the corner {near(c)}, so trim cannot shorten them there; use gap and relief, or one call for each edge")
                 setattr(v, ("lo", "hi")[z], here)
             edge = (v.lo, v.hi)[z]
             tips = [add(v.o, (edge, v.d), (q, v.out), (w, v.up)) for q, w in _outline(radius, v.t, A, v.flat)]
             low = min(num(n) @ (num(q) - num(c)) for q in tips)
             if gap is None:
-                if low < -1e-7 * reach:
+                if low < -1e-7 * reach and not short((l, k)[v is b]):
                     raise ValueError(f"flange(): the flanges at the corner {near(c)} run into each other; give the gap that shall stay between them, and they are mitred")
                 if relief is not None:
                     v.corner[z] = (c, None)
@@ -153,7 +156,7 @@ def flange(m, s, edges, length, radius, angle, measure, inside, trim, relief, ga
         for z in (0, 1):
             e = (v.lo, v.hi)[z]
             sign = 2 * z - 1
-            beside = not v.corner[z] and _val(trim[z] if isinstance(trim, tuple) else trim) > 0
+            beside = short(z)
             if inside and beside and relief is None:
                 raise ValueError(f"flange(): the bend at {v.at} ends beside the plate, which would stay in its way: give relief=(width, depth)")
             if relief is not None and (beside or v.corner[z] and v.corner[z][0] is not None):
@@ -165,7 +168,7 @@ def flange(m, s, edges, length, radius, angle, measure, inside, trim, relief, ga
         if inside:
             q = []
             for z in (0, 1):
-                if _val(trim[z] if isinstance(trim, tuple) else trim) > 0:
+                if short(z):
                     q.append((v.lo, v.hi)[z])
                     continue
                 w = next((g for g in v.skin.edges if g != v.e and v.e.vertices[z] in g.vertices), None)
@@ -175,7 +178,7 @@ def flange(m, s, edges, length, radius, angle, measure, inside, trim, relief, ga
                 q.append(_meet(v.o, v.d, w.vertices[0].expr, g))
                 if not v.corner[z]:
                     setattr(v, ("lo", "hi")[z], q[z])
-            P = [add(v.p, (q[z], v.d)) if _val(trim[z] if isinstance(trim, tuple) else trim) > 0 else v.ends()[z] for z in (0, 1)]
+            P = [add(v.p, (q[z], v.d)) if short(z) else v.ends()[z] for z in (0, 1)]
             strips.append((v, [P[0], P[1], add(v.o, (q[1], v.d)), add(v.o, (q[0], v.d))]))
     tools = []
     for v, q in strips + notches:                                       # through the plate and past it on both sides
@@ -202,7 +205,7 @@ def flange(m, s, edges, length, radius, angle, measure, inside, trim, relief, ga
             for c, n in planes:
                 x = _unit(_cross(n, v.up))
                 y = _cross(n, x)
-                o = add(c, (gap / 2, n))
+                o = add(c, (gap / 2 + (0.0 if thickness is None else _lean(v, n, A) * thickness / 2), n))
                 R = 4 * reach
                 body = body - m.polygon([add(o, (a * R, x), (b * R, y)) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]).extrude(tuple(-R * q for q in n))
             parts.append(body)
@@ -227,6 +230,12 @@ def flange(m, s, edges, length, radius, angle, measure, inside, trim, relief, ga
                 if e.type == "line" and np.abs(np.cross(x, num(v.d))).max() < 1e-7 * reach and np.abs(x @ num(v.d)).max() < _val(v.L) + reach:
                     mark.tag_edge(e.index, name)
     return out._b
+
+
+def _lean(v, n, A):
+    """How far the walls of a thickened sheet, which are perpendicular to it, lean over the plane with the normal n that divides the corner: the largest cosine between n and the normals of bend and flange."""
+    c = _dot(n, v.out)
+    return (c if _val(c) > 0 else -c) * (sin(A) if _val(A) < math.pi / 2 else 1.0)
 
 
 def _point(R, t, A, flat, h):
