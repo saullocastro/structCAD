@@ -167,3 +167,15 @@ def test_contact_is_kept_by_cuts_and_chamfers(turned):
     ends = [v.index for v in edge.vertices]
     q = s.chamfer(.5, [e for e in s.solids[0].edges if e != edge and any(v.index == ends[0] for v in e.vertices)][:1])
     assert _shared(q) in (pytest.approx(4.5), pytest.approx(5)) and not q.check()
+
+
+def test_contact_is_kept_by_unify_and_made_by_cells():
+    m = sc.Model()
+    s = _rod_on_plate(m, False)
+    for z, high in ((-3, 3), (0, 8)):
+        assert _shared(s.cut(m.box(40, 2, high, origin=(-20, 0, z)), seams=True).unify()) == pytest.approx(18)
+    for rules in (None, {"plate": (0, ()), "rod": (1, ())}):                               # said to divide as fragment() does, but only the ends of the line were common
+        r = m.cells(list(s.solids), rules)
+        assert r.info["inside"] == [(0,), (1,)] and _shared(r) == pytest.approx(20)
+        r = m.cells([m.box(20, 20, 2, origin=(-10, 0, -2)), m.cylinder(3, 20, origin=(0, 0, 3), axis=(0, 1, 0)), m.box(20, 9, 9, origin=(-10, 0, -4))], rules and {"plate": (0, ()), "rod": (1, ()), "rest": (2, (0, 1))})
+        assert _shared(r) > 40 and _common_nodes(r)[0] >= 1
