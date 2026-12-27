@@ -1012,7 +1012,7 @@ class Product:
 
         Notes
         -----
-        Boxes sort out most pairs. The derivatives contain the change of the parts and their motion. Contact is recognised within 1e-9 of the size, so that a
+        Boxes sort out most pairs, and equal pairs are computed once: the same two shapes, moved by :meth:`~structcad.api.Shape.translate`, :meth:`~structcad.api.Shape.rotate` or the assembly, that lie to each other in the same way. The derivatives contain the change of the parts and their motion. Contact is recognised within 1e-9 of the size, so that a
         press fit is an overlap and a pin in a hole of the same diameter touches it.
 
         Examples
@@ -1093,7 +1093,8 @@ class Product:
             box.append([c - h, c + h])
         box = np.array(box).reshape(-1, 2, 3)
         tol = minimum + 1e-9 * np.ptp(box, axis=(0, 1)).max(initial=0)
-        shapes, out = {}, []
+        shapes, out, seen = {}, [], {}
+        poses = [_pose(s, M, g) for (s, _, M), g in zip(placed, rates)]
         for i in range(len(placed)):
             o = box[i + 1:]
             gap = np.linalg.norm(np.maximum(0, np.maximum(box[i, 0] - o[:, 1], o[:, 0] - box[i, 1])), axis=1)
@@ -1101,6 +1102,15 @@ class Product:
                 for k in (i, j):
                     if k not in shapes:
                         shapes[k] = self._placed_shape(k, rates, False)
+                known = seen.setdefault((id(poses[i][0]), id(poses[j][0])), [])      # the same two parts, as they lie to each other and as they move: bolts and nuts around a flange
+                rel = _relative(poses[i], poses[j])
+                old = next((q for q in known if _alike(q[0], rel, tol)), None)
+                again = old and _moved_clash(old, poses[i], shapes[i], shapes[j])
+                if again is not None and old:
+                    out += [Clash((placed[i][1], placed[j][1]), (i, j), c, v, np.array(g), lost) for c, v, g, lost in again]
+                    continue
+                found = []
+                known.append((rel, poses[i], (shapes[i], shapes[j]), found))
                 for c in clearance([shapes[i], shapes[j]], minimum):
                     v, g = 0.0, np.zeros(len(m.names))
                     if c.state == "overlap" and shapes[i].solids and shapes[j].solids:
@@ -1108,6 +1118,7 @@ class Product:
                         v, g = float(q[0]), np.array(dq[0])
                     lost = np.isnan(rates[i]).any(0) | np.isnan(rates[j]).any(0)
                     g[lost] = np.nan
+                    found.append((c, v, g, lost))
                     out.append(Clash((placed[i][1], placed[j][1]), (i, j), c, v, g, lost))
         return sorted(out, key=lambda c: (c.state != "overlap", -c.volume, c.distance, c.parts))
 
@@ -1262,6 +1273,70 @@ class Product:
             if np.abs(shift[i]) @ np.abs(shift[i]) > 1.2 * box[i][1] @ np.abs(shift[i]):         # it reaches out of the part, so that it is seen
                 r.trails.append(np.array([box[i][0], box[i][0] + shift[i]]))
         return r
+
+
+def _pose(s, M, g):
+    """The shape from which a part was only moved, its place (4, 4), and the derivatives (6, n) of the place: angular velocity, and velocity at the origin."""
+    T, g = np.array(M, float), np.array(g, float)
+    while s._recipe and s._recipe[0] in ("_translate", "_rotate") and not s._recipe[2]:
+        op, a, _ = s._recipe
+        m = s.model
+        if op == "_translate":
+            t, d = np.array([_val(c) for c in a[1]]), np.array([_slope(m, c) for c in a[1]])
+            R, w = np.eye(3), np.zeros_like(d)
+        else:
+            if any(isinstance(c, Expr) for c in (*a[2], *a[3])):                           # an axis that moves
+                break
+            z, o = (np.array([_val(c) for c in v], float) for v in a[2:4])
+            z, x = z / np.linalg.norm(z), _val(a[1])
+            K = np.array([[0, -z[2], z[1]], [z[2], 0, -z[0]], [-z[1], z[0], 0]])
+            R = np.eye(3) + math.sin(x) * K + (1 - math.cos(x)) * K @ K
+            t, w = o - R @ o, np.outer(z, _slope(m, a[1]))
+            d = -np.cross(w, o, axis=0)
+        # motion of the step, seen in the assembly: first the step, then the place found so far
+        w = T[:3, :3] @ w
+        d = T[:3, :3] @ d - np.cross(w, T[:3, 3], axis=0)
+        g = g + np.concatenate([w, d])
+        S = np.eye(4)
+        S[:3, :3], S[:3, 3] = R, t
+        T, s = T @ S, a[0]
+    return s, T, g
+
+
+def _slope(m, x):
+    return np.asarray(_core.expr_rates(m._m, [x])[1]).reshape(-1) if isinstance(x, Expr) else np.zeros(len(m.names))
+
+
+def _relative(p, q):
+    """Place of the second part as seen from the first one, and its derivatives."""
+    (_, A, g), (_, B, h) = p, q
+    R, d = A[:3, :3].T, h - g
+    return R @ B[:3, :3], R @ (B[:3, 3] - A[:3, 3]), R @ d[:3], R @ (d[3:] + np.cross(d[:3], A[:3, 3], axis=0))
+
+
+def _alike(a, b, tol):
+    same = lambda x, y, t: np.allclose(x, y, rtol=1e-9, atol=t, equal_nan=True)
+    return same(a[0], b[0], 1e-11) and same(a[1], b[1], .01 * tol) and same(a[2], b[2], 1e-9) and same(a[3], b[3], 1e-9)
+
+
+def _moved_clash(old, pose, a, b):
+    """What was found for an equal pair, for the shapes a and b: the entities by their places in the lists. None if these do not agree."""
+    from .near import Clearance, Distance
+    _, first, was, found = old
+    T = pose[1] @ np.linalg.inv(first[1])
+    lists = [[s._ent() for s in q] for q in (was, (a, b))]
+    if any(len(x) != len(y) for u, v in zip(*lists) for x, y in zip(u, v)):
+        return None
+    out = []
+    for c, v, g, lost in found:
+        d, p, q = c.distance._r[0][0]
+        ends = []
+        for k, f in enumerate((p, q)):
+            n = 2 - f[0]                                                                   # kinds: vertex, edge, face, solid
+            e = f[1] if f[0] == 3 else lists[1][k][n][list(lists[0][k][n]).index(f[1])]
+            ends.append((f[0], e, *(T[:3, :3] @ f[2:5] + T[:3, 3]).tolist(), *f[5:]))
+        out.append((Clearance(c.i, c.j, c.state, Distance(a, b, ([(d, *ends)],) + tuple(c.distance._r[1:]))), v, g, lost))
+    return out
 
 
 def _found(f, old, shape, new):

@@ -88,3 +88,57 @@ def test_trim_where_corners_meet():
     assert plate.flange("zmax", 20, 3, trim=(8, 0), gap=.5, inside=True, relief=(8, 1)).check() == []
     with pytest.raises(ValueError, match="relief"):
         plate.flange("zmax", 20, 3, trim=6, inside=True)
+
+
+# ---- threads that fit into each other, equal pairs of an assembly
+def _bolt_and_nut(m, length=30.):
+    """M16 with its nut of 13 mm, at the angle at which the threads fit."""
+    bolt = m.cylinder(8, length).thread("side", "M16", length=20, start=(0, 0, length), real=True)
+    nut = m.box(24, 24, 13, origin=(-12, -12, 0)).hole(diameter=16 - 5 / 8 * 3**.5 * 2, origin=(0, 0, 13)).thread(lambda f: f.type == "cylinder", "M16", real=True)
+    return bolt, nut.rotate(2 * math.pi * ((length - 5 - length) / 2 + .5)).translate(0, 0, length - 18)
+
+
+def test_overlap_of_threads_that_fit():
+    m = sc.Model()
+    bolt, nut = _bolt_and_nut(m)
+    t = time.perf_counter()
+    assert (bolt & nut).volume == 0                                             # 9 s before
+    t = time.perf_counter() - t
+    assert not bolt.interferes(nut) and bolt.interferes(nut, touching=True) and [c.state for c in m.clearance([bolt, nut], 0)] == ["touch"]
+    for up in (1e-2, 1e-3, 1e-4, 1e-5):                                          # flanks that run beside each other in the metal do not cross: a contact, it was said
+        assert bolt.interferes(nut.translate(0, 0, up)), up
+    assert t < 8
+
+
+def test_equal_pairs_are_computed_once(monkeypatch):
+    m = sc.Model(R=40., a=.3)
+    rod, block = m.cylinder(3, 20), m.box(8, 8, 6, origin=(2, -4, 5))
+    A = sc.Assembly("ring")
+    for k in range(6):
+        w = k * math.pi / 3
+        x, y = m["R"] * math.cos(w), m["R"] * math.sin(w)
+        A.add(rod.rotate(m["a"]).translate(x, y, 0), f"rod {k}")
+        A.add(block.rotate(m["a"]).translate(x, y, 0), f"block {k}", at=(0, 0, k * 0.0))
+    A.add(block.translate(-60, 0, 0), "other").add(rod.translate(-60.5, 0, 0), "shifted")
+    from structcad import near
+    calls, real = [], near.clearance
+    monkeypatch.setattr(near, "clearance", lambda *q: calls.append(1) or real(*q))
+    r = A.interference()
+    assert len(r) == 7 and len(calls) == 2
+    x = np.linspace(2, 3, 20001)
+    v = 6 * 2 * np.trapezoid(np.sqrt(np.maximum(0, 9 - x**2)), x)
+    ring = [c for c in r if "rod" in c.a]
+    assert len(ring) == 6 and all(abs(c.volume - v) < 1e-4 and np.abs(c.volume_gradient).max() < 1e-9 for c in ring)
+    for c in ring:                                                              # the points lie in both parts of this pair
+        k = int(c.a[-1])
+        at = 40 * np.array([math.cos(k * math.pi / 3), math.sin(k * math.pi / 3)])
+        assert c.b[-1] == str(k) and np.linalg.norm(np.subtract(c.points[0][:2], at)) < 12 and all(e.model is m for e in c._d.entities)
+
+
+def test_pairs_that_move_differently_are_not_equal():
+    m = sc.Model(s=1.)
+    rod, block = m.cylinder(3, 20), m.box(8, 8, 6, origin=(2, -4, 5))
+    A = sc.Assembly("two").add(rod, "a").add(block, "b").add(rod.translate(50, 0, 0), "c").add(block.translate(49 + m["s"], 0, 0), "d")
+    r = {c.a: c for c in A.interference()}
+    assert abs(r["a"].volume - r["c"].volume) < 1e-9
+    assert r["a"].volume_gradient[0] == 0 and abs(r["c"].volume_gradient[0] + 6 * 2 * 5**.5) < 1e-6
