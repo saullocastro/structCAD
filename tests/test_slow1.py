@@ -76,3 +76,52 @@ def test_many_chamfers_recognised():
     t = time.process_time()
     c = chamfers(s)
     assert len(c) == 100 and time.process_time() - t < 2
+
+
+def _coil(m, turns, pitch=2.0):
+    return m.sweep(.5, m.helix(5, pitch=pitch, turns=turns))
+
+
+def test_distances_from_a_coil():
+    """Distances of points from the centre line, minus the radius of the wire: a property of a tube. The nearest point of the long edges is found by a tree, and the second derivatives of the
+    tube have closer bounds. 0.3 s; 6 s before for 10 turns."""
+    import numpy as np
+    m = sc.Model()
+    n = 10
+    s = _coil(m, n)
+    rng = np.random.default_rng(3)
+    t, a, r = rng.uniform(1, n - 1, 60) * 2 * math.pi, rng.uniform(0, 2 * math.pi, 60), rng.uniform(.1, .9, 60)
+    h = 2 / (2 * math.pi)
+    P = np.c_[5 * np.cos(t), 5 * np.sin(t), h * t]
+    N = np.c_[-np.cos(t), -np.sin(t), 0 * t]
+    T = np.c_[-5 * np.sin(t), 5 * np.cos(t), h + 0 * t] / math.hypot(5, h)
+    X = P + r[:, None] * (np.cos(a)[:, None] * N + np.sin(a)[:, None] * np.cross(T, N))      # in the plane across the wire, nearer to this turn than to the next
+    c = time.process_time()
+    d = s.distances(X, signed=False).value
+    assert time.process_time() - c < 5
+    assert np.abs(d - np.abs(r - .5)).max() < 1e-5
+
+
+def test_coils_checked():
+    """A sound coil has no defects, two coils in each other do. 40 turns: 0.5 s; 6 s before."""
+    m = sc.Model()
+    s = _coil(m, 40)
+    t = time.process_time()
+    assert s.check() == []
+    assert time.process_time() - t < 6
+    a = _coil(m, 3, 3.0)                                    # the turns of two coils are nearer to each other by the cosine of the slope, 0.995, than their shift
+    assert m.collect(a, a.translate(0, 0, .95)).check() and not m.collect(a, a.translate(0, 0, 1.02)).check()
+    assert a.interferes(a.translate(0, 0, .95)) and not a.interferes(a.translate(0, 0, 1.02))
+
+
+def test_nearest_point_of_a_long_edge():
+    """The tree over the polyline finds the same place as a search of all of it."""
+    import numpy as np
+    m = sc.Model()
+    e = m.helix(5, pitch=2, turns=30)
+    t = np.linspace(0, 60 * math.pi, 400001)
+    C = np.c_[5 * np.cos(t), 5 * np.sin(t), t / math.pi]
+    X = np.random.default_rng(5).uniform([-7, -7, 1], [7, 7, 59], (40, 3))
+    d = e.distances(X, signed=False).value
+    for x, y in zip(X, d):
+        assert y == pytest.approx(np.sqrt(((C - x)**2).sum(1).min()), abs=1e-5)
