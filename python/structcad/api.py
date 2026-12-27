@@ -2796,7 +2796,7 @@ class Shape:
         left : bool, default False
             Left-handed.
         runout : float or Expr, optional
-            Length behind the full thread over which the groove rises out of the material. Default: one pitch; 0 ends it at once. A thread that leaves the cylinder at an open end has none.
+            Length behind the full thread over which the groove rises out of the material. Default: one pitch; 0 ends it at once. A thread that leaves the cylinder at an open end has none. The last turn is cut off at the plane of a shoulder or bottom, which stays whole.
         chamfer : float or Expr, optional
             Chamfer of 45 degrees at the open ends of the thread, made first.
         real : bool, default False
@@ -2813,7 +2813,7 @@ class Shape:
         TypeError
             If not exactly one of name and pitch is given, or a name with a profile.
         ValueError
-            If the name is not known or does not fit the diameter, a face is no cylinder, the groove is wider than the pitch, the thread does not fit on the cylinder, or it is not clear or not possible where it begins.
+            If the name is not known or does not fit the diameter, a face is no cylinder, the groove is wider than the pitch, the thread does not fit on the cylinder, its tool would cut something beside the cylinder, or it is not clear or not possible where it begins.
 
         See Also
         --------
@@ -2885,7 +2885,7 @@ class Shape:
         Raises
         ------
         ValueError
-            If an edge is curved or not free, nothing is left of a flange behind its bend, flanges run into each other and no `gap` is given, or a bend would tear the plate because `relief` is missing.
+            If an edge is curved or not free, nothing is left of a flange behind its bend, flanges run into each other and no `gap` is given, a flange runs into the part, or a bend would tear the plate because `relief` is missing.
 
         See Also
         --------
@@ -2984,7 +2984,7 @@ class Shape:
         Raises
         ------
         ValueError
-            If a face is neither plane nor cylindrical, the bends close a ring, the thickness is not constant, parts would overlap in the blank, or parts are not reached over smooth bends.
+            If a face is neither plane nor cylindrical, the bends close a ring, the thickness is not constant in the middle of a face, parts would overlap in the blank, or parts are not reached over smooth bends.
 
         See Also
         --------
@@ -2994,7 +2994,7 @@ class Shape:
         -----
         Every plane face is moved as it is, and a bend by the angle :math:`\theta` with the inner radius :math:`R` becomes a strip of the width :math:`\theta\,(R + k t)` with the factor :math:`k` = `neutral`.
         The part may come from any operation or file. Straight edges and arcs stay exact; the edge of a hole in a bend becomes a spline (``info["error"]`` is its largest distance).
-        With :math:`k = 1/2` and cuts perpendicular to the sheet, area times thickness is the volume of the part. DIN 6935 gives factors for steel that depend on :math:`R/t`.
+        With :math:`k = 1/2` and cuts perpendicular to the sheet, area times thickness is the volume of the part. If it is not, a warning says that bosses, pockets, countersinks or chamfers are left out. DIN 6935 gives factors for steel that depend on :math:`R/t`.
 
         Examples
         --------
@@ -3035,7 +3035,7 @@ class Shape:
         TypeError
             If only one of width and depth is given.
         ValueError
-            If the face is no single cylinder, there is no standard size, or the keyway is longer than the cylinder.
+            If the face is no single cylinder, there is no standard size, the keyway is longer than the cylinder, or its tool would cut something beside the shaft or in the bore.
 
         See Also
         --------
@@ -3085,7 +3085,7 @@ class Shape:
         TypeError
             If neither a name nor both width and depth are given, or both.
         ValueError
-            If the face is no single cylinder, the standard has no size for the diameter, or the groove lies beside the cylinder.
+            If the face is no single cylinder, the standard has no size for the diameter, the groove lies beside the cylinder or goes through the wall, or its tool would cut something else.
 
         See Also
         --------

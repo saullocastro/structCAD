@@ -162,3 +162,12 @@ def test_coils_of_other_sections():
         with pytest.raises(ValueError, match="crosses itself"):
             f()
     assert m.sweep(oval, path(3.2), **up).check() == [] and m.sweep(bar, path(3.1), **up).check() == []
+
+
+def test_edge_with_the_same_face_on_both_sides_keeps_both():
+    """Two cylinders touch the end of a third one from inside; one side of the line of contact got lost, and the shell was open."""
+    m = sc.Model()
+    a, b, c = m.cylinder(1, 3, (2, 2, 0), axis=(0, 1, 0)), m.cylinder(1.5, 1, (2, 2, 1), axis=(1, 0, 0)), m.cylinder(1, 3, (2, 3, 2), axis=(0, 0, 1))
+    s = a.fuse(b, c)
+    assert s.check() == [] and s.tessellate(.01) is not None
+    assert (s.volume, (a + b + c).volume) == pytest.approx((24.1921533466, 24.1921533466), rel=1e-10)         # 24.190 by counting in 120 layers; it was 24.101
