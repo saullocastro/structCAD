@@ -12,7 +12,8 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 # notebook: number of the picture in it, and the part of it that is shown (left, top, right, bottom)
 PICTURES = {"show_wing_box": (0, (0, 0.06, 1, 0.94)), "show_fan_blade": (0, (0, 0, 1, 1)), "show_bracket": (0, (0, 0, 1, 1)), "show_tank": (0, (0, 0, 1, 1)),
-            "show_gearbox": (0, (0, 0, 1, 1)), "show_lattice": (0, (0, 0, 1, 1)), "show_import": (0, (0, 0, 1, 1))}
+            "show_gearbox": (0, (0, 0, 1, 1)), "show_lattice": (0, (0, 0, 1, 1)), "show_import": (0, (0, 0, 1, 1)),
+            "show_sheet_metal": (0, (0, 0, 1, 1)), "show_bolted_joint": (0, (0, 0, 1, 1)), "show_impeller": (0, (0, 0, 1, 1)), "show_design_loop": (2, (0, 0, 1, 1))}
 
 
 def pictures(name):

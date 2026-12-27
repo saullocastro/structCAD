@@ -87,3 +87,51 @@ A part without history
     :target: notebooks/show_import.html
 
 An IGES file of loose surfaces is sewn, simplified from 224 000 to 16 000 nodes, given parameters, and made 32 % lighter. :doc:`Read the notebook <notebooks/show_import>`. `Turn the model in the browser <app/index.html?example=rocker>`__.
+
+
+Folded avionics tray
+--------------------
+
+.. image:: gallery/show_sheet_metal.webp
+    :alt: Folded avionics tray
+    :width: 100%
+    :class: dark-light
+    :target: notebooks/show_sheet_metal.html
+
+One sheet with walls, lips, a hem, reliefs and a joggle gives the part, its flat blank and the mesh. Exact derivatives show that 2 mm more bend radius cost 8 g and 1 Hz, and trays built anew confirm it. :doc:`Read the notebook <notebooks/show_sheet_metal>`.
+
+
+Bolted pipe joint
+-----------------
+
+.. image:: gallery/show_bolted_joint.webp
+    :alt: Bolted pipe joint
+    :width: 100%
+    :class: dark-light
+    :target: notebooks/show_bolted_joint.html
+
+Nineteen parts with real M16 threads fit together without an overlap. Two exact distances tell how far the bolts can move inwards, which makes the joint 1.3 kg lighter; the flange is meshed with hexahedra. :doc:`Read the notebook <notebooks/show_bolted_joint>`.
+
+
+Impeller
+--------
+
+.. image:: gallery/show_impeller.webp
+    :alt: Impeller
+    :width: 100%
+    :class: dark-light
+    :target: notebooks/show_impeller.html
+
+The blades cross the hub fillet and have a fillet of their own. Exact derivatives of the moment of inertia tell how many blades the motor can spin up, and one sector with equal nodes on both sides gives the stresses. :doc:`Read the notebook <notebooks/show_impeller>`.
+
+
+The lightest lug
+----------------
+
+.. image:: gallery/show_design_loop.webp
+    :alt: The lightest lug
+    :width: 100%
+    :class: dark-light
+    :target: notebooks/show_design_loop.html
+
+A standard optimiser with exact derivatives takes a lug from 209 to 172 g, a tenth of a second for each step. A grid of 125 lugs built anew confirms the case of two parameters. :doc:`Read the notebook <notebooks/show_design_loop>`.
