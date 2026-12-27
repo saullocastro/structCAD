@@ -83,6 +83,6 @@ def test_floor_radius_larger_than_the_corners():
 
     def floor(e):
         return e.concave and abs(e.midpoint[2] - 8) < 1e-9
-    with pytest.raises(ValueError, match="radius 5 is larger than the radius 3 of the rounded corner at .* 3 is the largest"):
-        s.fillet(5, floor)
+    with pytest.raises(ValueError, match="radius 12 is larger than the radius 3 of the rounded corner at .* 3 is the largest"):
+        s.fillet(12, floor)      # as large as the pocket is deep; smaller ones are made since blends11
     assert not s.fillet(3, floor).check()
