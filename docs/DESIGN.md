@@ -1079,5 +1079,5 @@ Faults without a word, found by the review audit5:
   test of the volumes allows tolerance times area. A common part smaller than ten times this error is computed again with a tenth and a hundredth of the tolerance, until no corners are joined and the volume is larger than its error. If neither settles it, a result below its own error is refused.
 - **Seeds of moved splines** (`seeds` in `geom.cpp`) lie on the moved surface. They lay on the surface it was made from; for a spiral thicker on one side than half its pitch the next turn is nearer there, and the outline was found on the wrong turn.
 - **A sheet that comes back to its own end.** `crossed` leaves out faces with a common edge, but a spiral can run through the wall at its own free edge. The wall consists of lines along the normals: each is cut with both sides of the sheet by itself, at the points of the edge and halfway between them.
-- `thicken_parts` gives up if the faces around one corner are the whole sheet: it called itself with the same sheet without end.
+- `thicken_parts` counts the whole sheet as a corner that failed: it called itself with the same sheet until Python's limit of recursion, minutes for splines.
 - `check()` calls it "faces touch" where two faces of sheets have one tangent plane and stay on one side of each other. `fragment` makes no common edge there.

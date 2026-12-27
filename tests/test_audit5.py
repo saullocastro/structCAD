@@ -52,7 +52,7 @@ def test_spiral_thicker_than_half_its_pitch_on_one_side(t):
 def test_revolved_spiral_that_runs_into_its_own_end_is_refused():
     m = sc.Model()
     s = _spiral(m, 1.0, 1.2, 24).revolve(axis=(0, 1, 0))
-    assert s.thicken(.8).n_faces > 0
+    assert s.thicken(.8).check() == []
     with pytest.raises(ValueError, match="comes back to its own end"):              # made with crossing faces before; and the search for a way round it did not end
         s.thicken(1.02)
 
