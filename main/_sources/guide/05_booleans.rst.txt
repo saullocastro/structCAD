@@ -133,6 +133,10 @@ Two things coincide if they are closer than :math:`10^{-7}` of the diagonal of t
 box around the arguments. This tolerance only decides *whether* entities meet. The
 position of a new vertex or edge is then solved to rounding.
 
+A pipe on a plate, a ball on a floor or two rods side by side only touch: their faces have one tangent plane and do not divide each other. ``fragment`` makes the line of contact a common edge
+and a point a common vertex, so that a mesh is joined there. It does so for planes, cylinders, cones, spheres and tori; other pairs give a warning with the place. A joined line is a hinge without
+friction or lift-off, not a contact condition: leave the parts apart if they may separate, and use ``fragment`` for weld lines and glued seams.
+
 Surfaces that are nearly the same or nearly touch are the hard case of every CAD kernel. :doc:`../nearly_touching` says what the answer
 means there, and when a warning tells that it holds within a larger distance only.
 

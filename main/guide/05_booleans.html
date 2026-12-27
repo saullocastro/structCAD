@@ -1689,6 +1689,9 @@ applied in turn. The times are in <a class="reference internal" href="12_occt.ht
 <p>Two things coincide if they are closer than <span class="math notranslate nohighlight">\(10^{-7}\)</span> of the diagonal of the
 box around the arguments. This tolerance only decides <em>whether</em> entities meet. The
 position of a new vertex or edge is then solved to rounding.</p>
+<p>A pipe on a plate, a ball on a floor or two rods side by side only touch: their faces have one tangent plane and do not divide each other. <code class="docutils literal notranslate"><span class="pre">fragment</span></code> makes the line of contact a common edge
+and a point a common vertex, so that a mesh is joined there. It does so for planes, cylinders, cones, spheres and tori; other pairs give a warning with the place. A joined line is a hinge without
+friction or lift-off, not a contact condition: leave the parts apart if they may separate, and use <code class="docutils literal notranslate"><span class="pre">fragment</span></code> for weld lines and glued seams.</p>
 <p>Surfaces that are nearly the same or nearly touch are the hard case of every CAD kernel. <a class="reference internal" href="../nearly_touching.html"><span class="doc">Booleans of parts that nearly touch</span></a> says what the answer
 means there, and when a warning tells that it holds within a larger distance only.</p>
 </section>
