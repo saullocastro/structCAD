@@ -13,6 +13,9 @@ Which one to use
 - The end of an extrusion depends on another body: :meth:`.Shape.extrude_to` for the surface of one face,
   :meth:`.Shape.until` for a whole body.
 
+A sheet from a wire has the normals of all its faces on one side, whatever the directions of the curves in the wire. A pressure on a vessel of revolution therefore has
+one sign. The first face decides which side it is.
+
 The frame of a sweep
 --------------------
 
@@ -65,6 +68,9 @@ start of the path, perpendicular to it:
     >>> pipe = m.sweep((30, 25), m.arc(100, 0, np.pi/2, (0, 0, 0)))
     >>> print('%.9f' % (pipe.volume/(np.pi*(30**2 - 25**2)*50*np.pi)))
     1.000000000
+
+The legs of a spring are tangent to its helix: ``m.helix(12, pitch=5, turns=4).extend(40, 40)`` adds them. Lines from computed numbers would not stay tangent when the
+radius changes, and the sweep refuses them.
 
 The Frenet frame does not exist where the path is straight: a straight part takes the frame of the curved part beside it. At a point of inflection, where the frame would jump, the sweep is refused. A closed path in space does not
 bring the minimal frame back to its start: the angle that is missing is a property of the path.
@@ -138,7 +144,7 @@ Features
     >>> print('%.6f %.6f' % (v['measure'] - corner.volume, v['d_measure'][0]))
     0.075000 0.750000
 
-A rib needs only its free side: the web between this profile and the body is found by itself. A hole through the whole body
+A rib needs only its free side: the web between this profile and the body is found by itself. The profile may begin or end along the direction, as the flat top of a gusset does. A hole through the whole body
 needs no depth, so it stays a through hole when the plate gets thicker.
 
 Limits

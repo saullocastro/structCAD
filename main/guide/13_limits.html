@@ -1558,12 +1558,12 @@ concerned. The pages in the right column explain the limits; <a class="reference
 <td><p><a class="reference internal" href="../sweeps_lofts_features.html"><span class="doc">Sweeps, lofts and features</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p>Threads</p></td>
-<td><p>no ready command: subtract the sweep of a tooth along a helix, up to about 20 turns in one sweep</p></td>
-<td><p><a class="reference internal" href="../api/model.html#structcad.api.Model.helix" title="structcad.api.Model.helix"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Model.helix()</span></code></a></p></td>
+<td><p><a class="reference internal" href="../api/shape.html#structcad.api.Shape.thread" title="structcad.api.Shape.thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Shape.thread()</span></code></a> marks them or cuts them; a cut thread of many turns takes long (200 turns: most of a minute)</p></td>
+<td><p><a class="reference internal" href="../sheet_metal_and_details.html"><span class="doc">Sheet metal, threads and standard details</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p>Sheet metal</p></td>
-<td><p>no bends and no flat pattern: strips from wires for profiles, all other bent parts are put together</p></td>
-<td><p><a class="reference internal" href="../offset.html"><span class="doc">Offsets, shells and thick sheets</span></a></p></td>
+<td><p>flanges at straight edges only; <code class="docutils literal notranslate"><span class="pre">unfold</span></code> refuses rings, sharp folds, varying thickness and blanks that overlap</p></td>
+<td><p><a class="reference internal" href="../sheet_metal_and_details.html"><span class="doc">Sheet metal, threads and standard details</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p>Filling</p></td>
 <td><p>corners that turn inwards, more than 16 corners</p></td>

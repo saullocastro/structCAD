@@ -67,7 +67,7 @@ ring = m.rect(t, h, origin=(m["R"], 0, 0)).revolve(axis=(0, 1, 0))
 
 # a tube along a path, and a loft between sections
 path = m.wire(m.line((0, 0, 0), (0, 0, 100)), m.arc3((0, 0, 100), (0, 14.644660940672622, 135.35533905932738), (0, 50, 150)))
-tube = m.sweep((10, 8), path)                       # outer and inner radius; m.sweep(4, path) is a round bar, for a spring along m.helix(...)
+tube = m.sweep((10, 8), path)                       # outer and inner radius; m.sweep(4, path) is a round bar, for a spring along m.helix(...); .extend(40, 40) gives the wire straight legs
 
 # a bent sheet or a thin-walled profile from its middle line
 bent = m.polyline([(0, 0, 0), (w, 0, 0), (w, h, 0)]).fillet_corners(5).thicken(2).extrude((0, 0, 80))
@@ -102,10 +102,10 @@ moved = part.translate(0, 0, 10).rotate(sc.rad(90), axis=(1, 0, 0))
 
 - `+` or `fuse`, `-` or `cut`, `&` or `common`, `|` or `fragment` (cuts at common faces and keeps all pieces, for meshes with common nodes).
 - `fillet(radius, edges)`, `chamfer(length, edges)`, `draft(angle, faces, neutral_plane)` (a face, `"zmin"`, whose outline stays, or `(point, normal)`), `shell(thickness, open)`, `offset(distance)`, `thicken(thickness)` (of sheets), `rib(profile, thickness, direction)`, `groove(profile, width, depth)`.
-- `edges` is a tag, a rule `lambda e: ...`, a list, or left out for all sharp edges. A tag selects the edges that have it and those around faces that have it: `part.fillet(2, "zmax")`. Tags and rules skip seams and smooth edges by themselves. `faces` and `open` work in the same way with `lambda f: ...`.
+- `edges` is a tag, a rule `lambda e: ...`, a list, or left out for all sharp edges. A tag selects the edges that have it and those around faces that have it: `part.fillet(2, "zmax")`; two tags select the edges between them: `"zmax & ymax"`. In a rule, `e.tags` has only names given to edges, not those of its faces. Tags and rules skip seams and smooth edges by themselves. `faces` and `open` work in the same way with `lambda f: ...`.
 - `hole(radius, origin, axis=(0, 0, -1), depth=None, counterbore=(radius, depth), countersink=(radius, angle))`; without `depth` it goes through. With `diameter=` the first numbers of `counterbore` and `countersink` are diameters too.
 - Sheet metal: `m.box(200, 120, 1.5).flange("zmax", 30, 2, inside=True, gap=0.5)` is a tray (height, bend radius); `flange("tip", 10, 2, gap=0.5)` adds lips, `angle=sc.rad(180), measure="flat"` makes a hem; `joggle(depth, length, radius, origin, axis)`; `unfold(neutral=0.42)` gives the blank with edges tagged "bend".
-- `thread("shank", "M10", length)` marks a cylinder (tag) by its name, `real=True` cuts it; `keyway(face, length)`, `ring_groove(face, at, "DIN 471")` (shaft; "DIN 472" bore), `bolt_circle(6, radius, "M10", center)`, `m.slot(length, width, center)`.
+- `thread("shank", "M10", length)` marks a cylinder (tag) by its name, `real=True` cuts it; `keyway(face, length)`, `ring_groove(face, at, "DIN 471")` (shaft; "DIN 472" bore; `at` is a point beside it), `bolt_circle(6, radius, "M10", center)`, `m.slot(length, width, center)`.
 - `translate(x, y, z)` or `translate((x, y, z))`, `rotate(angle, axis, origin)`, `mirror(normal, origin)`, `scale(factor, origin)`.
 
 ## Tags and rules

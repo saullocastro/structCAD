@@ -1995,7 +1995,7 @@ whose distance is a parameter. Then there is no derivative, and <code class="doc
 </dl>
 </div>
 <p class="rubric">Notes</p>
-<p>Boxes sort out most pairs. The derivatives contain the change of the parts and their motion. Contact is recognised within 1e-9 of the size, so that a
+<p>Boxes sort out most pairs, and equal pairs are computed once: the same two shapes, moved by <a class="reference internal" href="shape.html#structcad.api.Shape.translate" title="structcad.api.Shape.translate"><code class="xref py py-meth docutils literal notranslate"><span class="pre">translate()</span></code></a>, <a class="reference internal" href="shape.html#structcad.api.Shape.rotate" title="structcad.api.Shape.rotate"><code class="xref py py-meth docutils literal notranslate"><span class="pre">rotate()</span></code></a> or the assembly, that lie to each other in the same way. The derivatives contain the change of the parts and their motion. Contact is recognised within 1e-9 of the size, so that a
 press fit is an overlap and a pin in a hole of the same diameter touches it.</p>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>

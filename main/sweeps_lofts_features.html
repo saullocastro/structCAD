@@ -1514,6 +1514,8 @@ changes a body that exists.</p>
 <li><p>The end of an extrusion depends on another body: <a class="reference internal" href="api/shape.html#structcad.api.Shape.extrude_to" title="structcad.api.Shape.extrude_to"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Shape.extrude_to()</span></code></a> for the surface of one face,
 <a class="reference internal" href="api/shape.html#structcad.api.Shape.until" title="structcad.api.Shape.until"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Shape.until()</span></code></a> for a whole body.</p></li>
 </ul>
+<p>A sheet from a wire has the normals of all its faces on one side, whatever the directions of the curves in the wire. A pressure on a vessel of revolution therefore has
+one sign. The first face decides which side it is.</p>
 </section>
 <section id="the-frame-of-a-sweep">
 <h2>The frame of a sweep<a class="headerlink" href="#the-frame-of-a-sweep" title="Link to this heading">#</a></h2>
@@ -1578,6 +1580,8 @@ start of the path, perpendicular to it:</p>
 <span class="go">1.000000000</span>
 </pre></div>
 </div>
+<p>The legs of a spring are tangent to its helix: <code class="docutils literal notranslate"><span class="pre">m.helix(12,</span> <span class="pre">pitch=5,</span> <span class="pre">turns=4).extend(40,</span> <span class="pre">40)</span></code> adds them. Lines from computed numbers would not stay tangent when the
+radius changes, and the sweep refuses them.</p>
 <p>The Frenet frame does not exist where the path is straight: a straight part takes the frame of the curved part beside it. At a point of inflection, where the frame would jump, the sweep is refused. A closed path in space does not
 bring the minimal frame back to its start: the angle that is missing is a property of the path.
 <code class="docutils literal notranslate"><span class="pre">twist='close'</span></code> distributes it over the length.</p>
@@ -1641,7 +1645,7 @@ cut at the knots of all others, with the knots as expressions.</p>
 <span class="go">0.075000 0.750000</span>
 </pre></div>
 </div>
-<p>A rib needs only its free side: the web between this profile and the body is found by itself. A hole through the whole body
+<p>A rib needs only its free side: the web between this profile and the body is found by itself. The profile may begin or end along the direction, as the flat top of a gusset does. A hole through the whole body
 needs no depth, so it stays a through hole when the plate gets thicker.</p>
 </section>
 <section id="limits">

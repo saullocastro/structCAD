@@ -1782,7 +1782,8 @@ drawing plane, the others have their origin at the corner of the page.</p>
 <dt class="field-even">Attributes<span class="colon">:</span></dt>
 <dd class="field-even"><dl class="simple">
 <dt><strong>kind</strong><span class="classifier">str</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">&quot;sharp&quot;</span></code>: edge where the faces meet at an angle; <code class="docutils literal notranslate"><span class="pre">&quot;smooth&quot;</span></code>: edge where they are tangent; <code class="docutils literal notranslate"><span class="pre">&quot;outline&quot;</span></code>: place on a curved face
-where the line of sight touches it; <code class="docutils literal notranslate"><span class="pre">&quot;seam&quot;</span></code>: edge inside one surface.</p>
+where the line of sight touches it; <code class="docutils literal notranslate"><span class="pre">&quot;seam&quot;</span></code>: edge inside one surface.
+The bend lines of a plane blank from <a class="reference internal" href="shape.html#structcad.api.Shape.unfold" title="structcad.api.Shape.unfold"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.api.Shape.unfold()</span></code></a> count as smooth edges.</p>
 </dd>
 <dt><strong>visible</strong><span class="classifier">bool</span></dt><dd><p>False if something is in front of the curve.</p>
 </dd>
@@ -1962,7 +1963,7 @@ a small change of a parameter moves it to another place or removes it.</p>
 </dd>
 <dt><strong>hidden</strong><span class="classifier">bool, default True</span></dt><dd><p>Draw hidden edges and outlines, dashed. Sections and the view “iso” are always without them.</p>
 </dd>
-<dt><strong>smooth</strong><span class="classifier">bool, default True</span></dt><dd><p>Draw the visible edges between tangent faces, as thin lines.</p>
+<dt><strong>smooth</strong><span class="classifier">bool, default True</span></dt><dd><p>Draw the visible edges between tangent faces, as thin lines. Bend lines of a blank are drawn in any case, in the layer BEND.</p>
 </dd>
 <dt><strong>title, number, author, date</strong><span class="classifier">str</span></dt><dd><p>Texts for the title block.</p>
 </dd>
@@ -2766,12 +2767,15 @@ hole does not contain the tip of the drill. A drill for a metric thread is about
 
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.drawing.View.holes">
-<span class="sig-name descname"><span class="pre">holes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.drawing.View.holes" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">holes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skip</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.drawing.View.holes" title="Link to this definition">#</a></dt>
 <dd><p>Callouts for all round holes that are seen along their axis, one for each kind.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
 <dt><strong>tol</strong><span class="classifier">float, tuple or str, optional</span></dt><dd><p>Tolerance of the diameters, see <a class="reference internal" href="#structcad.drawing.View.linear" title="structcad.drawing.View.linear"><code class="xref py py-meth docutils literal notranslate"><span class="pre">linear()</span></code></a>.</p>
+</dd>
+<dt><strong>skip</strong><span class="classifier">callable, str or list, optional</span></dt><dd><p>Holes that get no callout, are not counted and give no warning: a rule for a <a class="reference internal" href="features.html#structcad.features.Hole" title="structcad.features.Hole"><code class="xref py py-class docutils literal notranslate"><span class="pre">structcad.features.Hole</span></code></a>, the tag of
+one of their faces, or a list of holes, circular edges and faces.</p>
 </dd>
 </dl>
 </dd>
@@ -2781,8 +2785,14 @@ hole does not contain the tip of the drill. A drill for a metric thread is about
 </dd>
 </dl>
 </dd>
-<dt class="field-odd">Warns<span class="colon">:</span></dt>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If <span class="math notranslate nohighlight">\(skip\)</span> fits no hole.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Warns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
 <dt>UserWarning</dt><dd><p>For holes with steps at both ends or more than one step.</p>
 </dd>
 </dl>
@@ -2793,6 +2803,73 @@ hole does not contain the tip of the drill. A drill for a metric thread is about
 <dl class="simple">
 <dt><a class="reference internal" href="#structcad.drawing.View.hole" title="structcad.drawing.View.hole"><code class="xref py py-obj docutils literal notranslate"><span class="pre">hole</span></code></a></dt><dd></dd>
 </dl>
+</div>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">60</span><span class="p">,</span> <span class="mi">40</span><span class="p">,</span> <span class="mi">12</span><span class="p">)</span><span class="o">.</span><span class="n">hole</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="p">(</span><span class="mi">20</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">12</span><span class="p">),</span> <span class="n">tag</span><span class="o">=</span><span class="s2">"bore"</span><span class="p">)</span><span class="o">.</span><span class="n">hole</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="p">(</span><span class="mi">50</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">12</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">v</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Drawing</span><span class="p">(</span><span class="n">s</span><span class="p">)</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="s2">"top"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">c</span><span class="o">.</span><span class="n">text</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">v</span><span class="o">.</span><span class="n">holes</span><span class="p">(</span><span class="n">skip</span><span class="o">=</span><span class="s2">"bore"</span><span class="p">)],</span> <span class="nb">len</span><span class="p">(</span><span class="n">v</span><span class="o">.</span><span class="n">holes</span><span class="p">(</span><span class="n">skip</span><span class="o">=</span><span class="k">lambda</span> <span class="n">h</span><span class="p">:</span> <span class="n">h</span><span class="o">.</span><span class="n">diameter</span><span class="o">.</span><span class="n">value</span> <span class="o">&gt;</span> <span class="mi">15</span><span class="p">))</span>
+<span class="go">(['Ø6'], 1)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.drawing.View.thread">
+<span class="sig-name descname"><span class="pre">thread</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">face</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'{}'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">digits</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">at</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.drawing.View.thread" title="Link to this definition">#</a></dt>
+<dd><p>Callout of the thread on a shaft: its name and its length.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>face</strong><span class="classifier">Face, str or tuple</span></dt><dd><p>Cylinder with the mark of <a class="reference internal" href="shape.html#structcad.api.Shape.thread" title="structcad.api.Shape.thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.api.Shape.thread()</span></code></a>, or a tag of it. In an assembly <code class="docutils literal notranslate"><span class="pre">(part,</span> <span class="pre">face)</span></code>.</p>
+</dd>
+<dt><strong>text</strong><span class="classifier">str, default “{}”</span></dt><dd><p>Pattern around the name and the length.</p>
+</dd>
+<dt><strong>tol</strong><span class="classifier">float, tuple or str, optional</span></dt><dd><p>Tolerance of the length, see <a class="reference internal" href="#structcad.drawing.View.linear" title="structcad.drawing.View.linear"><code class="xref py py-meth docutils literal notranslate"><span class="pre">linear()</span></code></a>.</p>
+</dd>
+<dt><strong>digits</strong><span class="classifier">int, optional</span></dt><dd><p>Decimals of the length.</p>
+</dd>
+<dt><strong>at</strong><span class="classifier">tuple of float, optional</span></dt><dd><p>Place of the end of the leader in mm from the point to which it points.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Dimension</dt><dd><p>With the length of the thread as value; <span class="math notranslate nohighlight">\(values\)</span> has the diameter too.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If the face has no mark of a thread, or belongs to a hole.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.drawing.View.hole" title="structcad.drawing.View.hole"><code class="xref py py-obj docutils literal notranslate"><span class="pre">hole</span></code></a></dt><dd><p>Callout of a tapped hole.</p>
+</dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>A view along the axis shows a marked thread, outside or inside, as three quarters of a thin circle, if it begins at the end towards
+the eye <a class="reference internal" href="#rf1f0e53c5b02-1" id="id7">[1]</a>: at the bottom of the grooves, which is the minor diameter of a shaft and the major one of a hole. The thin lines along the shaft
+in a view from the side are not drawn.</p>
+<p class="rubric">References</p>
+<div role="list" class="citation-list">
+<div class="citation" id="rf1f0e53c5b02-1" role="doc-biblioentry">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id7">1</a><span class="fn-bracket">]</span></span>
+<p>ISO 6410-1:1993, Technical drawings - Screw threads and threaded parts - Part 1: General conventions.</p>
+</div>
+</div>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mi">8</span><span class="p">,</span> <span class="mi">60</span><span class="p">)</span><span class="o">.</span><span class="n">thread</span><span class="p">(</span><span class="s2">"side"</span><span class="p">,</span> <span class="s2">"M16"</span><span class="p">,</span> <span class="mi">30</span><span class="p">,</span> <span class="n">start</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">60</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">sc</span><span class="o">.</span><span class="n">Drawing</span><span class="p">(</span><span class="n">s</span><span class="p">)</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="s2">"front"</span><span class="p">)</span><span class="o">.</span><span class="n">thread</span><span class="p">(</span><span class="s2">"thread"</span><span class="p">)</span><span class="o">.</span><span class="n">text</span>
+<span class="go">'M16 × 30'</span>
+</pre></div>
 </div>
 </dd></dl>
 
@@ -2881,12 +2958,12 @@ hole does not contain the tip of the drill. A drill for a metric thread is about
 </dl>
 </div>
 <p class="rubric">Notes</p>
-<p>The frame has the symbol, the value and the datums in this order, as in the usual practice for geometrical tolerancing <a class="reference internal" href="#r9fb65ec9fe96-1" id="id7">[1]</a>. Tolerances of form have no datum; those of direction and
+<p>The frame has the symbol, the value and the datums in this order, as in the usual practice for geometrical tolerancing <a class="reference internal" href="#r9fb65ec9fe96-1" id="id9">[1]</a>. Tolerances of form have no datum; those of direction and
 run-out need one. When the drawing is written, every datum in a frame must have been defined with <a class="reference internal" href="#structcad.drawing.View.datum" title="structcad.drawing.View.datum"><code class="xref py py-meth docutils literal notranslate"><span class="pre">datum()</span></code></a>.</p>
 <p class="rubric">References</p>
 <div role="list" class="citation-list">
 <div class="citation" id="r9fb65ec9fe96-1" role="doc-biblioentry">
-<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id7">1</a><span class="fn-bracket">]</span></span>
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id9">1</a><span class="fn-bracket">]</span></span>
 <p>ISO 1101:2017, Geometrical product specifications (GPS) - Geometrical tolerancing - Tolerances of form, orientation, location and run-out.</p>
 </div>
 </div>
@@ -3017,12 +3094,12 @@ run-out need one. When the drawing is written, every datum in a frame must have 
 </dd>
 </dl>
 <p class="rubric">Notes</p>
-<p>The system with two reference lines <a class="reference internal" href="#rd7e128a8c717-1" id="id9">[1]</a>: symbols on the continuous line are for the side of the arrow, those on the dashed line below it for the other side. If the welds on both sides are
+<p>The system with two reference lines <a class="reference internal" href="#rd7e128a8c717-1" id="id11">[1]</a>: symbols on the continuous line are for the side of the arrow, those on the dashed line below it for the other side. If the welds on both sides are
 equal, the dashed line is left out and the symbols stand on both sides of the continuous one. Sizes are texts and not measured: welds are not part of the model.</p>
 <p class="rubric">References</p>
 <div role="list" class="citation-list">
 <div class="citation" id="rd7e128a8c717-1" role="doc-biblioentry">
-<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id9">1</a><span class="fn-bracket">]</span></span>
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id11">1</a><span class="fn-bracket">]</span></span>
 <p>ISO 2553:2019, Welding and allied processes - Symbolic representation on drawings - Welded joints; system A.</p>
 </div>
 </div>
@@ -3432,6 +3509,7 @@ reference dimensions, for fits that are not in the table of <a class="reference 
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.View.angle"><code class="docutils literal notranslate"><span class="pre">View.angle()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.View.hole"><code class="docutils literal notranslate"><span class="pre">View.hole()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.View.holes"><code class="docutils literal notranslate"><span class="pre">View.holes()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.View.thread"><code class="docutils literal notranslate"><span class="pre">View.thread()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.View.chamfer"><code class="docutils literal notranslate"><span class="pre">View.chamfer()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.View.geometric"><code class="docutils literal notranslate"><span class="pre">View.geometric()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.drawing.View.datum"><code class="docutils literal notranslate"><span class="pre">View.datum()</span></code></a></li>

@@ -1504,7 +1504,7 @@
   <section id="speed-compared-with-opencascade">
 <h1>Speed compared with OpenCASCADE<a class="headerlink" href="#speed-compared-with-opencascade" title="Link to this heading">#</a></h1>
 <p>This page compares the running times of structCAD and OpenCASCADE (OCCT) for the operations that both have, and checks every result against a value that comes from neither. All numbers and figures are written by a program from one series of measurements; <a class="reference internal" href="12_occt.html"><span class="doc">Comparison with OpenCASCADE</span></a> compares the two kernels in other respects.</p>
-<p>Of the 171 cases that both kernels solve correctly, structCAD is faster in 164, OCCT in 3, and 4 differ by less than 10 %. The cases were chosen to cover the operations, not to be typical of a model, so these counts say less than the single lines.</p>
+<p>Of the 171 cases that both kernels solve correctly, structCAD is faster in 162, OCCT in 4, and 5 differ by less than 10 %. The cases were chosen to cover the operations, not to be typical of a model, so these counts say less than the single lines.</p>
 <figure class="align-default" id="id1">
 <img alt="../_images/fig_speed_ratios.png" src="../_images/fig_speed_ratios.png" />
 <figcaption>
@@ -1546,13 +1546,13 @@ differ by at most 6e-09. A result with an error above 1e-04 is marked <strong>wr
 <td><p>Linux-3.10.0-1160.119.1.el7.x86_64-x86_64-with-glibc2.17, 188 GB of memory</p></td>
 </tr>
 <tr class="row-even"><td><p>structCAD</p></td>
-<td><p>commit <code class="docutils literal notranslate"><span class="pre">8618c3abd</span></code>, GCC: (GNU) 11.2.1; GCC: (GNU) 4.8.5, <code class="docutils literal notranslate"><span class="pre">-O2</span> <span class="pre">-fno-math-errno</span> <span class="pre">-ffp-contract=off</span> <span class="pre">-std=gnu++17</span> <span class="pre">-fPIC</span> <span class="pre">-fvisibility=hidden</span> <span class="pre">-flto=auto</span> <span class="pre">-fno-fat-lto-objects</span></code></p></td>
+<td><p>commit <code class="docutils literal notranslate"><span class="pre">3ea0d62ec</span></code>, GCC: (GNU) 11.2.1; GCC: (GNU) 4.8.5, <code class="docutils literal notranslate"><span class="pre">-O2</span> <span class="pre">-fno-math-errno</span> <span class="pre">-ffp-contract=off</span> <span class="pre">-std=gnu++17</span> <span class="pre">-fPIC</span> <span class="pre">-fvisibility=hidden</span> <span class="pre">-flto=auto</span> <span class="pre">-fno-fat-lto-objects</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>OCCT</p></td>
 <td><p>8.0.1 (package novtk_h6e372de_101), GCC: (conda-forge gcc 15.3.0-4) 15.3.0; called through pythonocc 8.0.1.2</p></td>
 </tr>
 <tr class="row-even"><td><p>Date</p></td>
-<td><p>2026-12-27 00:26, one node of queue asm-small</p></td>
+<td><p>2026-12-27 04:02, one node of queue asm-small</p></td>
 </tr>
 </tbody>
 </table>
@@ -1574,54 +1574,54 @@ differ by at most 6e-09. A result with an error above 1e-04 is marked <strong>wr
 </thead>
 <tbody>
 <tr class="row-even"><td><p>box</p></td>
-<td><p>0.034</p></td>
-<td><p>0.043</p></td>
-<td><p>1.26</p></td>
+<td><p>0.069</p></td>
+<td><p>0.045</p></td>
+<td><p>0.65</p></td>
 </tr>
 <tr class="row-odd"><td><p>cylinder</p></td>
-<td><p>0.013</p></td>
-<td><p>0.026</p></td>
-<td><p>2.00</p></td>
+<td><p>0.022</p></td>
+<td><p>0.028</p></td>
+<td><p>1.29</p></td>
 </tr>
 <tr class="row-even"><td><p>block - cylinder</p></td>
-<td><p>2.46</p></td>
-<td><p>2.44</p></td>
-<td><p>0.99</p></td>
+<td><p>5.25</p></td>
+<td><p>2.59</p></td>
+<td><p>0.49</p></td>
 </tr>
 <tr class="row-odd"><td><p>plate, holes one by one (10 holes)</p></td>
-<td><p>35.5</p></td>
-<td><p>34.2</p></td>
-<td><p>0.96</p></td>
+<td><p>36.7</p></td>
+<td><p>37.0</p></td>
+<td><p>1.01</p></td>
 </tr>
 <tr class="row-even"><td><p>plate, holes together (10 holes)</p></td>
-<td><p>14.8</p></td>
-<td><p>14.6</p></td>
-<td><p>0.98</p></td>
+<td><p>17.7</p></td>
+<td><p>15.4</p></td>
+<td><p>0.87</p></td>
 </tr>
 <tr class="row-odd"><td><p>mass properties, plate (10 holes)</p></td>
-<td><p>9.79</p></td>
-<td><p>9.32</p></td>
-<td><p>0.95</p></td>
-</tr>
-<tr class="row-even"><td><p>plate, holes one by one (100 holes)</p></td>
-<td><p>1490</p></td>
-<td><p>1451</p></td>
+<td><p>10.1</p></td>
+<td><p>9.80</p></td>
 <td><p>0.97</p></td>
 </tr>
+<tr class="row-even"><td><p>plate, holes one by one (100 holes)</p></td>
+<td><p>1565</p></td>
+<td><p>1760</p></td>
+<td><p>1.12</p></td>
+</tr>
 <tr class="row-odd"><td><p>plate, holes together (100 holes)</p></td>
-<td><p>147</p></td>
-<td><p>149</p></td>
+<td><p>154</p></td>
+<td><p>155</p></td>
 <td><p>1.01</p></td>
 </tr>
 <tr class="row-even"><td><p>mass properties, plate (100 holes)</p></td>
-<td><p>93.4</p></td>
-<td><p>87.8</p></td>
-<td><p>0.94</p></td>
+<td><p>97.2</p></td>
+<td><p>92.8</p></td>
+<td><p>0.95</p></td>
 </tr>
 <tr class="row-odd"><td><p>block, 12 edges rounded</p></td>
-<td><p>8.40</p></td>
-<td><p>8.05</p></td>
-<td><p>0.96</p></td>
+<td><p>8.63</p></td>
+<td><p>8.76</p></td>
+<td><p>1.02</p></td>
 </tr>
 </tbody>
 </table>
@@ -1654,20 +1654,20 @@ differ by at most 6e-09. A result with an error above 1e-04 is marked <strong>wr
 </thead>
 <tbody>
 <tr class="row-even"><td><p>plate, holes one by one</p></td>
-<td><p>2.2</p></td>
+<td><p>2.1</p></td>
 <td><p>1.3</p></td>
 <td><p>1000</p></td>
 <td><p>1000</p></td>
 </tr>
 <tr class="row-odd"><td><p>plate, holes together</p></td>
-<td><p>1.6</p></td>
+<td><p>1.7</p></td>
 <td><p>1.1</p></td>
 <td><p>3000</p></td>
 <td><p>3000</p></td>
 </tr>
 <tr class="row-even"><td><p>panel, stiffeners together</p></td>
 <td><p>2.1</p></td>
-<td><p>1.2</p></td>
+<td><p>1.1</p></td>
 <td><p>3000</p></td>
 <td><p>3000</p></td>
 </tr>
@@ -1697,7 +1697,7 @@ differ by at most 6e-09. A result with an error above 1e-04 is marked <strong>wr
 </tr>
 <tr class="row-odd"><td><p>wing, loft</p></td>
 <td><p>1.0</p></td>
-<td><p>1.0</p></td>
+<td><p>0.9</p></td>
 <td><p>320</p></td>
 <td><p>320</p></td>
 </tr>
@@ -1715,13 +1715,13 @@ differ by at most 6e-09. A result with an error above 1e-04 is marked <strong>wr
 </tr>
 <tr class="row-even"><td><p>interpolated spline</p></td>
 <td><p>1.0</p></td>
-<td><p>1.0</p></td>
+<td><p>0.8</p></td>
 <td><p>1000</p></td>
 <td><p>1000</p></td>
 </tr>
 <tr class="row-odd"><td><p>mass properties, plate</p></td>
 <td><p>1.0</p></td>
-<td><p>1.1</p></td>
+<td><p>1.0</p></td>
 <td><p>3000</p></td>
 <td><p>3000</p></td>
 </tr>
@@ -1739,13 +1739,13 @@ differ by at most 6e-09. A result with an error above 1e-04 is marked <strong>wr
 </tr>
 <tr class="row-even"><td><p>plate cut by a plane</p></td>
 <td><p>1.3</p></td>
-<td><p>1.2</p></td>
+<td><p>1.1</p></td>
 <td><p>1000</p></td>
 <td><p>1000</p></td>
 </tr>
 <tr class="row-odd"><td><p>STEP, write</p></td>
 <td><p>1.9</p></td>
-<td><p>1.1</p></td>
+<td><p>1.0</p></td>
 <td><p>3000</p></td>
 <td><p>3000</p></td>
 </tr>
@@ -1768,44 +1768,44 @@ differ by at most 6e-09. A result with an error above 1e-04 is marked <strong>wr
 <td><p>1000</p></td>
 </tr>
 <tr class="row-odd"><td><p>plate with n holes, other radius</p></td>
-<td><p>1.7</p></td>
+<td><p>1.6</p></td>
 <td><p>1.1</p></td>
 <td><p>3000</p></td>
 <td><p>3000</p></td>
 </tr>
 <tr class="row-even"><td><p>panel with n stiffeners, other thickness</p></td>
 <td><p>2.1</p></td>
-<td><p>1.1</p></td>
+<td><p>1.0</p></td>
 <td><p>3000</p></td>
 <td><p>3000</p></td>
 </tr>
 <tr class="row-odd"><td><p>mass properties, panel</p></td>
-<td><p>1.0</p></td>
-<td><p>1.0</p></td>
+<td><p>1.1</p></td>
+<td><p>0.9</p></td>
 <td><p>3000</p></td>
 <td><p>3000</p></td>
 </tr>
 <tr class="row-even"><td><p>plate with n holes, checked</p></td>
 <td><p>2.1</p></td>
-<td><p>1.1</p></td>
+<td><p>1.2</p></td>
 <td><p>3000</p></td>
 <td><p>3000</p></td>
 </tr>
 <tr class="row-odd"><td><p>panel with n stiffeners, checked</p></td>
 <td><p>1.8</p></td>
-<td><p>1.1</p></td>
+<td><p>1.0</p></td>
 <td><p>3000</p></td>
 <td><p>3000</p></td>
 </tr>
 <tr class="row-even"><td><p>triangles, plate</p></td>
-<td><p>1.7</p></td>
+<td><p>1.6</p></td>
 <td><p>1.2</p></td>
 <td><p>1000</p></td>
 <td><p>1000</p></td>
 </tr>
 <tr class="row-odd"><td><p>derivatives of a volume</p></td>
 <td><p>2.0</p></td>
-<td><p>1.9</p></td>
+<td><p>2.0</p></td>
 <td><p>64</p></td>
 <td><p>64</p></td>
 </tr>
@@ -1830,17 +1830,21 @@ differ by at most 6e-09. A result with an error above 1e-04 is marked <strong>wr
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>pocket larger floor</p></td>
-<td><p>1.33</p></td>
-<td><p>the corner patches: four tenths of the time make their control points as expressions, which carry the derivatives, a fifth checks that they are smooth and free of folds, and a seventh that no other face is in their way; OCCT makes neither derivatives nor these checks</p></td>
+<tr class="row-even"><td><p>IGES, write, wing with 3 holes</p></td>
+<td><p>1.36</p></td>
+<td><p>fitting splines to the intersection curves until the error is below a billionth of their length; OCCT stored splines when it made the Boolean</p></td>
 </tr>
 <tr class="row-odd"><td><p>mass properties, torus with a skew hole</p></td>
 <td><p>1.13</p></td>
 <td><p>more accurate rule: panels are refined until the integral over every face changes by less than the tolerance; most of the time goes to evaluating surfaces and closest points on edges</p></td>
 </tr>
-<tr class="row-even"><td><p>IGES, write, wing with 3 holes</p></td>
+<tr class="row-even"><td><p>IGES, read, wing with 3 holes</p></td>
 <td><p>1.11</p></td>
-<td><p>fitting splines to the intersection curves until the error is below a billionth of their length; OCCT stored splines when it made the Boolean</p></td>
+<td><p>triangulating the faces, with which they are checked, and projecting the edges on the spline surfaces, to measure how far they lie beside their faces</p></td>
+</tr>
+<tr class="row-odd"><td><p>corner three radii</p></td>
+<td><p>1.10</p></td>
+<td><p>the corner patches: four tenths of the time make their control points as expressions, which carry the derivatives, a fifth checks that they are smooth and free of folds, and a seventh that no other face is in their way; OCCT makes neither derivatives nor these checks</p></td>
 </tr>
 </tbody>
 </table>
@@ -1917,30 +1921,30 @@ differ by at most 6e-09. A result with an error above 1e-04 is marked <strong>wr
 </thead>
 <tbody>
 <tr class="row-even"><td><p>1</p></td>
-<td><p>7.72 / 7.74</p></td>
-<td><p>3.75 / 3.76</p></td>
-<td><p>0.49</p></td>
+<td><p>8.11 / 8.77</p></td>
+<td><p>3.82 / 4.18</p></td>
+<td><p>0.47</p></td>
 <td><p>5e-12</p></td>
 <td><p>3e-13</p></td>
 </tr>
 <tr class="row-odd"><td><p>4</p></td>
-<td><p>84.3 / 84.6</p></td>
-<td><p>10.8 / 10.8</p></td>
+<td><p>93.8 / 94.2</p></td>
+<td><p>11.7 / 12.2</p></td>
 <td><p>0.13</p></td>
 <td><p>5e-12</p></td>
 <td><p>3e-13</p></td>
 </tr>
 <tr class="row-even"><td><p>16</p></td>
-<td><p>1199 / 1202</p></td>
-<td><p>63.8 / 63.9</p></td>
+<td><p>1331 / 1332</p></td>
+<td><p>72.3 / 88.9</p></td>
 <td><p>0.05</p></td>
 <td><p>6e-12</p></td>
 <td><p>3e-13</p></td>
 </tr>
 <tr class="row-odd"><td><p>64</p></td>
-<td><p>19022 / 19029</p></td>
-<td><p>848 / 854</p></td>
-<td><p>0.04</p></td>
+<td><p>21188 / 21238</p></td>
+<td><p>1127 / 1139</p></td>
+<td><p>0.05</p></td>
 <td><p>1e-11</p></td>
 <td><p>3e-13</p></td>
 </tr>
@@ -1968,32 +1972,32 @@ differ by at most 6e-09. A result with an error above 1e-04 is marked <strong>wr
 </thead>
 <tbody>
 <tr class="row-even"><td><p>3,413</p></td>
-<td><p>32.1</p></td>
-<td><p>1.31</p></td>
-<td><p>2.43</p></td>
-<td><p>2.12</p></td>
-<td><p>29.8</p></td>
+<td><p>39.1</p></td>
+<td><p>1.60</p></td>
+<td><p>2.97</p></td>
+<td><p>2.51</p></td>
+<td><p>34.1</p></td>
 </tr>
 <tr class="row-odd"><td><p>4,377</p></td>
-<td><p>37.7</p></td>
-<td><p>1.59</p></td>
-<td><p>3.02</p></td>
-<td><p>2.52</p></td>
-<td><p>35.6</p></td>
+<td><p>42.2</p></td>
+<td><p>1.80</p></td>
+<td><p>3.66</p></td>
+<td><p>2.94</p></td>
+<td><p>39.9</p></td>
 </tr>
 <tr class="row-even"><td><p>7,415</p></td>
-<td><p>54.4</p></td>
-<td><p>2.65</p></td>
-<td><p>5.25</p></td>
-<td><p>3.85</p></td>
-<td><p>53.8</p></td>
+<td><p>63.0</p></td>
+<td><p>3.08</p></td>
+<td><p>6.07</p></td>
+<td><p>4.38</p></td>
+<td><p>60.2</p></td>
 </tr>
 <tr class="row-odd"><td><p>16,269</p></td>
-<td><p>106</p></td>
-<td><p>6.74</p></td>
-<td><p>14.2</p></td>
-<td><p>8.75</p></td>
-<td><p>105</p></td>
+<td><p>119</p></td>
+<td><p>8.21</p></td>
+<td><p>16.4</p></td>
+<td><p>10.3</p></td>
+<td><p>122</p></td>
 </tr>
 </tbody>
 </table>

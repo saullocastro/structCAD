@@ -58,7 +58,7 @@ ring = m.rect(t, h, origin=(m[&quot;R&quot;], 0, 0)).revolve(axis=(0, 1, 0))
 
 # a tube along a path, and a loft between sections
 path = m.wire(m.line((0, 0, 0), (0, 0, 100)), m.arc3((0, 0, 100), (0, 14.644660940672622, 135.35533905932738), (0, 50, 150)))
-tube = m.sweep((10, 8), path)                       # outer and inner radius; m.sweep(4, path) is a round bar, for a spring along m.helix(...)
+tube = m.sweep((10, 8), path)                       # outer and inner radius; m.sweep(4, path) is a round bar, for a spring along m.helix(...); .extend(40, 40) gives the wire straight legs
 
 # a bent sheet or a thin-walled profile from its middle line
 bent = m.polyline([(0, 0, 0), (w, 0, 0), (w, h, 0)]).fillet_corners(5).thicken(2).extrude((0, 0, 80))
@@ -86,10 +86,10 @@ half = part &amp; m.box(L / 2, B, H)
 moved = part.translate(0, 0, 10).rotate(sc.rad(90), axis=(1, 0, 0))</pre>
 <p class=item><code>+</code> or <code>fuse</code>, <code>-</code> or <code>cut</code>, <code>&amp;</code> or <code>common</code>, <code>|</code> or <code>fragment</code> (cuts at common faces and keeps all pieces, for meshes with common nodes).</p>
 <p class=item><code>fillet(radius, edges)</code>, <code>chamfer(length, edges)</code>, <code>draft(angle, faces, neutral_plane)</code> (a face, <code>"zmin"</code>, whose outline stays, or <code>(point, normal)</code>), <code>shell(thickness, open)</code>, <code>offset(distance)</code>, <code>thicken(thickness)</code> (of sheets), <code>rib(profile, thickness, direction)</code>, <code>groove(profile, width, depth)</code>.</p>
-<p class=item><code>edges</code> is a tag, a rule <code>lambda e: ...</code>, a list, or left out for all sharp edges. A tag selects the edges that have it and those around faces that have it: <code>part.fillet(2, "zmax")</code>. Tags and rules skip seams and smooth edges by themselves. <code>faces</code> and <code>open</code> work in the same way with <code>lambda f: ...</code>.</p>
+<p class=item><code>edges</code> is a tag, a rule <code>lambda e: ...</code>, a list, or left out for all sharp edges. A tag selects the edges that have it and those around faces that have it: <code>part.fillet(2, "zmax")</code>; two tags select the edges between them: <code>"zmax &amp; ymax"</code>. In a rule, <code>e.tags</code> has only names given to edges, not those of its faces. Tags and rules skip seams and smooth edges by themselves. <code>faces</code> and <code>open</code> work in the same way with <code>lambda f: ...</code>.</p>
 <p class=item><code>hole(radius, origin, axis=(0, 0, -1), depth=None, counterbore=(radius, depth), countersink=(radius, angle))</code>; without <code>depth</code> it goes through. With <code>diameter=</code> the first numbers of <code>counterbore</code> and <code>countersink</code> are diameters too.</p>
 <p class=item>Sheet metal: <code>m.box(200, 120, 1.5).flange("zmax", 30, 2, inside=True, gap=0.5)</code> is a tray (height, bend radius); <code>flange("tip", 10, 2, gap=0.5)</code> adds lips, <code>angle=sc.rad(180), measure="flat"</code> makes a hem; <code>joggle(depth, length, radius, origin, axis)</code>; <code>unfold(neutral=0.42)</code> gives the blank with edges tagged "bend".</p>
-<p class=item><code>thread("shank", "M10", length)</code> marks a cylinder (tag) by its name, <code>real=True</code> cuts it; <code>keyway(face, length)</code>, <code>ring_groove(face, at, "DIN 471")</code> (shaft; "DIN 472" bore), <code>bolt_circle(6, radius, "M10", center)</code>, <code>m.slot(length, width, center)</code>.</p>
+<p class=item><code>thread("shank", "M10", length)</code> marks a cylinder (tag) by its name, <code>real=True</code> cuts it; <code>keyway(face, length)</code>, <code>ring_groove(face, at, "DIN 471")</code> (shaft; "DIN 472" bore; <code>at</code> is a point beside it), <code>bolt_circle(6, radius, "M10", center)</code>, <code>m.slot(length, width, center)</code>.</p>
 <p class=item><code>translate(x, y, z)</code> or <code>translate((x, y, z))</code>, <code>rotate(angle, axis, origin)</code>, <code>mirror(normal, origin)</code>, <code>scale(factor, origin)</code>.</p>
 <h2>Tags and rules</h2>
 <p class=item><code>shape.tag("name")</code> names all faces and edges of a shape; Booleans and fillets pass the names on. <code>"color=#6aabf1"</code> is a colour.</p>

@@ -50,7 +50,7 @@ drawings ask for a fillet. ``Edge.angle`` has no sign: it is a right angle at bo
 An edge between two faces that already join smoothly, such as the border of an earlier fillet or the seam of a cylinder, cannot be
 blended. A rule or a tag leaves such edges out; a list of edges is taken as it is, and the message names the place of an edge that cannot be blended.
 With ``min_angle`` only edges whose :attr:`.Edge.angle` is at least this large are blended, for example to leave out the joints of a loft that is not
-quite smooth. The tag of a face stands for the edges around this face.
+quite smooth. The tag of a face stands for the edges around this face, and two tags, as in ``"zmax & ymax"``, for the edges that belong to both.
 
 .. code-block:: python
 
@@ -269,7 +269,18 @@ its height above the plate is :math:`\sqrt{r^2 - (d - (R + r) \cos\psi)^2}`. A b
     >>> print('%.6f' % (s.volume - plate.volume))
     140.738874
 
-The number agrees with an integral of the definition (``verification/blends/rolled.py``). The edge beside the boss has to be straight. At the corner of the plate, or where another feature stands in the way,
+A lever, a crank or a connecting rod has sides that are tangent to its boss, which is thicker than the arm. The foot of the boss is then only a part of a circle. The ball
+rolls on over the sides of the arm, and the fillet ends in a point where they touch the boss:
+
+.. code-block:: python
+
+    >>> m = sc.Model(r=3.)
+    >>> lever = m.box(100, 40, 12, origin=(0, -20, 5)) + m.cylinder(20, 22)
+    >>> s = lever.fillet(m['r'], lambda e: e.concave)
+    >>> print('%.6f' % (s.volume - lever.volume), s.check())
+    196.834551 []
+
+Both numbers agree with an integral of the definition (``verification/blends/rolled.py``). The edge beside the boss has to be straight. At the corner of the plate, or where another feature stands in the way,
 the fillet is refused, and the message gives the radius up to which it stays on the plate.
 
 Holes, pockets and bosses made before the blend
