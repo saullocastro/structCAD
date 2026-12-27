@@ -127,15 +127,20 @@ SC_WIDE static void row_sums(Row<double> &R, const AlongU &b, Row<double>::Quad 
 void Row<double>::sums(Row &r, const AlongU &b, Quad (*S)[3]) { row_sums(r, b, S); }
 
 struct Near { double d = 1e300; size_t i = 0; };
-// The three nearest seeds; of equal ones the first. Tiles whose ball lies farther away than a ball with three seeds or more reaches are left out.
+// The three nearest seeds; of equal ones the first. Tiles whose ball lies farther away than a ball with three seeds or more reaches are left out. A long thread has thousands of tiles: 16 at a time
+// have a ball too, behind those of the tiles, and only the near ones are opened.
 SC_WIDE void nearest(const Seeds &S, const V3 &P, Near *q) {
-  const D4 x = {P.x, P.x, P.x, P.x}, y = {P.y, P.y, P.y, P.y}, z = {P.z, P.z, P.z, P.z}; const size_t nt = S.at.size() / 16; static thread_local std::vector<double> lo; if (lo.size() < nt) lo.resize(nt); double bar = 1e300; const double *B = S.ball.data();
-  for (size_t t = 0; t < nt; t += 4, B += 20) { const D4 a = *(const D4 *)B - x, b = *(const D4 *)(B + 4) - y, c = *(const D4 *)(B + 8) - z, s = a * a + b * b + c * c; for (int k = 0; k < 4; k++) { const double d = std::sqrt(s[k]); lo[t + k] = d - B[12 + k]; bar = std::min(bar, d + B[16 + k]); } }
+  const D4 x = {P.x, P.x, P.x, P.x}, y = {P.y, P.y, P.y, P.y}, z = {P.z, P.z, P.z, P.z}; const size_t nt = S.at.size() / 16, ng = (S.ball.size() - 5 * nt) / 4, step = ng ? 16 : nt; static thread_local std::vector<double> lo, far; if (lo.size() < nt) lo.resize(nt);
+  double bar = 1e300; if (far.size() < ng + 1) far.resize(ng + 1); far[0] = 0; const double *C = S.ball.data() + 5 * nt;
+  for (size_t g = 0; g < ng; g++, C += 4) { const double a = C[0] - P.x, b = C[1] - P.y, c = C[2] - P.z, d = std::sqrt(a * a + b * b + c * c); far[g] = d - C[3]; bar = std::min(bar, d + C[3]); }
+  for (size_t g = 0, t = 0; t < nt; g++, t = g * step) { if (far[g] > bar) continue; const size_t end = std::min(nt, t + step); const double *B = &S.ball[5 * t];
+    for (; t < end; t += 4, B += 20) { const D4 a = *(const D4 *)B - x, b = *(const D4 *)(B + 4) - y, c = *(const D4 *)(B + 8) - z, s = a * a + b * b + c * c; for (int k = 0; k < 4; k++) { const double d = std::sqrt(s[k]); lo[t + k] = d - B[12 + k]; bar = std::min(bar, d + B[16 + k]); } } }
   bar *= 1 + 1e-9; double top = bar * bar;
-  for (size_t t = 0; t < nt; t++) { if (lo[t] > bar) continue; const double *G = &S.X[48 * t]; const int *at = &S.at[16 * t];
-    for (int i = 0; i < 4; i++, G += 12, at += 4) { const D4 a = *(const D4 *)G - x, b = *(const D4 *)(G + 4) - y, c = *(const D4 *)(G + 8) - z, d = a * a + b * b + c * c; const auto less = d <= D4{top, top, top, top}; if (!(less[0] | less[1] | less[2] | less[3])) continue;
-      for (int k = 0; k < 4; k++) { if (at[k] < 0) continue; auto before = [](const Near &f, const Near &g) { return f.d < g.d || (f.d == g.d && f.i < g.i); }; const Near w{d[k], (size_t)at[k]}; if (!before(w, q[2])) continue; q[2] = w; if (before(q[2], q[1])) std::swap(q[1], q[2]); if (before(q[1], q[0])) std::swap(q[0], q[1]); }
-      top = std::min(top, q[2].d); } } }
+  for (size_t g = 0, t = 0; t < nt; g++, t = g * step) { if (far[g] > bar) continue; const size_t end = std::min(nt, t + step);
+    for (; t < end; t++) { if (lo[t] > bar) continue; const double *G = &S.X[48 * t]; const int *at = &S.at[16 * t];
+      for (int i = 0; i < 4; i++, G += 12, at += 4) { const D4 a = *(const D4 *)G - x, b = *(const D4 *)(G + 4) - y, c = *(const D4 *)(G + 8) - z, d = a * a + b * b + c * c; const auto less = d <= D4{top, top, top, top}; if (!(less[0] | less[1] | less[2] | less[3])) continue;
+        for (int k = 0; k < 4; k++) { if (at[k] < 0) continue; auto before = [](const Near &f, const Near &g) { return f.d < g.d || (f.d == g.d && f.i < g.i); }; const Near w{d[k], (size_t)at[k]}; if (!before(w, q[2])) continue; q[2] = w; if (before(q[2], q[1])) std::swap(q[1], q[2]); if (before(q[1], q[0])) std::swap(q[0], q[1]); }
+        top = std::min(top, q[2].d); } } } }
 static std::shared_ptr<Seeds> seeds(const Surf<double> &s, double a, double b, double c, double d) {
   // A face that winds, as the flank of a thread, comes back beside itself after every turn: with as many seeds for ten turns as for one the nearest seed would lie on another turn.
   // The length over the size of the box tells short threads; that of a long one stays the same however many turns are added, so the turns themselves are counted too, 40 seeds for each.
@@ -147,6 +152,8 @@ static std::shared_ptr<Seeds> seeds(const Surf<double> &s, double a, double b, d
   for (int i = 0; i <= n; i++) for (int j = 0; j <= m; j++) { const V2 p{a + (b - a) * i / n, c + (d - c) * j / m}; const V3 x = s.nurbs<double>(p.u, p.v); const int t = i / 4 * tv + j / 4, k = 16 * t + i % 4 * 4 + j % 4; T[t].push_back((int)P.size()); g->at[k] = (int)P.size(); g->uv.push_back(p); P.push_back(x); for (int l = 0; l < 3; l++) g->X[12 * (k / 4) + 4 * l + k % 4] = x[l]; }
   g->ball.assign(5 * nt, 1e150);                            // centre, radius, and the radius again if it holds three seeds
   for (int t = 0; t < nt; t++) { double *B = &g->ball[t / 4 * 20 + t % 4]; B[12] = 0; if (T[t].empty()) continue; BBox q; for (int i : T[t]) q.add(P[i]); const V3 C = (q.lo + q.hi) * 0.5; double r = 0; for (int i : T[t]) r = std::max(r, norm(P[i] - C)); r += 1e-12 * (r + norm(C)); for (int l = 0; l < 3; l++) B[4 * l] = C[l]; B[12] = r; if (T[t].size() > 2) B[16] = r; }
+  if (nt >= 128) for (int t = 0; t < nt; t += 16) { BBox q; size_t count = 0; for (int k = t; k < std::min(nt, t + 16); k++) for (int i : T[k]) q.add(P[i]), count++; if (!count) { g->ball.insert(g->ball.end(), {1e150, 1e150, 1e150, 0}); continue; }
+    const V3 C = (q.lo + q.hi) * 0.5; double r = 0; for (int k = t; k < std::min(nt, t + 16); k++) for (int i : T[k]) r = std::max(r, norm(P[i] - C)); r += 1e-12 * (r + norm(C)); if (count < 3) r = 1e150; g->ball.insert(g->ball.end(), {C.x, C.y, C.z, r}); }
   return g; }
 
 // The foot of a point that lies on a spline surface, from a place close to it: the tangent plane is enough then, without second derivatives and tests of the distance. False for other points,

@@ -11,8 +11,8 @@ from . import _core
 from .arguments import warn as _warn
 from ._core import Expr
 from .api import Edge, Face, Shape, Vertex, _cross, _dot, _unit, _val, _vsub, atan2, sqrt
-from .features import Hole, chamfers, circle, holes, rounds
-from .threads import parse
+from .features import Hole, Round, chamfers, circle, holes, rounds
+from .threads import FORMS, parse
 from .near import near
 from .paper import (TEXT, _Field, _Region, _extent, _flat, _freehand, _long, _moved, _plain, _poly, _rich, _ring, _said, _svg, _tokens, _width, _write, write_files)
 from .tolerance import fit, general
@@ -68,6 +68,7 @@ class Curve:
     kind : str
         ``"sharp"``: edge where the faces meet at an angle; ``"smooth"``: edge where they are tangent; ``"outline"``: place on a curved face
         where the line of sight touches it; ``"seam"``: edge inside one surface.
+        The bend lines of a plane blank from :meth:`structcad.api.Shape.unfold` count as smooth edges.
     visible : bool
         False if something is in front of the curve.
     covered : bool
@@ -463,9 +464,10 @@ class Projection:
 def _prims(proj, s, hidden, smooth, tol):
     out = []
     for c in proj.curves:
-        if c.covered or c.kind in ("smooth", "seam") and not (smooth and c.visible) or not (c.visible or hidden):
+        bend = c.kind == "smooth" and c.visible and "bend" in c.entity.tags                  # drawn whether or not smooth edges are
+        if c.covered or c.kind in ("smooth", "seam") and not (smooth and c.visible or bend) or not (c.visible or hidden):
             continue
-        layer = "HIDDEN" if not c.visible else dict(sharp="VISIBLE", outline="OUTLINE").get(c.kind, "SMOOTH")
+        layer = "BEND" if bend else "HIDDEN" if not c.visible else dict(sharp="VISIBLE", outline="OUTLINE").get(c.kind, "SMOOTH")
         if c.form == "line":
             p, q = s * c.point_at([0, 1])
             if np.linalg.norm(q - p) > 1e-9 * s * proj._d.size:                          # an edge seen end-on is a point
@@ -1694,18 +1696,26 @@ class View:
         r.values, r.hole = values, h
         return r
 
-    def holes(self, tol=None):
+    def holes(self, tol=None, skip=None):
         """Callouts for all round holes that are seen along their axis, one for each kind.
 
         Parameters
         ----------
         tol : float, tuple or str, optional
             Tolerance of the diameters, see :meth:`linear`.
+        skip : callable, str or list, optional
+            Holes that get no callout, are not counted and give no warning: a rule for a :class:`structcad.features.Hole`, the tag of
+            one of their faces, or a list of holes, circular edges and faces.
 
         Returns
         -------
         list of Dimension
             One for each group of equal holes that open towards the eye. Holes that a callout cannot describe are left out with a warning.
+
+        Raises
+        ------
+        ValueError
+            If `skip` fits no hole.
 
         Warns
         -----
@@ -1715,11 +1725,31 @@ class View:
         See Also
         --------
         hole
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> s = sc.Model().box(60, 40, 12).hole(10, (20, 20, 12), tag="bore").hole(3, (50, 20, 12))
+        >>> v = sc.Drawing(s).view("top")
+        >>> [c.text for c in v.holes(skip="bore")], len(v.holes(skip=lambda h: h.diameter.value > 15))
+        (['\xd86'], 1)
         """
-        out = []
+        out, none = [], skip is not None
+
+        def left_out(h):
+            if skip is None or callable(skip):
+                return skip is not None and bool(skip(h))
+            faces = [f for q in h.steps for f in q.faces]
+            if isinstance(skip, str):
+                return any(skip in f.tags for f in faces)
+            own = {(isinstance(x, Face), x.index) for f in faces for x in (f, *f.edges)}
+            return any(x is h or isinstance(x, Hole) and {f.index for q in x.steps for f in q.faces} == {f.index for f in faces} or isinstance(x, (Edge, Face)) and (isinstance(x, Face), x.index) in own for x in skip)
         for i, (s, _, M) in enumerate(self._whole):
             seen, sees = [], M[:3, :3].T @ self.projection.frame[3]
-            for h in holes(s) if s._b.n_solids else ():
+            every = holes(s) if s._b.n_solids else []
+            keep = [h for h in every if not left_out(h)]
+            none = none and len(keep) == len(every)
+            for h in keep:
                 a = h.axis @ sees                                                        # -1: the hole goes away from the eye
                 if abs(a) < 1 - 1e-9 or a > 0 and (not h.through or h.counterbore or h.countersink) or any(h.same_as(q) for q in seen):
                     continue
@@ -1727,7 +1757,111 @@ class View:
                     _warn(f"view {self.name}: {h!r} has no callout: dimension it in a section")
                     continue
                 seen.append(h)
-                out.append(self.hole((i, h), tol=tol))
+                out.append(self.hole((i, h), tol=tol, count=None if len(keep) == len(every) else sum(q.same_as(h) for q in keep)))
+        if none:
+            raise ValueError(f"view {self.name}: holes(skip={skip!r}): there is no such hole")
+        return out
+
+    def thread(self, face, text="{}", tol=None, digits=None, at=None):
+        """Callout of the thread on a shaft: its name and its length.
+
+        Parameters
+        ----------
+        face : Face, str or tuple
+            Cylinder with the mark of :meth:`structcad.api.Shape.thread`, or a tag of it. In an assembly ``(part, face)``.
+        text : str, default "{}"
+            Pattern around the name and the length.
+        tol : float, tuple or str, optional
+            Tolerance of the length, see :meth:`linear`.
+        digits : int, optional
+            Decimals of the length.
+        at : tuple of float, optional
+            Place of the end of the leader in mm from the point to which it points.
+
+        Returns
+        -------
+        Dimension
+            With the length of the thread as value; `values` has the diameter too.
+
+        Raises
+        ------
+        ValueError
+            If the face has no mark of a thread, or belongs to a hole.
+
+        See Also
+        --------
+        hole : Callout of a tapped hole.
+
+        Notes
+        -----
+        A view along the axis shows a marked thread, outside or inside, as three quarters of a thin circle, if it begins at the end towards
+        the eye [1]_: at the bottom of the grooves, which is the minor diameter of a shaft and the major one of a hole. The thin lines along the shaft
+        in a view from the side are not drawn.
+
+        References
+        ----------
+        .. [1] ISO 6410-1:1993, Technical drawings - Screw threads and threaded parts - Part 1: General conventions.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> s = sc.Model().cylinder(8, 60).thread("side", "M16", 30, start=(0, 0, 60))
+        >>> sc.Drawing(s).view("front").thread("thread").text
+        'M16 \xd7 30'
+        """
+        self._parallel()
+        i, f = face if isinstance(face, tuple) else (None, face)
+        if isinstance(f, str):
+            if i is None and len(self._whole) > 1:
+                raise ValueError(f"view {self.name}: the drawing has several parts: give (part name or number, tag)")
+            i = 0 if i is None else i
+            f = next((q for q in self._place((i, None))[1][0].faces_with(f) if q.type == "cylinder"), None)
+            if f is None:
+                raise ValueError(f"view {self.name}: no cylinder has the tag {face!r}")
+        face = f if i is None else (i, f)
+        f, part = self._place(face)
+        name = next((t[7:] for t in f.tags if t.startswith("thread=")), None) if isinstance(f, Face) else None
+        if name is None:
+            raise ValueError(f"view {self.name}: {f!r} has no mark of a thread; Shape.thread() makes it")
+        r = next(q for q in rounds(part[0]) if f in q.faces)
+        if r.hollow:
+            raise ValueError(f"view {self.name}: the thread {name} is in a hole: use hole()")
+        if "{}" not in text:
+            raise ValueError(f"text {text!r}: write {{}} where the measured number goes, so that the drawing agrees with the model")
+        r = Round(r.shape, r.kind, r._data, [q for q in r.faces if "thread=" + name in q.tags], False)      # without the rest of the shaft
+        a, b = text.split("{}", 1)
+        target, angles, arrow = self._touch(face)
+        length = r._height(r.ends[1]) - r._height(r.ends[0])
+        out = _Callout(self, target, angles, [], length, a + name + " \xd7 {}" + b, self.drawing.digits if digits is None else digits, part[0].model, tol=tol, at=at, arrow=arrow)
+        out.values = dict(length=length, diameter=2 * r.radius)
+        return out
+
+    def _threads(self, S):
+        """Thin circles for the marks of threads that are seen along their axis and begin at the end towards the eye."""
+        proj, out = self.projection, []
+        if proj._f is not None:
+            return out
+        x, y, w = proj.frame[1:]
+        for i, (s, _, M) in zip(proj._numbers, proj.parts):
+            for r in rounds(s) if s.faces_with("thread") else ():
+                name = next((t[7:] for f in r.faces for t in f.tags if t.startswith("thread=")), None)
+                if name is None or abs(M[:3, :3] @ r.axis @ w) < 1 - 1e-9:
+                    continue
+                try:
+                    form, D, P = parse(name.removesuffix("-LH"))
+                except ValueError:                                                       # a profile of the user's own: its depth is not in the name
+                    continue
+                rim = {e.index for f in r.faces if "thread" in f.tags for e in f.edges}
+                R = D / 2 if r.hollow else D / 2 - FORMS[form][1] * P
+                turn = {}
+                for c in proj.curves:
+                    if c.visible and c.part == i and c.kind != "seam" and c.ellipse and isinstance(c.entity, Edge) and c.entity.index in rim:
+                        o, _, _, s0, s1 = c.ellipse
+                        q = turn.setdefault(round(float(np.array(c.entity.midpoint) @ r.axis) / proj._d.size, 7), [o, 0.0])      # a rim can be two edges
+                        q[1] += abs(s1 - s0)
+                o = next((o for o, a in turn.values() if a > 1.5 * math.pi - 1e-6), None)
+                if o is not None:
+                    out.append(("THREAD", "arc", S * o, S * R, math.radians(100), math.radians(370)))      # the gap is off the centre lines
         return out
 
     def chamfer(self, face, text="{}", digits=None, at=None):
@@ -2263,7 +2397,7 @@ class View:
         d = self.drawing
         if self._parent is not None:
             return self._region.scaled(S).clip(self._parent._base(S))
-        out = _prims(self.projection, S, self._seen(), d.smooth, 0.01)
+        out = _prims(self.projection, S, self._seen(), d.smooth, 0.01) + self._threads(S)
         hatch = lambda cut: [q for face, turn, gap in cut for q in _hatch([S * _flat(c.bezier(0.01 / S)) for c in face.curves], turn, gap)]
         out += hatch(self._cut)
         for region, proj, cuts, kind in self._inner:
@@ -2443,7 +2577,7 @@ class View:
     def _annotate(self, S, base, centres, marks, lo, hi):
         """Dimensions and annotations at free places."""
         field, out, bad = _Field(), [], []
-        weight = dict(VISIBLE=100, OUTLINE=100, HIDDEN=40, SMOOTH=30, HATCH=8, BREAK=40)
+        weight = dict(VISIBLE=100, OUTLINE=100, HIDDEN=40, SMOOTH=30, BEND=30, THREAD=30, HATCH=8, BREAK=40)
         for layer in {p[0] for p in base}:
             field.add([p for p in base if p[0] == layer], weight.get(layer, 100))
         field.add(centres, 30)
@@ -2756,7 +2890,7 @@ class Drawing:
     hidden : bool, default True
         Draw hidden edges and outlines, dashed. Sections and the view "iso" are always without them.
     smooth : bool, default True
-        Draw the visible edges between tangent faces, as thin lines.
+        Draw the visible edges between tangent faces, as thin lines. Bend lines of a blank are drawn in any case, in the layer BEND.
     title, number, author, date : str
         Texts for the title block.
     center_lines : bool, default True

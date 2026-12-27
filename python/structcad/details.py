@@ -42,6 +42,16 @@ def _air(m, s, r, tool):
     _clear(s, tool & round_ if r.hollow else tool - round_, f"keyway(): the tool would cut what stands {'in the bore' if r.hollow else 'beside the shaft'} of the diameter {2 * _val(r.radius):.6g}")
 
 
+def _ends(m, s, r, lo, hi, u, depth):
+    """Refuse a keyway whose round end touches a free end of the cylinder: the wall between them would have no thickness along a line."""
+    R, x, side = r.radii[0], np.array([_val(c) for c in u]), 1 if r.hollow else -1
+    x = x / np.linalg.norm(x)
+    for t, h, out in ((lo, r.ends[0], -1), (hi, r.ends[1], 1)):
+        beyond = [r.origin + (h + 1e-4 * R * out) * r.axis + (R + side * f * _val(depth)) * x for f in (.25, .75)]
+        if abs(_val(t) - h) <= 1e-6 * R and any(m._m.classify(s._b, tuple(p)) <= 0 for p in beyond):          # no collar there
+            raise ValueError(f"keyway(): its round end touches the end of the cylinder at {_near(r.origin + h * r.axis)}, and no wall is left between them: make it shorter or move it with at")
+
+
 def keyway(m, s, face, length, at, width, depth, direction):
     r = _one(m, s, face, "keyway")
     d = 2 * _val(r.radius)
@@ -72,6 +82,7 @@ def keyway(m, s, face, length, at, width, depth, direction):
         raise ValueError("keyway(): the keyway of a shaft needs a length")
     h = _along(r, at)
     _inside(r, h - length / 2, h + length / 2, "keyway")
+    _ends(m, s, r, h - length / 2, h + length / 2, u, depth)
     lo = 0.0 if r.hollow else R - depth
     p = tuple(o + h * q + lo * w for o, q, w in zip(c, z, u))
     tool = m.slot(length, width, p, u, z).extrude(tuple((R + depth if r.hollow else 2 * depth) * w for w in u)).tag("keyway")

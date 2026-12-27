@@ -390,7 +390,7 @@ def clearance(parts, minimum):
             r = a.distance(b, max(most, 1e-8 * (size + np.abs(box[[i, j]]).max())), False)          # below its tolerance the search would end before it begins
             if r[0] and r[0][0][0] <= most:
                 d = Distance(parts[i], parts[j], r)
-                k = _touch(a, b) if d.value == 0 else 0
+                k = _touch(a, b) if d.value <= 1e-9 * max(a.size, b.size) else 0      # rounding can leave a rest between faces that lie on each other
                 out.append(Clearance(i, j, ("near", "touch", "overlap")[k], d))
     return out
 

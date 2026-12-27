@@ -53,7 +53,9 @@ Dimensions
 :meth:`~structcad.drawing.View.linear`, :meth:`~structcad.drawing.View.radius`, :meth:`~structcad.drawing.View.diameter` and :meth:`~structcad.drawing.View.angle` give one dimension.
 :meth:`~structcad.drawing.View.chain`, :meth:`~structcad.drawing.View.baseline` and :meth:`~structcad.drawing.View.ordinate` give a row: from point to point, from a common origin with one line each, and
 with values at the extension lines. :meth:`~structcad.drawing.View.holes` writes one callout for each kind of hole, with the number of equal ones, and :meth:`~structcad.drawing.View.chamfer` measures a chamfer.
-A thread is a note on a hole, ``hole(h, thread="M10")``: the model has the plain cylinder.
+``holes(skip="bore")`` leaves holes out, by a tag, a rule or a list.
+A thread is a note on a hole, ``hole(h, thread="M10")``: the model has the plain cylinder. Cylinders that :meth:`~structcad.Shape.thread` has marked need no note: the callout of the hole finds the name,
+:meth:`~structcad.drawing.View.thread` writes that of a shaft with its length, and a view along the axis shows the thin circle. Bend lines of a blank from :meth:`~structcad.Shape.unfold` are thin lines in the layer ``BEND``.
 
 *Places.* Dimension lines are stacked outside the view, the shorter ones inside. Texts, leaders and symbols are tried at several places. The drawing takes the one that covers the fewest lines and texts, and widens the
 space between the views where it is too small. Give ``offset`` or ``at`` to decide yourself.

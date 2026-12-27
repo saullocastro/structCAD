@@ -530,6 +530,8 @@ C.update({
     "flange-plate": (lambda m: m.box(9, 5, m["t"]).flange(lambda e: near(e.midpoint[0], 9) and e.midpoint[2] > .25, m["h"], m["r"], m["a"], inside=True, trim=(m["c"], 1.), relief=(.3, m["d"])), dict(t=.3, h=3., r=.4, a=1.3, c=.8, d=.5)),
     "flange-tray": (lambda m: m.box(9, 5, m["t"]).flange("zmax", 2., m["r"], inside=True, gap=m["g"]).flange("tip", 1., .3, gap=m["g"]), dict(t=.2, r=.3, g=.1)),
     "flange-sheet": (lambda m: m.rect(m["L"], 5).flange(None, m["h"], .4, -m["a"], gap=m["g"]), dict(L=9., h=2., a=1.4, g=.1)),
+    "flange-metal-gap": (lambda m: m.rect(m["L"], 5).flange(None, m["h"], .4, m["a"], gap=m["g"], thickness=m["t"]).thicken(m["t"]), dict(L=9., h=2., a=1.4, g=.1, t=.2)),
+    "flange-trim-corner": (lambda m: m.box(9, 5, m["t"]).flange("zmax", 2., m["r"], trim=(m["b"], 0.), gap=m["g"]), dict(t=.2, r=.3, g=.1, b=1.)),
     "unfold-tray": (lambda m: m.box(9, 5, m["t"]).flange("zmax", 2., m["r"], m["a"], inside=True, gap=m["g"], relief=(.6, .6)).unfold(m["k"]), dict(t=.2, r=.3, g=.1, a=1.5, k=.4)),
     "unfold-hole": (lambda m: (m.box(9, 5, .3).flange(side_of(9, .3), 3, m["r"]) - m.cylinder(m["q"], 9, origin=(9.2, 2.5, -4))).unfold(.4), dict(r=.4, q=.9)),
     "joggle-plate": (lambda m: m.box(9, 5, .3).joggle((0, 0, m["d"]), m["l"], m["r"], (m["x"], 0, 0), X), dict(d=.4, l=1.5, r=.5, x=3.)),

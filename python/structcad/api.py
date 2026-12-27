@@ -2380,7 +2380,7 @@ class Shape:
         ------
         ValueError
             If ``side`` is unknown, if the thickness is not positive, if the sheet is curved too much for the thickness, or if its
-            parts run into each other away from a common edge and ``side`` is not ``"mid"``. A sheet without two sides (a T joint, a Moebius strip) allows only
+            parts run into each other away from a common edge and ``side`` is not ``"mid"``. The message gives the place. A sheet without two sides (a T joint, a Moebius strip) allows only
             ``"mid"``. Thicken its parts one by one there, each on the side wanted, and join them with `fuse`. If a wire branches, or bends more tightly
             than the thickness allows.
 
@@ -2714,7 +2714,7 @@ class Shape:
         """
         return self.model._new("_extrude_to", self, face, None if direction is None else tuple(direction), of)
 
-    def hole(self, radius=None, origin=None, axis=(0, 0, -1), depth=None, counterbore=None, countersink=None, tip=None, *, diameter=None):
+    def hole(self, radius=None, origin=None, axis=(0, 0, -1), depth=None, counterbore=None, countersink=None, tip=None, *, diameter=None, tag=None):
         """Drill a round hole.
 
         See :doc:`/sweeps_lofts_features`.
@@ -2738,6 +2738,9 @@ class Shape:
             Full angle of the conical tip in radians, below `depth`. Default: flat bottom.
         diameter : float or Expr, optional
             Instead of the radius. The first numbers of `counterbore` and `countersink` are then diameters too, as in a drawing.
+        tag : str, optional
+            Name for the cylinder of the hole, without its widening, tip and bottom: :meth:`thread` and
+            :meth:`structcad.drawing.View.holes` find it by this name.
 
         Returns
         -------
@@ -2766,6 +2769,14 @@ class Shape:
         >>> s = m.box(2, 2, 1).hole(diameter=2 * m["r"], origin=(1, 1, 1), counterbore=(0.8, 0.3))          # the same
         >>> round(s.volume, 6)
         3.761239
+
+        A tapped hole:
+
+        >>> s = m.box(40, 40, 20).hole(diameter=8.5, origin=(20, 20, 20), depth=16, tag="tap").thread("tap", "M10", 12)
+        >>> round(sum(f.area for f in s.faces_with("tap")) / (3.141592653589793 * 8.5), 6)
+        16.0
+        >>> s.info["threads"][0]["name"]
+        'M10'
         """
         if origin is None:
             raise TypeError("hole(): an origin is needed, the point on the axis from which depths are measured")
@@ -2776,7 +2787,7 @@ class Shape:
             raise ValueError("a hole has either a counterbore or a countersink")
         if tip is not None and depth is None:
             raise ValueError("only a hole of given depth has a tip")
-        return self.model._new("_hole", self, radius, tuple(origin), tuple(axis), depth, None if counterbore is None else tuple(counterbore), None if countersink is None else tuple(countersink), tip)
+        return self.model._new("_hole", self, radius, tuple(origin), tuple(axis), depth, None if counterbore is None else tuple(counterbore), None if countersink is None else tuple(countersink), tip, *([] if tag is None else [tag]))
 
     def thread(self, faces, size=None, length=None, start=None, *, pitch=None, profile=None, left=False, runout=None, chamfer=None, real=False):
         r"""Thread on shafts and in holes, by name or by pitch: as a mark on the cylinder, or cut.
@@ -2854,7 +2865,7 @@ class Shape:
             raise TypeError("thread(): a name has its own profile; give a pitch with profile=(depth, angle, root)")
         return self.model._new("_thread", self, faces, size, pitch, length, None if start is None else tuple(start), None if profile is None else tuple(profile), bool(left), runout, chamfer, bool(real))
 
-    def flange(self, edges, length, radius, angle=_math.pi / 2, *, measure="outside", inside=False, trim=0.0, relief=None, gap=None):
+    def flange(self, edges, length, radius, angle=_math.pi / 2, *, measure="outside", inside=False, trim=0.0, relief=None, gap=None, thickness=None):
         r"""Bend up flanges at straight edges of a sheet or of a plate with thickness.
 
         See :doc:`/sheet_metal_and_details`.
@@ -2875,11 +2886,15 @@ class Shape:
         inside : bool, default False
             Cut the plate back so that the outer faces of plate and flange meet where the edge was: the outer size of a tray is then that of the plate.
         trim : float, Expr or (float, float), default 0
-            How much shorter than the edge the flange is at its two ends, the first at ``e.vertices[0]``.
+            How much shorter than the edge the flange is at its two ends, the first at ``e.vertices[0]``. At a corner such a flange ends there, without a mitre, whatever `gap` says.
         relief : (width, depth), optional
             Notches in the plate beside the ends of a trimmed bend, and at corners where two bends meet: `width` along the edge, `depth` from the bend into the plate.
         gap : float or Expr, optional
             Close the corners between flanges of this call: both are extended, or cut, to the plane that divides the corner, and stay apart by this gap. By default flanges end where the edge does.
+            At a sheet it is the gap of the sheet itself, in the middle of the metal: :meth:`thicken` puts walls perpendicular to the sheet, whose edges come closer to each other by :math:`t/\sqrt{2}` at a corner of 90 degrees between
+            flanges of 90 degrees. Give `thickness` to have the gap in the metal.
+        thickness : float or Expr, optional
+            Only for a sheet and with `gap`: the thickness it gets afterwards by ``thicken(thickness)``, as mid-surface. The gap is then the smallest distance of the thick flanges.
 
         Returns
         -------
@@ -2911,11 +2926,17 @@ class Shape:
         >>> tray = m.box(200, 120, m["t"]).flange("zmax", 30, m["r"], inside=True, gap=0.5)
         >>> print(len(tray.solids), [round(float(b - a), 9) for a, b in zip(*tray.bbox)])
         1 [200.0, 120.0, 30.0]
+
+        The same from a sheet, with 0.5 between the walls after it has got its thickness:
+
+        >>> sheet = m.rect(193, 113).flange(None, 30, m["r"] + m["t"] / 2, gap=0.5, thickness=m["t"])
+        >>> len(sheet.thicken(m["t"]).solids)
+        1
         >>> hem = m.box(100, 40, 1).flange(lambda e: "ymax" in e.tags or e.midpoint[1] == 40 and e.midpoint[2] == 1, 8, 0.5, sc.rad(180), measure="flat")
         """
         if measure not in ("outside", "flat"):
             raise ValueError(f"flange(): measure must be 'outside' or 'flat', not {measure!r}")
-        return self.model._new("_flange", self, edges, length, radius, angle, measure, bool(inside), tuple(trim) if _many(trim) else trim, None if relief is None else tuple(relief), gap)
+        return self.model._new("_flange", self, edges, length, radius, angle, measure, bool(inside), tuple(trim) if _many(trim) else trim, None if relief is None else tuple(relief), gap, *(() if thickness is None else (thickness,)))
 
     def joggle(self, depth, length, radius, origin, axis):
         r"""Step to the side in a sheet or a profile, for example over the edge of another part.
@@ -7731,8 +7752,9 @@ class Model:
         new = [[p for p in q if all(_np.linalg.norm(_np.subtract(p, z)) > size for z in b)] for q, b in zip((list(map(place, edges)), [[_val(c) for c in self._m.vexpr(v)] for v in verts]), before)]
         if new[0] or new[1]:
             what = "along a line" if new[0] else "in a point"
+            pinched = r.n_solids < 2 or any(any(self._m.thin_contacts(s._b)) for s in Shape(self, r).solids)
             _warn(f"the union touches only {what} at {_place((new[0] or new[1])[0])}" + (f" and at {len(new[0]) + len(new[1]) - 1} other places" if len(new[0]) + len(new[1]) > 1 else "")
-                  + ": nothing is carried over there, and the solid is not sound (not manifold). Let the parts overlap, or use fragment() or an Assembly if they are meant to stay apart")
+                  + ": nothing is carried over there, and " + ("the solid is not sound (not manifold)" if pinched else "the parts stay separate solids") + ". Let the parts overlap, or use fragment() or an Assembly if they are meant to stay apart")
 
     def _boolean_(self, a, b, op, seams=False): return self._seamless(self._m.boolean(a._b, b._b, op), op, (a, b), seams)
 
@@ -8310,7 +8332,7 @@ class Model:
             d = n if sum((b - a) * _val(c) for a, b, c in zip(i["point"], t["point"], n)) > 0 else tuple(-c for c in n)
         return self._m.extrude_to(s._b, _unit(d), k)
 
-    def _hole_(self, s, r, o, axis, depth, bore, sink, tip):
+    def _hole_(self, s, r, o, axis, depth, bore, sink, tip, tag=None):
         for x, what in ((r, "radius"), (depth, "depth"), *((x, w) for x, w in zip(bore or (), ("radius of the counterbore", "depth of the counterbore"))), *((x, w) for x, w in zip(sink or (), ("radius of the countersink", "angle of the countersink"))), (tip, "angle of the tip")):
             if x is not None and not (0 < _val(x) and ("angle" not in what or _val(x) < _math.pi)):
                 raise ValueError(f"the {what} must be positive" + (" and below pi" if "angle" in what else "") + f", here {_val(x):.6g}")
@@ -8336,6 +8358,9 @@ class Model:
             if sum((_val(b[i]) - _val(a[i])) * _val(n[i]) for i in range(3)) < -1e-12 * L:
                 raise ValueError("the hole is not as deep as its counterbore or countersink")
         tool = self._m.revolve(self._m.face([self._m.polyline(p, True)]), o, n, 0.0, True)
+        if tag is not None:                                                       # a counterbore is a wider cylinder
+            wide = {f.index: _math.hypot(*_np.cross(_np.subtract(f.point, [_val(c) for c in o]), [_val(c) for c in n])) for f in Shape(self, tool).faces if f.type == "cylinder"}
+            tool = self._m.tagged(tool, tag, [i for i, w in wide.items() if w < 1.000001 * min(wide.values())])
         return self._removed(s._b, tool, "hole")
 
     def _flange_(self, s, *a):

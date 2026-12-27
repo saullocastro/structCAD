@@ -18,7 +18,7 @@ import numpy as np
 __all__ = ["write_files"]
 
 # layer: (line width, dashes, AutoCAD colour)
-LAYERS = dict(VISIBLE=(0.5, (), 7), OUTLINE=(0.5, (), 7), SMOOTH=(0.18, (), 8), HIDDEN=(0.25, (3, 1.5), 8), HATCH=(0.18, (), 8), DIMENSION=(0.18, (), 5),
+LAYERS = dict(VISIBLE=(0.5, (), 7), OUTLINE=(0.5, (), 7), SMOOTH=(0.18, (), 8), HIDDEN=(0.25, (3, 1.5), 8), BEND=(0.25, (), 3), THREAD=(0.25, (), 7), HATCH=(0.18, (), 8), DIMENSION=(0.18, (), 5),
               CENTER=(0.18, (8, 1.5, 1, 1.5), 1), CUTTING=(0.35, (8, 1.5, 1, 1.5), 1), BREAK=(0.18, (), 8), OTHERSIDE=(0.18, (2, 1), 5), SHEET=(0.35, (), 7))
 TEXT = 3.5                                                         # height of capitals
 CAP = 0.718                                                        # the same as a fraction of the size of the font Helvetica

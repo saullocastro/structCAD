@@ -1055,3 +1055,20 @@ more than two faces. `unfold` compares area times thickness with the volume wher
 A coil: `clash` in `sweep.cpp` skips faces that share a corner, and the turns of a coil do. `apart_from_itself` looks at the path: by Schur's theorem two points nearer than 2 rho belong together only over an arc of at most pi rho if no
 bend is tighter than rho. With rho the disc of the section about the path a hit is a proof. With rho the reach of the section it is only a reason to compare the faces (`path_returns`, then `defects`). The tools of threads skip the
 second search: their section is narrower than the pitch.
+
+## Sheets that meet, long threads and lines of contact (`offset.cpp`, `distance.cpp`, `reshape.cpp`)
+`thicken` tests its result: walls that would cross themselves (`meets_itself`) and pairs of faces that cross (`crossed`). Most pairs are proven apart without a search: by the sides of planes and cylinders, by triangles with
+their deviation (`aside`), for gentle splines by the bound of their normals (`keeps_off`). The rest goes to the search of `defects`. If the direct way fails, the sheet is thickened face by face and united. The gap of `flange` is that
+of the middle surface; with `thickness` the plane of the mitre moves back by the share of the thickness that leans over it (`_lean`).
+
+Two threads that fit are near each other everywhere, so distance bounds decide nothing. `contact` looks for one point of a part inside of the other, which proves an overlap, before it searches for the place of contact; `only_touch` asks this
+before an intersection of two parts with 1000 control points or more. `Assembly` computes equal pairs once: same parts, same relative position (`_alike`).
+
+`reshape.cpp` closes the hole that a chamfer leaves by dividing its polygon. Without a memo the search was exponential in the turns of a thread beside it. All parts are remembered now, also those that work, near sides are joined first,
+and the number of steps is bounded; what lies beyond is refused with a message.
+
+Where several faces lie in one direction at an edge, as the walls of two cylinders that touch along a line, `shells` has to pair them by what is met first a little beside the edge. It compared them only with the face from which it looks;
+now also with each other (`sooner`). So parts that touch along a line stay separate, sound solids, and the union warns. One solid that touches itself keeps its "crowded edge".
+
+Drawings: an edge with the tag "bend" between two faces of one plane is a smooth edge for the hidden lines (it was a seam) and goes to the layer BEND. A marked thread gives three quarters of a thin circle in the layer THREAD, if its rim
+is seen from the end where it begins.
