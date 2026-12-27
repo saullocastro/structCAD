@@ -7864,7 +7864,8 @@ class Model:
         Returns
         -------
         Shape
-            All bodies of the shapes.
+            All bodies of the shapes. The weld seams of the shapes, ``info["welds"]``, are listed together. :meth:`fragment` joins shapes with each other, and not the parts of one collected
+            shape: give it the parts themselves.
 
         Raises
         ------
@@ -7935,7 +7936,8 @@ class Model:
         Parameters
         ----------
         *shapes : Shape
-            Shapes of this model, at least one, or one list of them. Shapes whose bounding boxes are apart are joined together.
+            Shapes of this model, at least one, or one list of them. Shapes whose bounding boxes are apart are joined together. Every shape is taken as it is: parts that
+            :meth:`collect` has put into one shape get nothing in common with each other.
 
         Returns
         -------
@@ -8255,7 +8257,8 @@ class Model:
         b = shapes[0]._b
         for s in shapes[1:]:
             b = b.merged(s._b)
-        return b
+        welds = [w for s in shapes for w in s.info.get("welds", ())]
+        return (b, {"welds": welds}) if welds else b
 
     def _heal_(self, s, tol, holes, orient, small, trim):
         from . import near, reshape

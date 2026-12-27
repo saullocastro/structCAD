@@ -26,3 +26,12 @@ def test_contact_with_a_gap_within_the_tolerance_is_joined(gap):
     assert _shared(r) == pytest.approx(20, rel=1e-9) and not r.check()
     assert any("joined there" in str(q.message) for q in w) == (gap > 1e-9)
     assert len(m.rect(20, 20, origin=(-10, 0, 0)).fragment(m.line((0, -3, gap), (0, 23, gap))).faces) == 2
+
+
+def test_collect_keeps_the_welds():
+    m = sc.Model(a=1.0)
+    s = (m.box(20, 20, 2) | m.box(2, 20, 10, origin=(9, 0, 2))).fillet_weld(leg=m["a"])
+    c = m.collect(m.box(1, 1, 1, origin=(50, 0, 0)), s, m.box(1, 1, 1, origin=(60, 0, 0)))
+    assert [float(w["length"]) for w in c.info["welds"]] == [40.0]
+    assert float(c.rebuild(a=2.0).info["welds"][0]["throat"]) == pytest.approx(math.sqrt(2))
+    assert not m.collect(m.box(1, 1, 1)).info
