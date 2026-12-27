@@ -1047,7 +1047,7 @@ class Shape:
         Parameters
         ----------
         tag : str
-            Tag.
+            Tag, or several as in ``"lid & zmax"``: the faces that have all of them.
 
         Returns
         -------
@@ -1060,8 +1060,15 @@ class Shape:
         >>> top, = sc.Model().box(3, 2, 1).faces_with("zmax")
         >>> print(round(top.area, 9))
         6.0
+
+        Those with two or more tags, here the top of a box that has a name of its own:
+
+        >>> lid = sc.Model().box(3, 2, 1).tag("lid")
+        >>> len(lid.faces_with("lid")), len(lid.faces_with("lid & zmax"))
+        (6, 1)
         """
-        return [f for f in self.faces if tag in f.tags]
+        two = _both(tag)
+        return [f for f in self.faces if tag in f.tags or two and two <= set(f.tags)]
 
     def edges_with(self, tag):
         """Edges that have a tag of their own; the tag of a face is not one of its edges.
@@ -1071,7 +1078,7 @@ class Shape:
         Parameters
         ----------
         tag : str
-            Tag.
+            Tag, or several as in ``"zmax & ymax"``: the edges that belong to all of them, by a tag of their own or of a face at the edge, as in :meth:`fillet`.
 
         Returns
         -------
@@ -1090,8 +1097,14 @@ class Shape:
         >>> _ = b.edges[0].tag("weld")
         >>> [round(e.length, 9) for e in b.edges_with("weld")]
         [3.0]
+        >>> [round(e.length, 9) for e in b.edges_with("zmax & ymax")]
+        [3.0]
         """
-        return [e for e in self.edges if tag in e.tags]
+        own = [e for e in self.edges if tag in e.tags]
+        if own or not (two := _both(tag)):
+            return own
+        of = {t: {e for f in self.faces if t in f.tags for loop in f._i["loops"] for e, _ in loop} for t in two}
+        return [e for e in self.edges if all(e.index in of[t] or t in e.tags for t in two)]
 
     def sheet(self, faces=None):
         """Single faces of a solid or a sheet as a sheet of their own.
@@ -8117,7 +8130,8 @@ class Model:
                 n[e] = n.get(e, 0) + 1
         if not (rule is None or isinstance(rule, str) or callable(rule)):
             raise TypeError(f"edges: a tag or a rule, lambda e: ..., is needed, not {type(rule).__name__}")
-        sel = [e.index for e, k in n.items() if k == 1 and (rule is None or (rule in e.tags if isinstance(rule, str) else rule(e)))]
+        named = set(s.edges_with(rule)) if isinstance(rule, str) else ()
+        sel = [e.index for e, k in n.items() if k == 1 and (rule is None or (e in named if isinstance(rule, str) else rule(e)))]
         if not sel:
             raise ValueError("no free edge selected" + (f": none has the tag {rule!r}" if isinstance(rule, str) else ""))
         return _core.Body.of([], sel, [])
@@ -8317,7 +8331,7 @@ class Model:
             return {f.index: d for f in s.faces}
         r = {}
         for rule, x in d.items():
-            on = s.faces if rule is None else [f for f in s.faces if (rule(f) if callable(rule) else rule in f.tags)]
+            on = s.faces if rule is None else [f for f in s.faces if rule(f)] if callable(rule) else s.faces_with(rule)
             if not on and rule is not None:
                 raise ValueError(f"{name}: no faces selected: " + self._nothing(s, rule, "face"))
             for f in on:
@@ -8622,7 +8636,7 @@ class Model:
         if callable(faces):
             sel = [f for f in s.faces if faces(f)]
         elif isinstance(faces, str):
-            sel = [f for f in s.faces if faces in f.tags] or [f for f in s.faces if (two := _both(faces)) and two <= set(f.tags)]
+            sel = s.faces_with(faces)
         else:
             sel = _listed(s, faces, Face)
         if not sel:
@@ -8665,9 +8679,8 @@ class Model:
         elif isinstance(edges, str):                                    # edges with the tag, and those around the faces with it
             around = {e for f in s.faces if edges in f.tags for loop in f._i["loops"] for e, _ in loop}
             sel = [e for e in s.edges if e.index in around or edges in e.tags]
-            if not sel and (two := _both(edges)):                       # "zmax & ymax": the edges that belong to both
-                of = [{e for f in s.faces if t in f.tags for loop in f._i["loops"] for e, _ in loop} for t in two]
-                sel = [e for e in s.edges if all(e.index in q or t in e.tags for t, q in zip(two, of))]
+            if _both(edges):                                            # "zmax & ymax": the edges that belong to both
+                sel = s.edges_with(edges)
         else:
             sel = _listed(s, edges, Edge)
         if not sel:
@@ -8766,7 +8779,7 @@ class Model:
             raise ValueError("a face given by a tag or a rule needs the shape it belongs to (of=...)")
         if not (isinstance(face, str) or callable(face)):
             raise TypeError(f"the face at which the extrusion ends must be a Face, a tag or a rule, not {type(face).__name__}")
-        sel = [f for f in of.faces if (face in f.tags if isinstance(face, str) else face(f))]
+        sel = of.faces_with(face) if isinstance(face, str) else [f for f in of.faces if face(f)]
         if not sel:
             raise ValueError("no face selected")
         q = [self._m.face_info(f.index) for f in sel]

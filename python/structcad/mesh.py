@@ -29,7 +29,7 @@ def _parts(shape, k):
     """Faces or edges named by an entity, a tag or a list of these."""
     from .api import Edge, Face
     if isinstance(k, str):
-        r = [f for f in shape.faces if k in f.tags] or [e for e in shape.edges if k in e.tags]
+        r = shape.faces_with(k) or shape.edges_with(k)
         if not r:
             raise KeyError(f"no face or edge has the tag {k!r}")
         return r
@@ -514,7 +514,7 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         if not h > 0:
             raise ValueError(f"the size at {k!r} must be positive, not {h}")
         if isinstance(k, str):
-            F, E = [f for f in shape.faces if k in f.tags], [e for e in shape.edges if k in e.tags]
+            F, E = shape.faces_with(k), shape.edges_with(k)
             if not F and not E:
                 raise KeyError(f"no face or edge has the tag {k!r}")
             fs.update({f.index: h for f in F})
@@ -1023,7 +1023,7 @@ class FEMesh:
         Parameters
         ----------
         entity : Face, Edge, Vertex or str
-            Part of the meshed shape, or a tag of faces; if no face has the tag, a tag of edges.
+            Part of the meshed shape, or a tag of faces, or several as in :meth:`~structcad.Shape.faces_with`; if no face has the tag, a tag of edges.
 
         Returns
         -------
@@ -1049,7 +1049,7 @@ class FEMesh:
         """
         from .api import Vertex
         if isinstance(entity, str):
-            E = [f for f in self.shape.faces if entity in f.tags] or [e for e in self.shape.edges if entity in e.tags]
+            E = self.shape.faces_with(entity) or self.shape.edges_with(entity)
             if not E:
                 raise KeyError(f"no face or edge has the tag {entity!r}")
             return np.unique(np.concatenate([self.nodes_of(e) for e in E]))

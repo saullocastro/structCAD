@@ -1340,7 +1340,7 @@ def _entities(mesh, on):
     if isinstance(on, (Face, Edge)):
         return [on]
     if isinstance(on, str):
-        r = [f for f in mesh.shape.faces if on in f.tags] or [e for e in mesh.shape.edges if on in e.tags]
+        r = mesh.shape.faces_with(on) or mesh.shape.edges_with(on)
         if not r:
             raise KeyError(f"no face or edge has the tag {on!r}")
         return r
