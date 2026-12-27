@@ -129,6 +129,9 @@ def cases():
     add(T, "box, open at the top", lambda k, s: k.shell(*s, .1), lambda k: (lambda b: (b, k.face_at(b, 2, 1.)))(k.box(O, (4, 3, 1))))
     add(T, "cylinder, open at the top", lambda k, s: k.shell(*s, .1), lambda k: (lambda b: (b, k.face_at(b, 2, 2.)))(k.cyl(O, Z, 1, 2)))
     add(T, "wing, hollow, open at the tip", lambda k, s: k.shell(*s, .001), lambda k: (lambda b: (b, k.face_at(b, 1, 4.)))(k.wing(3)))
+    # spline sheets much thinner than their triangles are exact; the kernel proves that both sides do not meet
+    for what in ("wing skin", "twisted blade", "fuselage"):
+        add(T, f"{what}, thickened", lambda k, s: k.thicken(s, .003), lambda k, what=what: k.sheet_of(what), only="sc")
     T = "Typical blends, shells and offsets"                # the part and the edges chosen by points are not timed
 
     def request(k, name):
@@ -551,6 +554,22 @@ def sc():
         def draft(self, s, faces, a, z): return s.draft(a, faces, ((0, 0, z), Z))
         def offset(self, s, d): return s.offset(d)
         def shell(self, s, face, t): return s.shell(t, [face])
+        def thicken(self, s, t): return s.thicken(t)
+
+        def sheet_of(self, what):
+            m = self.m
+            if what == "fuselage":
+                rows = [[(r * math.cos(a), r * math.sin(a), z) for a in np.arange(13) * math.pi / 6] for r, z in ((.3, 0), (.8, 1), (1, 2), (1, 5), (1, 8), (.8, 10), (.4, 12))]
+                return m.loft([m.wire(m.spline(p[:7]), m.spline(p[6:12] + p[:1])) for p in rows], solid=False)
+
+            def section(c, x, z, turn):                     # a blunt trailing edge that stays open
+                e, f = math.cos(turn), math.sin(turn)
+                at, to = lambda a, b: (x + a * e - b * f, a * f + b * e, z), lambda a, b: (a * e - b * f, a * f + b * e, 0)
+                return m.wire(m.spline([at(c, .01), at(.6 * c, .07), at(.2 * c, .08), at(0, 0)], tangents=(to(-.6 * c, .1), to(0, -.25))),
+                              m.spline([at(0, 0), at(.2 * c, -.06), at(.6 * c, -.04), at(c, -.01)], tangents=(to(0, -.25), to(.6 * c, .06))))
+            turn = .7 if what == "twisted blade" else 0.
+            return m.loft([section(c, x, z, turn * z / 3) for c, x, z in ((1, 0, 0), (.9, .1, 1), (.6, .4, 3))], solid=False)
+
         def circle(self, a, c, r): return self.m.circle(r, c, normal=a)
         def curve(self, ctrl, knots): return self.m.bspline(ctrl, 3, knots)
 

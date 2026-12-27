@@ -3,7 +3,8 @@
     python ab.py OLD [words] [--spend S] [--core N] [--all]     # OLD: another working copy with its built library, or the word occt; words: only the cases with one of these names, or with one of them in the name
 
 Printed are the best and the median times, the quotient of the best times, and the largest relative difference of the results: volume and area of solids, all values
-of the other cases. S (default 2): seconds for each case. --all: with the cases that OCCT cannot do.
+of the other cases. S (default 2): seconds for each case. --all: with the cases that OCCT cannot do; two versions of structCAD
+are compared with these anyway, but for the moved meshes.
 OCCT runs with the python of the environment OCCT_ENV (default ~/miniconda3/envs/structcad_ref); its results are not compared here (bench.py does that)."""
 import json
 import os
@@ -71,7 +72,7 @@ def main(old, words, spend, core, every):
     print(f"{'ms':50s}{'old':>10s}{'new':>10s}{'median':>10s}{'median':>10s}{'old/new':>9s}{'runs':>6s}  difference")
     keys = {c.key for c in bench.cases()}
     for c in bench.cases():
-        if words and not any(w == c.key if w in keys else w in c.key for w in words) or c.only and not every:
+        if words and not any(w == c.key if w in keys else w in c.key for w in words) or c.only and not every and (old == OCCT or c.kind == "mesh"):
             continue
         v = [ask(w, c.key, "v") for w in W]
         T = [[], []]
