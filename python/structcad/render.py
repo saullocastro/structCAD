@@ -509,7 +509,10 @@ class Scene:
             z = lo[2] if self.ground is True else float(self.ground)
             g = 4 * size
             X = np.array([[-g, -g, 0], [g, -g, 0], [g, g, 0], [-g, g, 0]]) + [centre[0], centre[1], z - 1e-4 * size]
-            parts.append(dict(X=X, N=np.tile([0, 0, 1.0], (4, 1)), T=np.array([[0, 1, 2], [0, 2, 3]]), color=np.ones(3), opacity=1.0, gloss=0.0, s=None, table=None, ground=True))
+            if D is not None:                                          # only what lies in front of the eye has a picture
+                far = 0.9 * D - (X - centre) @ R[2]
+                X = np.array([q for i in range(4) for j in [(i + 1) % 4] for q in ([X[i]] if far[i] > 0 else []) + ([X[i] + far[i] / (far[i] - far[j]) * (X[j] - X[i])] if far[i] * far[j] < 0 else [])])
+            parts.append(dict(X=X, N=np.tile([0, 0, 1.0], (len(X), 1)), T=np.array([[0, i, i + 1] for i in range(1, len(X) - 1)]), color=np.ones(3), opacity=1.0, gloss=0.0, s=None, table=None, ground=True))
         S = _Soup(parts)
         xy, depth, iz = pixel(S.X)
         xy = xy * k
