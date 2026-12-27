@@ -51,7 +51,21 @@ def test_spiral_thicker_than_half_its_pitch_on_one_side(t):
 
 def test_revolved_spiral_that_runs_into_its_own_end_is_refused():
     m = sc.Model()
-    s = _spiral(m, 1.0, 1.4, 20).revolve(axis=(0, 1, 0))
+    s = _spiral(m, 1.0, 1.2, 24).revolve(axis=(0, 1, 0))
     assert s.thicken(.8).n_faces > 0
     with pytest.raises(ValueError, match="comes back to its own end"):              # made with crossing faces before; and the search for a way round it did not end
         s.thicken(1.02)
+
+
+# ---- the place of a keyway
+def test_keyway_lies_beside_the_point_that_is_given():
+    m = sc.Model(a=0.3)
+    shaft = m.cylinder(20, 100).tag("shaft")
+    here = lambda s: np.mean([f.centroid for f in s.faces_with("keyway") if f.type == "plane"], axis=0)
+    one = shaft.keyway("shaft", 30, at=(-20, 0, 30))                                # was cut at +x
+    assert here(one)[0] < -15 and here(shaft.keyway("shaft", 30, at=(0, 20, 30)))[1] > 15
+    assert here(shaft.keyway("shaft", 30, at=(0, 0, 30)))[0] > 15                   # on the axis: the first direction, as before
+    assert here(shaft.keyway("shaft", 30, at=(-20, 0, 30), direction=(1, 0, 0)))[0] > 15
+    assert one.keyway("shaft", 30, at=(20, 0, 30)).volume == pytest.approx(2 * one.volume - shaft.volume, rel=1e-12)
+    s = shaft.keyway("shaft", 30, at=(20 * sc.cos(m["a"]), 20 * sc.sin(m["a"]), 30))
+    assert math.atan2(*here(s)[1::-1]) == pytest.approx(.3) and math.atan2(*here(s.rebuild(a=2.0))[1::-1]) == pytest.approx(2.0)

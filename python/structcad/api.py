@@ -3060,7 +3060,7 @@ class Shape:
         width, depth : float or Expr, optional
             Width, and depth from the outermost line of the cylinder. Default: those of DIN 6885-1 for the diameter in mm, 6 to 110.
         direction : (3,) sequence of float or Expr, optional
-            From the axis to the keyway.
+            From the axis to the keyway. Default: towards `at` if that point is not on the axis.
 
         Returns
         -------

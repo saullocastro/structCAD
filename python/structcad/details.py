@@ -70,6 +70,11 @@ def keyway(m, s, face, length, at, width, depth, direction):
             raise ValueError(f"keyway(): DIN 6885 has a key for diameters over {KEYS[0][0]} up to {KEYS[-1][1]} here, and the cylinder has {d:.6g}; give width and depth")
         width, depth = row[2], row[5] if r.hollow else row[4]
     z = tuple(r._data[1])
+    if direction is None and at is not None:                        # a point beside the cylinder tells the side as well
+        h = _along(r, at)
+        away = tuple(a - o - h * q for a, o, q in zip(at, r._data[0], z))
+        if np.linalg.norm([_val(c) for c in away]) > 1e-6 * _val(r.radius):
+            direction = away
     if direction is None:
         u = r._data[2]
     else:
