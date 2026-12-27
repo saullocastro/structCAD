@@ -1,6 +1,6 @@
 # Typical requests in structCAD and OCCT
 
-Written by `typical_table.py`, where the words of the columns "checked by" are explained. Volumes in mm^3, times in ms for the blends, shells, offsets, thickenings and drafts alone. Gradient: the largest relative difference of the exact derivatives of the volume to rebuilt parts.
+Written by `typical_table.py`, where the words of the columns "checked by" are explained. Volumes in mm^3, times in ms for the blends, shells, offsets, thickenings and drafts alone, the best of five runs. Gradient: the largest relative difference of the exact derivatives of the volume to rebuilt parts.
 
 Over the 67 requests that both programs make, structCAD takes 0.10 s and OCCT 0.54 s.
 
