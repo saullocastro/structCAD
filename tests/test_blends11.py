@@ -103,3 +103,12 @@ def test_balls_that_touch_from_inside(k, seed):
         x = mesh.nodes[next(iter(mesh.cells.values()))[:, :4]]
         v = np.einsum("ij,ij->i", x[:, 1] - x[:, 0], np.cross(x[:, 2] - x[:, 0], x[:, 3] - x[:, 0])) / 6
         assert v.min() > 0 and v.sum() == pytest.approx(float(s.volume), rel=.4 * h * h)      # chords of balls of radius 1
+
+
+def test_refusal_names_the_bend():
+    """The narrowest bend of a wall along a parabola has the radius a^2 / (2 k) = 6.25; a ball of 9 does not fit there."""
+    m = sc.Model()
+    void = m.face(m.wire(m.spline([(x, 8 * (x / 10)**2, 8) for x in np.linspace(-10, 10, 41)]), m.line((10, 8, 8), (10, 23, 8)), m.line((10, 23, 8), (-10, 23, 8)), m.line((-10, 23, 8), (-10, 8, 8))))
+    b = m.box(60, 60, 20, origin=(-30, -20, 0)) - void.extrude((0, 0, 20))
+    with pytest.raises(ValueError, match=r"it bends with the radius 6\.2\d* at .*no larger ball fits there"):
+        b.fillet(9, lambda e: _floor(e) and e.midpoint[1] < 4)
