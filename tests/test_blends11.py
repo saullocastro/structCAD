@@ -82,3 +82,24 @@ def test_sloping_walls_and_tapered_corners():
     a = mesh.nodes[mesh.triangles]
     assert np.einsum("ij,ij->", a[:, 0], np.cross(a[:, 1], a[:, 2])) / 6 == pytest.approx(float(cone.volume), rel=1e-4)
 
+
+
+@pytest.mark.parametrize("k", [4, 12, 24])
+@pytest.mark.parametrize("seed", [1163, 3209])
+def test_balls_that_touch_from_inside(k, seed):
+    """Three neighbouring nodes of the seam between two halves were a triangle on both of them, and no solid was between the two."""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).parents[1] / "verification" / "tess"))
+    argv, sys.argv = sys.argv, sys.argv[:1]
+    try:
+        import random_parts
+    finally:
+        sys.argv = argv
+    s = random_parts.sides(seed)
+    h = float(np.linalg.norm(s.bbox[1] - s.bbox[0])) / k
+    for order in (1, 2):
+        mesh = s.mesh(h, order=order)
+        x = mesh.nodes[next(iter(mesh.cells.values()))[:, :4]]
+        v = np.einsum("ij,ij->i", x[:, 1] - x[:, 0], np.cross(x[:, 2] - x[:, 0], x[:, 3] - x[:, 0])) / 6
+        assert v.min() > 0 and v.sum() == pytest.approx(float(s.volume), rel=.4 * h * h)      # chords of balls of radius 1
