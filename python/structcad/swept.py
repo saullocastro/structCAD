@@ -114,6 +114,8 @@ def thicken_parts(model, s, t):
     done = {}
     for edges in ends.values():
         star = frozenset().union(*(use[e] for e in edges))
+        if len(star) == len(faces):                 # the sheet itself, which failed before
+            return None
         if star in todo or star in done:
             continue
         try:

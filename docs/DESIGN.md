@@ -1075,6 +1075,15 @@ now also with each other (`sooner`). So parts that touch along a line stay separ
 Drawings: an edge with the tag "bend" between two faces of one plane is a smooth edge for the hidden lines (it was a seam) and goes to the layer BEND. A marked thread gives three quarters of a thin circle in the layer THREAD, if its rim
 is seen from the end where it begins.
 
+Faults without a word, found by the review audit5:
+
+- **Common parts as thin as the tolerance** (`mk_boolean_near`). Corners closer than four times the tolerance (1e-7 of the size) become one. A nut moved by 1e-5 on its bolt has an overlap of about that width: single corners of the strip were joined, and its volume was off by more than itself, also negative, while the
+  test of the volumes allows tolerance times area. A common part smaller than ten times this error is computed again with a tenth and a hundredth of the tolerance, until no corners are joined and the volume is larger than its error. If neither settles it, a result below its own error is refused.
+- **Seeds of moved splines** (`seeds` in `geom.cpp`) lie on the moved surface. They lay on the surface it was made from; for a spiral thicker on one side than half its pitch the next turn is nearer there, and the outline was found on the wrong turn.
+- **A sheet that comes back to its own end.** `crossed` leaves out faces with a common edge, but a spiral can run through the wall at its own free edge. The wall consists of lines along the normals: each is cut with both sides of the sheet by itself, at the points of the edge and halfway between them.
+- `thicken_parts` gives up if the faces around one corner are the whole sheet: it called itself with the same sheet without end.
+- `check()` calls it "faces touch" where two faces of sheets have one tangent plane and stay on one side of each other. `fragment` makes no common edge there.
+
 ## Weld seams (`welds.py`)
 - *Fillet welds* are what `chamfer` adds in a concave edge of the united parts, cut out again with the parts, so mitres, tubes and saddles need no code of their own. The throat over the leg is cos(angle in air / 2), an
   expression of the normals; edges are chamfered together only if this factor has equal values *and* derivatives (`_speeds`), as a web that is square only now opens on one side and closes on the other.
