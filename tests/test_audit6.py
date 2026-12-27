@@ -127,10 +127,11 @@ def test_curvature_with_derivatives():
                 t = minimize_scalar(lambda t: np.sum((np.array(q.point_at(t)) - y) ** 2), bounds=(.35, .45), method="bounded", options=dict(xatol=1e-13)).x
                 v.append(math.hypot(*q.curvature_at(t)))
             assert d(k)[i] == pytest.approx((v[0] - v[1]) / 2e-4, rel=1e-5, abs=1e-6)
-    # a circle at the present angle only
-    m = sc.Model(a=0.0)
-    s = m.cone(4, 2, 10) - m.box(20, 20, 20, origin=(-10, -10, 5)).rotate(m["a"], (1, 0, 0), (0, 0, 5))
-    e = next(e for e in s.edges if e.type != "line" and abs(e.midpoint[2] - 5) < 1e-9)
-    assert e.curvature == pytest.approx(1 / 3)
-    with pytest.raises(ValueError, match="no derivative"):
-        e.curvature_expr_at(.5)
+    # a circle at the present values only
+    m = sc.Model(a=3.0)
+    s = m.face(m.ellipse(m["a"], 3)).extrude((0, 0, 10))
+    s = [s.edges[0], next(e for e in (s - m.box(20, 20, 20, origin=(-10, -10, 5))).edges if e.type != "line" and abs(e.midpoint[2] - 5) < 1e-9)]
+    for e in s:
+        assert e.curvature == pytest.approx(1 / 3)
+        with pytest.raises(ValueError, match="no derivative"):
+            e.curvature_expr_at(.3)
