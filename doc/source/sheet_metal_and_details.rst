@@ -69,18 +69,40 @@ thread in the same section, only turned. The volume of a thread from end to end 
 
 Real flanks make many small elements. Mark the thread for a mesh, unless the flanks are the question.
 
-Keyways, grooves for rings, bolt circles, slots
------------------------------------------------
+Keyways, grooves for rings, centre holes, undercuts, bolt circles, slots
+------------------------------------------------------------------------
 
 - :meth:`~structcad.Shape.keyway`: the width and depth of DIN 6885-1 follow from the diameter. A round end that touches the end of the shaft is refused.
-- :meth:`~structcad.Shape.ring_groove`: retaining rings of DIN 471 and DIN 472 by name, O-rings by width and depth. ``at`` is a point beside the groove; it also says which part of a bore is meant when other grooves divide it.
+- :meth:`~structcad.Shape.ring_groove`: retaining rings of DIN 471 and DIN 472 by name, others by width and depth. ``at`` is a point beside the groove; it also says which part of a bore is meant when other grooves divide it.
+- :meth:`~structcad.Shape.oring_groove`: static O-rings by their number in AS568, in a shaft, a bore or a face. A ring that would be loose or stretched too far is refused, and the message names those that fit.
+- :meth:`~structcad.Shape.undercut`: forms E and F of DIN 509 at a shoulder, by the diameter or by name.
+- :meth:`~structcad.Shape.center_hole`: forms A, B and R of ISO 6411, as ``"B4"``.
 - :meth:`~structcad.Shape.bolt_circle`: clearance holes of ISO 273 by the name of the bolt.
+- :meth:`~structcad.Model.involute_spline`: the cross-section of a splined shaft or of the hole in its hub, DIN 5480 and ISO 4156 by name.
 - :meth:`~structcad.Model.slot`: a sheet with round ends, for the tool of a cut.
 
 >>> shaft = m.cylinder(20, 100).keyway("side", 50).ring_groove("side", (0, 0, 92), "DIN 471")
 >>> flange = m.cylinder(55, 10).bolt_circle(6, 40, "M10", center=(0, 0, 10))
 >>> shaft.check(), flange.check()
 ([], [])
+
+A turned shaft with a ground seat, held between centres, with a groove for an O-ring:
+
+>>> seat = lambda f: f.type == "cylinder" and f.centroid[2] > 10
+>>> turned = m.cylinder(20, 60) + m.cylinder(30, 20, origin=(0, 0, -20))
+>>> turned = turned.oring_groove(seat, "AS568-219", (20, 0, 45)).undercut(lambda e: e.concave and e.midpoint[2] == 0, "F")
+>>> turned = turned.center_hole("B4", (0, 0, 60)).center_hole("B4", (0, 0, -20), axis=(0, 0, 1))
+>>> turned.check(), len(turned.faces_with("undercut")) > 0
+([], True)
+
+A splined shaft and its hub, with a clearance of 0.1 mm on the pitch circle. The flanks are parallel curves, so the distance is the same all along them:
+
+>>> spline = dict(teeth=14, module=2.0, diameter=30.0)                    # "W30x2x14"
+>>> inner = m.involute_spline(**spline, allowance=0.1).extrude(25)
+>>> hub = m.cylinder(24, 25) - m.involute_spline(**spline, internal=True).extrude(25)
+>>> flanks = lambda f: f.type == "nurbs"
+>>> round(inner.sheet(flanks).distance(hub.sheet(flanks)).value / (0.05 * math.cos(math.pi / 6)), 6)
+1.0
 
 Parts that only touch
 ---------------------

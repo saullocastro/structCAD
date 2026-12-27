@@ -27,6 +27,20 @@ near = lambda a, b: abs(a - b) < 1e-3
 top = lambda z: lambda e: near(e.midpoint[2], z)
 
 
+def _tee(m, long=100.0):
+    return m.collect(m.box(long, 60, 10, origin=(0, -30, 0)), m.box(m["L"], m["t"], 40, origin=(9, 0, 10)))
+
+
+def _skew(m):
+    plate, web = m.box(60, 80, 30, origin=(0, -40, -30)), m.box(60, 8, 60, origin=(0, -4, -15)).rotate(m["q"], X)
+    return m.collect(plate, web - plate)
+
+
+def _stub(m):
+    main = m.cylinder(30, 100, origin=(0, 0, -50))
+    return m.collect(main, m.cylinder(m["r"], 60, axis=X) - main)
+
+
 def profile(m, c, z, a, x=0.0, close=True):
     """Section of two splines whose knots move with a; open at the trailing edge if not close."""
     u = m.spline([(x + c, .01, z), (x + .6 * c, a, z), (x + .2 * c, .08, z), (x, 0, z)], tangents=((-.6 * c, .1, 0), (0, -.25, 0)))
@@ -541,6 +555,25 @@ C.update({
     "keyway-shaft": (lambda m: m.cylinder(m["r"], m["h"]).keyway("side", m["l"], (0, 0, m["z"])), dict(r=20., h=80., l=40., z=35.)),
     "keyway-hub": (lambda m: (m.cylinder(35, m["h"]) - m.cylinder(m["r"], m["h"]).tag("bore")).keyway("bore", width=m["b"], depth=3, direction=(.3, 1, 0)), dict(r=20., h=40., b=11.)),
     "ring-groove": (lambda m: (m.cylinder(35, 40) - m.cylinder(m["r"], 40).tag("bore")).ring_groove("bore", (0, 0, m["z"]), width=m["b"], depth=m["d"]), dict(r=20., z=11., b=2., d=1.3)),
+    "oring-shaft": (lambda m: m.cylinder(m["r"], 40).oring_groove("side", "AS568-213", (0, 0, m["z"]), clearance=m["c"]), dict(r=15., z=11., c=.1)),
+    "oring-bore": (lambda m: (m.cylinder(35, 40) - m.cylinder(m["r"], 40).tag("bore")).oring_groove("bore", "AS568-129", (0, 0, m["z"])), dict(r=20., z=11.)),
+    "oring-face": (lambda m: m.box(80, 80, m["h"]).oring_groove("zmax", "AS568-128", (40, m["y"], 8)), dict(h=8., y=37.)),
+    **{f"undercut-{k}": (lambda m, k=k: (m.cylinder(m["r"], 50) + m.cylinder(30, m["h"], origin=(0, 0, -m["h"]))).undercut(lambda e: e.concave, k), dict(r=20., h=15.)) for k in "EF"},
+    "undercut-bore": (lambda m: (m.cylinder(40, 30) - m.cylinder(m["r"], 40, origin=(0, 0, m["z"]))).undercut(lambda e: e.concave), dict(r=20., z=10.)),
+    **{f"center-hole-{k}": (lambda m, k=k: m.cylinder(m["r"], m["h"]).center_hole(k + "2.5", (m["x"], 0, m["h"])), dict(r=10., h=30., x=1.2)) for k in "ABR"},
+    **{f"involute-spline-{'hub' if i else 'shaft'}": (lambda m, i=i: m.involute_spline(teeth=14, module=m["m"], diameter=m["d"], internal=i, allowance=m["a"]).extrude(m["h"]), dict(m=2., d=30.3, a=.05, h=9.)) for i in (False, True)},
+    "involute-spline-few-teeth": (lambda m: m.involute_spline(teeth=7, module=m["m"], diameter=m["d"]).extrude(5), dict(m=2., d=16.4)),
+    "fillet-weld-corners": (lambda m: _tee(m).fillet_weld(throat=m["a"]), dict(L=60., a=4., t=8.)),
+    "fillet-weld-pieces": (lambda m: _tee(m, 100.).fillet_weld(lambda e: abs(e.tangent[0]) > .9, leg=m["a"], length=m["l"], pitch=m["p"], at=(m["x"], 0, 10)), dict(L=79., a=4., t=8., l=12., p=25., x=33.)),
+    "fillet-weld-skew": (lambda m: _skew(m).fillet_weld(throat=m["a"]), dict(q=.3, a=4.)),
+    "fillet-weld-tube": (lambda m: m.collect(m.box(80, 80, 10, origin=(-40, -40, -10)), m.cylinder(m["r"], 40) - m.cylinder(15, 40)).fillet_weld(lambda e: (e.midpoint[0]**2 + e.midpoint[1]**2)**.5 > 17, throat=m["a"], length=m["l"], pitch=30, at=(1, m["y"], 0)),
+                         dict(r=20., a=3., l=11., y=.7)),
+    "fillet-weld-saddle": (lambda m: _stub(m).fillet_weld(leg=m["z"]), dict(r=15., z=3.)),
+    **{f"butt-weld-{k}": (lambda m, k=k, w=w: m.collect(m.box(40, m["w"], m["t"]), m.box(40, m["w"], m["t"], origin=(40 + m["g"], 0, 0))).butt_weld(lambda e: near(e.midpoint[0], 40) and near(e.midpoint[2], m["t"].value), k, angle=m["q"], root=m["c"], gap=m["g"] + m["u"], **w),
+                          dict(w=20., t=10., g=2., q=.9, c=1.5, u=.4)) for k, w in (("V", {}), ("X", {}), ("HV", dict(towards=X)))},
+    "butt-weld-tube": (lambda m: m.collect(*[m.cylinder(m["r"], 40, origin=(x, 0, 0), axis=X) - m.cylinder(15, 40, origin=(x, 0, 0), axis=X) for x in (0, 40)]).butt_weld(lambda e: near(e.midpoint[0], 40) and near((e.midpoint[1]**2 + e.midpoint[2]**2)**.5, m["r"].value)),
+                       dict(r=20.)),
+    "weld-line": (lambda m: _tee(m).sheet("zmax").weld_line(lambda e: near(e.midpoint[2], 50), throat=3, length=m["l"], pitch=m["p"]), dict(L=60., t=8., l=6., p=22.)),
     "bolt-circle": (lambda m: m.cylinder(55, m["h"]).bolt_circle(5, m["R"], m["d"], (0, 0, m["h"]), start=m["a"], counterbore=(18, 4)), dict(h=10., R=40., d=11., a=.3)),
 })
 C.update({

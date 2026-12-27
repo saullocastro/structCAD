@@ -158,3 +158,55 @@ def test_points_of_edges_do_not_depend_on_the_order_of_the_questions():
             first = {t: tuple(e.point_at(t)) for t in T}
             g.shuffle(T)
             assert all(first[t] == tuple(e.point_at(t)) for t in T)
+
+
+def cam_points(n, c=30.0):
+    return [(c * (1 + .2 * np.cos(a)) * np.cos(a), c * np.sin(a) * (1 + .1 * np.sin(2 * a)), 0.0) for a in 2 * np.pi * np.arange(n) / n]
+
+
+@pytest.mark.parametrize("n", [4, 5, 12, 13])
+@pytest.mark.parametrize("size", [1e-3, 1.0, 1e3])
+def test_closed_spline_is_the_periodic_one(n, size):
+    """The same system written with full matrices: slopes b with continuous second derivatives. The area is an integral of polynomials of degree 5, exact with 3 points of Gauss."""
+    P = np.array(cam_points(n, 30 * size))[:, :2]
+    D = np.roll(P, -1, 0) - P
+    h = np.linalg.norm(D, axis=1)
+    A, r = np.zeros((n, n)), np.zeros((n, 2))
+    for i in range(n):
+        k, j = (i - 1) % n, (i + 1) % n
+        A[i, i] += 2 / h[k] + 2 / h[i]
+        A[i, k] += 1 / h[k]
+        A[i, j] += 1 / h[i]
+        r[i] = 3 * D[k] / h[k]**2 + 3 * D[i] / h[i]**2
+    b, area = np.linalg.solve(A, r), 0.0
+    for t, w in zip(.5 + np.sqrt(.15) * np.array([-1, 0, 1]), np.array([5, 8, 5]) / 18):
+        for i in range(n):
+            j = (i + 1) % n
+            x = P[i] + D[i] * t * t * (3 - 2 * t) + h[i] * (b[i] * t * (1 - t)**2 - b[j] * t * t * (1 - t))
+            v = D[i] * 6 * t * (1 - t) + h[i] * (b[i] * (1 - t) * (1 - 3 * t) - b[j] * t * (2 - 3 * t))
+            area += w * (x[0] * v[1] - x[1] * v[0]) / 2
+    m = sc.Model()
+    for first in (0, 1, n - 1):                                          # whichever point comes first
+        f = m.face(m.spline([tuple(q) for q in np.roll(cam_points(n, 30 * size), -first, 0)], closed=True))
+        assert abs(f.measure()["measure"] / area - 1) < 1e-12
+
+
+def test_closed_spline_has_no_jump_of_curvature():
+    w = sc.Model().spline(cam_points(12), closed=True)
+
+    def curvature(e, f, h=1e-3):
+        a, b, c = (np.array(e.point_at(f + k * h)) for k in (-1, 0, 1))
+        u, v = b - a, c - b
+        return 2 * np.cross(u, v)[2] / (np.linalg.norm(u) * np.linalg.norm(v) * np.linalg.norm(c - a))
+    near = [[2 * curvature(e, f) - curvature(e, g) for f, g in ((.002, .004), (.998, .996))] for e in w.edges]      # extrapolated to the ends
+    for x, y in ((near[0][1], near[1][0]), (near[1][1], near[0][0])):
+        assert abs(x / y - 1) < 1e-3
+
+
+def test_closed_spline_with_moving_points():
+    m = sc.Model(a=30.0, b=4.0)
+    P = [(x * m["a"] / 30, y + (m["b"] if k == 3 else 4.0), z) for k, (x, y, z) in enumerate(cam_points(9))]
+    s = m.face(m.spline(P, closed=True)).extrude((0, 0, 10))
+    check(s)
+    assert s.check() == []
+    gradcheck(s.mesh(6.0))
