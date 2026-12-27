@@ -61,8 +61,8 @@ def test_wide_cone_with_a_tip_on_a_plate(r, length, seam):
     """The line of contact ends at the tip: points beyond it belong to the other half of the cone and must not count."""
     m = sc.Model()
     a = math.atan2(r, length)
-    cone = m.cone(r, 0, length).sheet("side").rotate(seam, (0, 0, 1)).rotate(math.pi / 2 + a, (0, 1, 0)).translate((20, 20, r * math.cos(a))).tag("cone")
-    f = m.fragment(cone, m.rect(40, 40).tag("plate"))
+    cone = m.cone(r, 0, length).sheet("side").rotate(seam, (0, 0, 1)).rotate(math.pi / 2 + a, (0, 1, 0)).translate((40, 40, r * math.cos(a))).tag("cone")
+    f = m.fragment(cone, m.rect(80, 80).tag("plate"))
     assert f.check() == []
     lines = [e for e in f.edges if abs(e.length - math.hypot(r, length)) < 1e-9 and all(abs(v.point[2]) < 1e-9 for v in e.vertices)]
     assert len(lines) == 1
