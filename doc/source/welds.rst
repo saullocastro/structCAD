@@ -8,7 +8,7 @@ Fillet welds
 ------------
 
 :meth:`~structcad.Shape.fillet_weld` fills the inner corners between the parts. The size is the throat :math:`a` or the leg :math:`z`. Where two beads meet at a corner of a web they end in a mitre,
-and round a tube the bead closes.
+and round a tube the bead closes. If a web leans, the leg below it differs from those at its sides for the same throat; the beads meet all the same.
 
 >>> import structcad as sc
 >>> m = sc.Model(a=4.0)
@@ -25,7 +25,7 @@ All solids share their faces, so :meth:`~structcad.Shape.mesh` gives one mesh wi
 >>> len(bead), joint.mesh(10.0).sensitivity("a").shape[1]
 (1, 3)
 
-An interrupted seam has pieces of a `length` with a `pitch` from middle to middle. They lie in the middle of the edge, or one of them beside the point `at`:
+An interrupted seam has pieces of a `length` with a `pitch` from middle to middle. They lie in the middle of the edge, or one of them beside the point `at`; edges in one line count as one:
 
 >>> stitched = plates.fillet_weld(lambda e: abs(e.tangent[0]) > 0.9, throat=4, length=20, pitch=50)
 >>> seam = stitched.info["welds"][0]
@@ -67,6 +67,8 @@ In drawings
 -----------
 
 ``info["welds"][i]["symbol"]`` holds the arguments of :meth:`structcad.drawing.Drawing.weld`: ``view.weld(edge, **seam["symbol"])``.
+
+The notebook :doc:`notebooks/show_welded_bracket` compares the check by a line with a mesh of the beads.
 
 What is left out: excess metal, penetration, seams with concave or convex faces, U and J grooves, pieces along curves other than lines and circles, and butt welds between ends that are not equal or not
 plane. The parts of a fillet weld are also joined where they touch, as all solids that share a face.

@@ -3414,7 +3414,7 @@ class Shape:
             If not exactly one of leg and throat is given, or a pitch without a length.
         ValueError
             If there is no inner corner, the angle between the surfaces changes along the edge and the throat is given, pieces are asked for on an edge that is neither a line nor a circle,
-            a piece is too long, or the seam runs into another part.
+            a piece is too long, the leg is too large for a face, or the seam runs into another part.
         RuntimeError
             If the bead does not fit on the faces, as :meth:`chamfer`.
 
@@ -3430,7 +3430,7 @@ class Shape:
 
             a = z \cos(\gamma / 2) ,
 
-        which is :math:`z / \sqrt{2}` at a right angle. The parts are also joined where they touch, as solids that share a face are; leave a gap between them if all force has to go through the bead,
+        which is :math:`z / \sqrt{2}` at a right angle. With one throat the legs differ where the angles do, and beads between plane faces still meet in mitres. Pieces run on over edges in one line. The parts are also joined where they touch, as solids that share a face are; leave a gap between them if all force has to go through the bead,
         then bridge it, or set that contact in the solver. Penetration, excess metal and distortion are not modelled.
 
         Examples
