@@ -130,18 +130,17 @@ struct Near { double d = 1e300; size_t i = 0; };
 // The three nearest seeds; of equal ones the first. Tiles whose ball lies farther away than a ball with three seeds or more reaches are left out. A long thread has thousands of tiles: 16 at a time
 // have a ball too, behind those of the tiles, and only the near ones are opened.
 SC_WIDE void nearest(const Seeds &S, const V3 &P, Near *q) {
-  const D4 x = {P.x, P.x, P.x, P.x}, y = {P.y, P.y, P.y, P.y}, z = {P.z, P.z, P.z, P.z}; const size_t nt = S.at.size() / 16; static thread_local std::vector<double> lo; if (lo.size() < nt) lo.resize(nt); double bar = 1e300; const size_t ng = (S.ball.size() - 5 * nt) / 4;
-  const auto open = [&](size_t t) { const double *B = &S.ball[5 * t]; const D4 a = *(const D4 *)B - x, b = *(const D4 *)(B + 4) - y, c = *(const D4 *)(B + 8) - z, s = a * a + b * b + c * c; for (int k = 0; k < 4; k++) { const double d = std::sqrt(s[k]); lo[t + k] = d - B[12 + k]; bar = std::min(bar, d + B[16 + k]); } };
-  const auto look = [&](size_t t, double &top) { const double *G = &S.X[48 * t]; const int *at = &S.at[16 * t];
-    for (int i = 0; i < 4; i++, G += 12, at += 4) { const D4 a = *(const D4 *)G - x, b = *(const D4 *)(G + 4) - y, c = *(const D4 *)(G + 8) - z, d = a * a + b * b + c * c; const auto less = d <= D4{top, top, top, top}; if (!(less[0] | less[1] | less[2] | less[3])) continue;
-      for (int k = 0; k < 4; k++) { if (at[k] < 0) continue; auto before = [](const Near &f, const Near &g) { return f.d < g.d || (f.d == g.d && f.i < g.i); }; const Near w{d[k], (size_t)at[k]}; if (!before(w, q[2])) continue; q[2] = w; if (before(q[2], q[1])) std::swap(q[1], q[2]); if (before(q[1], q[0])) std::swap(q[0], q[1]); }
-      top = std::min(top, q[2].d); } };
-  if (ng) { static thread_local std::vector<double> far; if (far.size() < ng) far.resize(ng); const double *C = &S.ball[5 * nt]; for (size_t g = 0; g < ng; g++, C += 4) { const double a = C[0] - P.x, b = C[1] - P.y, c = C[2] - P.z, d = std::sqrt(a * a + b * b + c * c); far[g] = d - C[3]; bar = std::min(bar, d + C[3]); }
-    for (size_t g = 0; g < ng; g++) if (far[g] <= bar) for (size_t t = 16 * g; t < std::min(nt, 16 * g + 16); t += 4) open(t);
-    bar *= 1 + 1e-9; double top = bar * bar; for (size_t g = 0; g < ng; g++) if (far[g] <= bar) for (size_t t = 16 * g; t < std::min(nt, 16 * g + 16); t++) if (lo[t] <= bar) look(t, top); return; }
-  for (size_t t = 0; t < nt; t += 4) open(t);
+  const D4 x = {P.x, P.x, P.x, P.x}, y = {P.y, P.y, P.y, P.y}, z = {P.z, P.z, P.z, P.z}; const size_t nt = S.at.size() / 16, ng = (S.ball.size() - 5 * nt) / 4, step = ng ? 16 : nt; static thread_local std::vector<double> lo, far; if (lo.size() < nt) lo.resize(nt);
+  double bar = 1e300; if (far.size() < ng + 1) far.resize(ng + 1); far[0] = 0; const double *C = S.ball.data() + 5 * nt;
+  for (size_t g = 0; g < ng; g++, C += 4) { const double a = C[0] - P.x, b = C[1] - P.y, c = C[2] - P.z, d = std::sqrt(a * a + b * b + c * c); far[g] = d - C[3]; bar = std::min(bar, d + C[3]); }
+  for (size_t g = 0, t = 0; t < nt; g++, t = g * step) { if (far[g] > bar) continue; const size_t end = std::min(nt, t + step); const double *B = &S.ball[5 * t];
+    for (; t < end; t += 4, B += 20) { const D4 a = *(const D4 *)B - x, b = *(const D4 *)(B + 4) - y, c = *(const D4 *)(B + 8) - z, s = a * a + b * b + c * c; for (int k = 0; k < 4; k++) { const double d = std::sqrt(s[k]); lo[t + k] = d - B[12 + k]; bar = std::min(bar, d + B[16 + k]); } } }
   bar *= 1 + 1e-9; double top = bar * bar;
-  for (size_t t = 0; t < nt; t++) if (lo[t] <= bar) look(t, top); }
+  for (size_t g = 0, t = 0; t < nt; g++, t = g * step) { if (far[g] > bar) continue; const size_t end = std::min(nt, t + step);
+    for (; t < end; t++) { if (lo[t] > bar) continue; const double *G = &S.X[48 * t]; const int *at = &S.at[16 * t];
+      for (int i = 0; i < 4; i++, G += 12, at += 4) { const D4 a = *(const D4 *)G - x, b = *(const D4 *)(G + 4) - y, c = *(const D4 *)(G + 8) - z, d = a * a + b * b + c * c; const auto less = d <= D4{top, top, top, top}; if (!(less[0] | less[1] | less[2] | less[3])) continue;
+        for (int k = 0; k < 4; k++) { if (at[k] < 0) continue; auto before = [](const Near &f, const Near &g) { return f.d < g.d || (f.d == g.d && f.i < g.i); }; const Near w{d[k], (size_t)at[k]}; if (!before(w, q[2])) continue; q[2] = w; if (before(q[2], q[1])) std::swap(q[1], q[2]); if (before(q[1], q[0])) std::swap(q[0], q[1]); }
+        top = std::min(top, q[2].d); } } } }
 static std::shared_ptr<Seeds> seeds(const Surf<double> &s, double a, double b, double c, double d) {
   // A face that winds, as the flank of a thread, comes back beside itself after every turn: with as many seeds for ten turns as for one the nearest seed would lie on another turn.
   // The length over the size of the box tells short threads; that of a long one stays the same however many turns are added, so the turns themselves are counted too, 40 seeds for each.
