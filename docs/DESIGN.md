@@ -467,7 +467,7 @@ that face each other are neighbours, so an edge of k faces needs no special case
 - **Round joints from natural patches** (`Rounded`, the last way for round joints). What lies nearer than the distance is bounded by moved faces, pipes around edges and balls around corners, each only as far as the normals reach. These
   patches share their edges, are fused, and a piece stays if no place of the solid is nearer than the distance: no further rule is needed. A pipe around a rim narrower than the distance is a ring through its own axis; what lies
   beyond the axis is nearer to the other side of the rim. So the arc is cut at the axis and revolved: a rational spline surface with a pole, exact, and the whole ring is never needed. The patch and the moved face touch along the
-  whole rim and form one sheet, which is not divided by itself. Refused: rims that are no circles and narrower than the distance.
+  whole rim and form one sheet, which is not divided by itself. A face that vanishes, as a groove narrower than twice the distance, needs no special care: whatever part of a cylinder it is, each of its moved points lies past the axis and nearer to the rest of it, so the pipes along its edges end freely where nothing stays. Refused: rims that are no circles and bend more sharply than the distance.
 - **Counting.** `rule.py --count` and `structural.py --count` tell in 20 s how many of 300 requests are refused, `causes.py` sorts them by geometry, `variants.py` repeats them with other last digits, scales and as rebuilds.
 - **Cells** (`between_cells`). A pointed joint can end at a place where no surface is, for instance where another face becomes the nearest one. The samples of one piece then disagree. When everything else has
   failed, the divided sheets are read as cells: around every edge the faces are sorted by angle, and neighbouring sides belong to one cell. A cell belongs to the joint if one place in it is swept and
@@ -487,6 +487,7 @@ that face each other are neighbours, so an edge of k faces needs no special case
 - **Order of the ways** (`run_all`). Two sizes of the box; with open faces also their unmoved neighbours as dividing surfaces, first with layers that end at the plane of an open face everywhere, then with layers that go on. One division
   serves all readings, and the answers of the loose reading are kept for the strict one, which only says no more often. A third size and smaller steps for the cells never made a body in 2000 requests and are left out.
   `reaches` first takes the faces at an edge alone, then all pieces of their surfaces as one face: a seam that divides a cylinder once made an edge on its far side the nearest one.
+- **Flat cones.** Whether a moved cone turns over is asked where its points have gone, at the radius r + d cos a (a: half angle), not at their old height, where the radius r + d / cos a means nothing: a disc with a slope of 1/300 was refused.
 - **Round joints at cones.** Where a moved cone leaves its tip it ends at a circle, closed by a ball (`crown`). Where it would shrink to nothing before it reaches a narrow rim it ends at its own tip (`to_tip`). The chart of a tip has its normal towards
   the axis, so the outline is turned round; else the face is inside out, which only shows if no Boolean divides it.
 - **Pipes that run through themselves** (`fold`, `unfold`). Where an edge bends more sharply than the distance, a lens of its pipe lies nearer to the edge than the distance. It ends at two tips, the centres of balls with this radius that
@@ -1082,7 +1083,21 @@ Faults without a word, found by the review audit5:
 - **Seeds of moved splines** (`seeds` in `geom.cpp`) lie on the moved surface. They lay on the surface it was made from; for a spiral thicker on one side than half its pitch the next turn is nearer there, and the outline was found on the wrong turn.
 - **A sheet that comes back to its own end.** `crossed` leaves out faces with a common edge, but a spiral can run through the wall at its own free edge. The wall consists of lines along the normals: each is cut with both sides of the sheet by itself, at the points of the edge and halfway between them.
 - `thicken_parts` counts the whole sheet as a corner that failed: it called itself with the same sheet until Python's limit of recursion, minutes for splines.
-- `check()` calls it "faces touch" where two faces of sheets have one tangent plane and stay on one side of each other. `fragment` makes no common edge there.
+- `check()` calls it "faces touch" where two faces of sheets have one tangent plane and stay on one side of each other. `fragment` makes a common edge or vertex there (next section).
+
+## Shapes that only touch (`src/contact_lines.cpp`)
+A Boolean divides faces along the curves in which they cross. A pipe on a plate has none, so its fragment had two edges less than it needed, and its mesh came apart.
+
+- **Place** (`way`). For two surfaces there are at most two candidates (four for a tyre on a plane) in closed form: a generator, a circle about a common axis or a point, on the first surface, in expressions of the parameters. The same formulas in numbers decide (`touching`):
+  the distance at five places, one tangent plane, and the surfaces on one side of each other. Crossing contacts, as of equal cylinders, belong to the Boolean, and so do surfaces that overlap by less than the tolerance: they have two curves close to each other.
+- **Common edge** (`mk_fragment`). The line is cut with the faces of both shapes (`Common` of a wire and sheets), so its ends are vertices with the constraints of the outlines. The pieces are drawn on both shapes by a fragment with a wire, and the shapes, which now have an edge in common, are fused as usual.
+  The Boolean itself is not changed, and shapes that do not touch cost one comparison of boxes and a few formulas for each pair of faces. Points are free vertices of the body; the mesher puts a node of every face there on which they lie.
+- **Derivatives.** The edge follows the first surface. `degenerate` compares its velocity with those of both surfaces, now for common points too: a parameter that opens the contact is named.
+- **Other pairs** (`closest`). Splines, and tori beside something without their axis: Newton from the best corner of the triangles, along the steep direction only, as the second derivative vanishes along a line of contact. Only pairs without a common edge are looked at, and one place for each.
+- `check()` accepts faces that touch in one point if a vertex lies there on both.
+
+*A cut as thin as the tolerance* takes off no more than its own error, tolerance times area. A finer tolerance would leave a step of 1e-6 that nobody wants to mesh, so the result stays and the warning tells the bound (`Model::off`).
+It is worked out only where something was taken for the same, so other cuts cost nothing. The same bound holds for `fuse`, which does not tell it.
 
 ## Weld seams (`welds.py`)
 - *Fillet welds* are what `chamfer` adds in a concave edge of the united parts, cut out again with the parts, so mitres, tubes and saddles need no code of their own. The throat over the leg is cos(angle in air / 2), an
