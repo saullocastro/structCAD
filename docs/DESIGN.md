@@ -1089,6 +1089,16 @@ Faults without a word, found by the review audit5:
   expression of the normals; edges are chamfered together only if this factor has equal values *and* derivatives (`_speeds`), as a web that is square only now opens on one side and closes on the other.
 - *Pieces* are the common part of a bead and a window along a `Run`: a line, or the arcs of one circle. Their number is constant in the recipe and changes at a rebuild only.
 - *Butt welds* are an outline in the plane across the joint, extruded or revolved. The outline is measured from the end face that is not cut (HV) or from the middle of the gap. Without a gap the two halves of an X are two solids.
+- *One throat, different legs* (December 2026): below a web that leans, the bead across has another leg than those at the sides, and `chamfer` refuses that at a corner with concave edges. Each bead is made by itself and ends at
+  the face of the web. The mitre is what the two triangular prisms, made longer than the corner, have in common: outside of both faces of the web, over the wall, under both beads. With equal legs this is the volume of the
+  chamfer to rounding. Faces that are not plane are refused there.
+- *Pieces* on a straight run between plane faces are prisms, and their legs must lie on the faces. A run goes on over edges in one line, as behind a butt weld. A whole seam is a prism as well where the chamfer finds no face to end
+  on: a wide plate that ends on a narrow web.
+
+## Touching parts and tags of edges in Booleans (`boolean.cpp`, showcase3)
+- *Tags.* Two edges on one place become one piece, which has the tags of both. If that piece is an edge of an operand, a copy takes its place, because the operand and its other uses keep their tags.
+- *Parts of one operand that touch* share no vertex on an edge that passes through the contact. If this vertex lies on the other operand, the edge is divided there at the start; before, the crossing got a second vertex on the
+  same place. And where the curves on a face kiss, an edge that was whole until then is replaced by its pieces; before, the outline held both. Both ended in "inconsistent loops in face splitting".
 
 ## Details by name (`details.py`)
 - *Tables* hold only numbers that two open sources give; the docstrings name them. Two of them could be tested against themselves: the height g of an undercut F follows from its radius, its depth in the shoulder and 8 degrees

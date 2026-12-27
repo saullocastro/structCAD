@@ -28,7 +28,7 @@ struct GF {
   std::map<int, std::vector<Piece>> split; std::vector<int> pieces; std::map<std::pair<int, int>, std::vector<int>> pkey;
   std::map<int, std::set<int>> inner;                                                  // face -> pieces inside it
   std::map<int, std::vector<int>> fsplit; std::map<int, std::pair<int, int>> sd;       // face -> split faces; split face -> (representative, relative sign)
-  double noise = 0, fine = 0;                                                          // rounding of a distance; half widths below this are no width: the surfaces touch
+  const Body *B_[2] = {nullptr, nullptr}; double noise = 0, fine = 0;                                                          // rounding of a distance; half widths below this are no width: the surfaces touch
   BoxTree ET[2]; std::map<int, std::set<int>> border;                                  // edges of an argument with their tolerance; face -> pieces on its outline
   std::map<int, V3> sample;                                                            // a point inside each face
   std::vector<V3> hints; V3 stop; bool stuck = false;                                  // places where a curve ended before; where this march did
@@ -198,6 +198,9 @@ struct GF {
   std::vector<char> meet_;
   void edge_edge() {
     for (int a = 0; a < 2; a++) for (int v : V[a]) vertex_on_edges(R(v), 1 - a);
+    // Parts of one operand that touch: a vertex of one of them inside an edge of another one, at the surface of the other operand, is the place where this edge crosses it, not beside a second vertex there
+    for (int a = 0; a < 2; a++) if (B_[a]->solids.size() + B_[a]->faces.size() + B_[a]->edges.size() > 1) for (int v0 : V[a]) { const int v = R(v0); const V3 X = m.V[v].x; bool on = false, asked = false; for (int ie : ET[a].at(X)) { const int e = E[a][ie]; double f;
+          if (has_end(e, v) || !(m.eproject(e, X, f) <= tol && f > 0 && f < 1)) continue; if (!asked) { asked = true; for (int g : F[1 - a]) { BBox q = m.fbox(g); q.grow(tol); V2 uv; bool in; if (!on && q.has(X)) on = std::fabs(sdist(S(g), X, &uv, &in)) <= tol && in && m.locate(g, X, uv, tol) >= 0; } } if (on) ev[e][v] = f; } }
     for (size_t i1 = 0; i1 < E[0].size(); i1++) for (int i2 : ET[1].hits(ET[0].b[i1])) { const int e1 = E[0][i1], e2 = E[1][i2]; if (e1 == e2) continue;
       size_t n1 = m.E[e1].poly.size(), n2 = m.E[e2].poly.size(); double thr = 2 * (m.E[e1].sag + m.E[e2].sag) + tol;
       // only segments that come near the box of the other edge
@@ -325,9 +328,17 @@ struct GF {
           std::vector<int> cu, su; constraints(e, cu, su); su.push_back(m.F[f].surf); int v = new_vertex(X, cu, su); ev[e][v] = t; onF[f].insert(v); add_vertex_everywhere(v); take_place(v); } } } }
 
   int add_piece(int e) {                        // returns the representative of a coincident piece
-    int a = m.E[e].v0, b = m.E[e].v1; auto &l = pkey[{std::min(a, b), std::max(a, b)}]; double f; for (int q : l) { bool same = true; for (double t : {0.5, 0.21, 0.79}) if (same && (t == 0.5 || m.E[e].sag > 0 || m.E[q].sag > 0)) same = m.eproject(q, m.epoint(e, t), f, 20 * tol) <= 20 * tol; if (same) return q; } l.push_back(e); pieces.push_back(e); return e; }
+    int a = m.E[e].v0, b = m.E[e].v1; auto &l = pkey[{std::min(a, b), std::max(a, b)}]; double f; for (int q : l) { bool same = true; for (double t : {0.5, 0.21, 0.79}) if (same && (t == 0.5 || m.E[e].sag > 0 || m.E[q].sag > 0)) same = m.eproject(q, m.epoint(e, t), f, 20 * tol) <= 20 * tol; if (same) return tags_of_both(q, e); } l.push_back(e); pieces.push_back(e); return e; }
+  // The piece q that stands for e as well has the tags of both. An edge of an operand stays as it is: a copy takes its place in the result.
+  std::set<int> given; std::map<int, int> copied;
+  int tags_of_both(int q, int e) {
+    auto t = m.E[q].tags; for (auto &x : m.E[e].tags) if (std::find(t.begin(), t.end(), x) == t.end()) t.push_back(x); if (t.size() == m.E[q].tags.size()) return q;
+    if (given.count(q)) { Edge c = m.E[q]; m.E.push_back(c); const int n = (int)m.E.size() - 1; copied[q] = n; for (int &p : pieces) if (p == q) p = n; for (int &p : pkey[{std::min(c.v0, c.v1), std::max(c.v0, c.v1)}]) if (p == q) p = n; q = n; }
+    m.E[q].tags = t; return q; }
   void split_edges() {
-    for (int a = 0; a < 2; a++) for (int e : E[a]) if (!split.count(e)) divide(e); }
+    for (int a = 0; a < 2; a++) given.insert(E[a].begin(), E[a].end());
+    for (int a = 0; a < 2; a++) for (int e : E[a]) if (!split.count(e)) divide(e);
+    if (!copied.empty()) for (auto &s : split) for (auto &p : s.second) if (const auto c = copied.find(p.e); c != copied.end()) p.e = c->second; }
   void divide(int e) {
     const Edge q = m.E[e]; std::vector<std::pair<double, int>> s; for (auto &z : ev[e]) s.push_back({z.second, z.first}); std::sort(s.begin(), s.end()); int v0 = R(q.v0), v1 = R(q.v1); auto &out = split[e];
     if (s.empty() && v0 == q.v0 && v1 == q.v1) { int r = add_piece(e); out.push_back({r, m.E[r].v0 != v0}); return; }
@@ -571,7 +582,9 @@ struct GF {
   void kisses() {
     std::set<int> hit; for (auto &q : inner) { const std::vector<int> es(q.second.begin(), q.second.end()); if (es.size() < 2 || std::none_of(es.begin(), es.end(), [&](int e) { return m.E[e].sag > 0; })) continue; std::vector<BBox> b; for (int e : es) { b.push_back(m.E[e].box); b.back().grow(m.E[e].sag + tol); } const BoxTree T(b);
       for (size_t i = 0; i < es.size(); i++) for (int j : T.hits(b[i])) { const Edge &x = m.E[es[i]], &y = m.E[es[j]]; if (j <= (int)i || x.sag + y.sag == 0 || one_curve(x, y)) continue; const size_t n = ev[es[i]].size(); if (x.sag > 0) touch(es[i], es[j]); else touch(es[j], es[i]); if (ev[es[i]].size() > n) hit.insert({es[i], es[j]}); } }
-    if (hit.empty()) return; for (int e : hit) divide(e);
+    if (hit.empty()) return;      // an edge of an operand that was whole until now stands in the outlines of its faces, for itself or for one on the same place: its pieces take its place
+    for (int e : hit) { split.erase(e); divide(e); const auto now = split[e]; for (auto &s : split) if (s.first != e && std::any_of(s.second.begin(), s.second.end(), [&](const Piece &p) { return p.e == e; })) {
+        std::vector<Piece> out; for (auto &p : s.second) if (p.e != e) out.push_back(p); else if (!p.rev) out.insert(out.end(), now.begin(), now.end()); else for (size_t k = now.size(); k-- > 0;) out.push_back({now[k].e, !now[k].rev}); s.second = out; } }
     for (auto &q : inner) { std::vector<int> out; for (int e : q.second) if (hit.count(e)) for (auto &p : split[e]) out.push_back(p.e); else out.push_back(e); q.second = {out.begin(), out.end()}; } }
 
   std::vector<V2> hpoly(int f, const HE &h) { return m.epoly_uv(m.F[f].surf, h.e, h.rev); }
@@ -665,7 +678,7 @@ struct GF {
     for (size_t s = 0; s < n; s++) if (!w[s].empty()) for (auto &q : assemble(w[s])) { R.solids.push_back(q); if (o) { o->of.emplace_back(); for (size_t i = 0; i < na; i++) if (root(par, (int)i) == (int)s) o->of.back().push_back((int)i); } } }
   std::map<int, std::vector<std::string>> own_tags;      // of faces that got those of a face on the same place
   Body run(const Body &a, const Body &b, BoolOp op, Origins *origins = nullptr) {
-    const Body *B[2] = {&a, &b}; BBox bb; for (int k = 0; k < 2; k++) { collect(m, *B[k], F[k], E[k], V[k]); bb.add(m.bbox(*B[k])); for (auto &s : B[k]->solids) { solids.push_back(s); sarg.push_back(k); } sheets[k] = B[k]->faces; wires[k] = B[k]->edges; } diag = bb.diag(); tol = m.tol * diag; fine = 20 * tol; { double c = 0; for (int k = 0; k < 3; k++) c = std::max({c, std::fabs(bb.lo[k]), std::fabs(bb.hi[k])}); noise = 1e-12 * diag + 1e-15 * c; }
+    const Body *B[2] = {&a, &b}; B_[0] = &a; B_[1] = &b; BBox bb; for (int k = 0; k < 2; k++) { collect(m, *B[k], F[k], E[k], V[k]); bb.add(m.bbox(*B[k])); for (auto &s : B[k]->solids) { solids.push_back(s); sarg.push_back(k); } sheets[k] = B[k]->faces; wires[k] = B[k]->edges; } diag = bb.diag(); tol = m.tol * diag; fine = 20 * tol; { double c = 0; for (int k = 0; k < 3; k++) c = std::max({c, std::fabs(bb.lo[k]), std::fabs(bb.hi[k])}); noise = 1e-12 * diag + 1e-15 * c; }
     trees(); vertices(); touches(); edge_edge(); edge_face();
     split_edges(); in_face(); face_face(); kisses(); split_faces(); same_domain();
     // sides of every representative face with respect to every solid

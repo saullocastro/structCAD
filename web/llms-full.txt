@@ -1447,7 +1447,7 @@ Faces that have a tag.
 See `/guide/02_parameters`.
 Parameters:
   tag : str
-      Tag.
+      Tag, or several as in ``"lid & zmax"``: the faces that have all of them.
 Returns:
   list of Face
       Possibly empty.
@@ -1456,6 +1456,10 @@ Examples:
   >>> top, = sc.Model().box(3, 2, 1).faces_with("zmax")
   >>> print(round(top.area, 9))
   6.0
+  Those with two or more tags, here the top of a box that has a name of its own:
+  >>> lid = sc.Model().box(3, 2, 1).tag("lid")
+  >>> len(lid.faces_with("lid")), len(lid.faces_with("lid & zmax"))
+  (6, 1)
 
 ### Shape.edges_with(tag)
 Edges that have a tag of their own; the tag of a face is not one of its edges.
@@ -1463,7 +1467,7 @@ Edges that have a tag of their own; the tag of a face is not one of its edges.
 See `/guide/02_parameters`.
 Parameters:
   tag : str
-      Tag.
+      Tag, or several as in ``"zmax & ymax"``: the edges that belong to all of them, by a tag of their own or of a face at the edge, as in `fillet`.
 Returns:
   list of Edge
       Possibly empty.
@@ -1472,6 +1476,8 @@ Examples:
   >>> b = sc.Model().box(3, 2, 1)
   >>> _ = b.edges[0].tag("weld")
   >>> [round(e.length, 9) for e in b.edges_with("weld")]
+  [3.0]
+  >>> [round(e.length, 9) for e in b.edges_with("zmax & ymax")]
   [3.0]
 
 ### Shape.sheet(faces=None)
@@ -2614,7 +2620,7 @@ Raises:
       If not exactly one of leg and throat is given, or a pitch without a length.
   ValueError
       If there is no inner corner, the angle between the surfaces changes along the edge and the throat is given, pieces are asked for on an edge that is neither a line nor a circle,
-      a piece is too long, or the seam runs into another part.
+      a piece is too long, the leg is too large for a face, or the seam runs into another part.
   RuntimeError
       If the bead does not fit on the faces, as `chamfer`.
 Examples:
@@ -4189,7 +4195,7 @@ Nodes on a part of the shape, e.g. for supports.
 See `/guide/08_meshing`.
 Parameters:
   entity : Face, Edge, Vertex or str
-      Part of the meshed shape, or a tag of faces; if no face has the tag, a tag of edges.
+      Part of the meshed shape, or a tag of faces, or several as in `structcad.Shape.faces_with`; if no face has the tag, a tag of edges.
 Returns:
   numpy.ndarray
       Sorted node indices. The nodes on the boundary of a face or an edge are included.

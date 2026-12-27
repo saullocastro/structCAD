@@ -568,6 +568,9 @@ C.update({
     "fillet-weld-skew": (lambda m: _skew(m).fillet_weld(throat=m["a"]), dict(q=.3, a=4.)),
     "fillet-weld-tube": (lambda m: m.collect(m.box(80, 80, 10, origin=(-40, -40, -10)), m.cylinder(m["r"], 40) - m.cylinder(15, 40)).fillet_weld(lambda e: (e.midpoint[0]**2 + e.midpoint[1]**2)**.5 > 17, throat=m["a"], length=m["l"], pitch=30, at=(1, m["y"], 0)),
                          dict(r=20., a=3., l=11., y=.7)),
+    "fillet-weld-leaning-web": (lambda m: m.collect(m.box(10, 60, 100, origin=(-10, -30, -60)), m.polygon([(0, -m["t"] / 2, 0), (40, -m["t"] / 2, m["s"]), (40, -m["t"] / 2, 30), (0, -m["t"] / 2, 30)]).extrude((0, m["t"], 0)))
+                                .fillet_weld(lambda e: near(e.midpoint[0], 0), throat=m["a"]), dict(t=8., s=12., a=4.)),
+    "fillet-weld-wide-plate": (lambda m: m.collect(m.box(100, m["t"], 40), m.box(m["L"], 40, 6, origin=(20, -16, 40))).fillet_weld(lambda e: abs(e.tangent[0]) > .9, throat=m["a"]), dict(t=8., L=60., a=3.)),
     "fillet-weld-saddle": (lambda m: _stub(m).fillet_weld(leg=m["z"]), dict(r=15., z=3.)),
     **{f"butt-weld-{k}": (lambda m, k=k, w=w: m.collect(m.box(40, m["w"], m["t"]), m.box(40, m["w"], m["t"], origin=(40 + m["g"], 0, 0))).butt_weld(lambda e: near(e.midpoint[0], 40) and near(e.midpoint[2], m["t"].value), k, angle=m["q"], root=m["c"], gap=m["g"] + m["u"], **w),
                           dict(w=20., t=10., g=2., q=.9, c=1.5, u=.4)) for k, w in (("V", {}), ("X", {}), ("HV", dict(towards=X)))},

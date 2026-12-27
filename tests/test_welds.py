@@ -165,3 +165,55 @@ def test_refusals_of_welds():
     for f in (lambda: t.fillet_weld(), lambda: t.fillet_weld(leg=3, throat=2), lambda: t.fillet_weld(leg=3, pitch=9), lambda: b.butt_weld(top, "HV"), lambda: b.butt_weld(top, towards=X)):
         with pytest.raises(TypeError):
             f()
+
+
+def corner_volume(z1, z2, slope):
+    """Beads of the legs z1 at the sides and z2 below a web 8 thick whose lower edge leans: what lies outside of the web, over the wall and under all three flat faces."""
+    from scipy.spatial import ConvexHull, HalfspaceIntersection
+    q = math.atan(slope)
+    down = np.array([math.cos(q), math.sin(q)])                            # along the lower edge, (x, z)
+    n = np.array([0, -1.0]) + down
+    n /= np.linalg.norm(n)
+    side = 2 * (z1**2 / 2 * 40 - slope * z1**3 / 6)
+    low = z2**2 * math.sin(pi / 2 + q) / 2 * 8
+    corner = [[-1, 0, 0, 0], [0, 1, 0, 0], [-math.sin(q), 0, math.cos(q), 0], [2**-.5, -2**-.5, 0, -z1 / 2**.5], [n[0], 0, n[1], n @ [0, z2]]]      # n x + c <= 0; the wall x = 0, the corner at 0
+    v = np.array([z1, z1, z2]) / 50 * np.array([1, -1, -1])
+    return side + low + 2 * ConvexHull(HalfspaceIntersection(np.array(corner, dtype=float), v).intersections).volume
+
+
+@pytest.mark.parametrize("slope", [.1, .6, -.3])
+def test_beads_of_one_throat_meet_below_a_leaning_web(slope):
+    """The leg is longer where the angle is wider, and the beads still meet in mitres."""
+    m = sc.Model(a=5.0)
+    s = m.collect(m.box(12, 60, 120, origin=(-12, -30, -80)), m.polygon([(0, -4, 0), (50, -4, 50 * slope), (50, -4, 40), (0, -4, 40)]).extrude((0, 8, 0)))
+    w = s.fillet_weld(lambda e: abs(e.midpoint[0]) < 1e-6, throat=m["a"])
+    assert len(w.solids) == 3 and w.check() == []
+    assert w.volume - s.volume == pytest.approx(corner_volume(5 * sqrt(2), 5 / math.cos((pi / 2 + math.atan(slope)) / 2), slope), rel=1e-9)
+    h = 1e-4
+    up, down = (s.rebuild(a=5 + k * h).fillet_weld(lambda e: abs(e.midpoint[0]) < 1e-6, throat=5 + k * h).volume for k in (1, -1))
+    assert w.measure()["d_measure"][0] == pytest.approx((up - down) / 2 / h, rel=1e-7)
+    small = s.fillet_weld(lambda e: abs(e.midpoint[0]) < 1e-6 and abs(e.tangent[2]) > .9, throat=5)
+    assert len(small.solids) == 4
+
+
+def test_seam_goes_on_behind_a_butt_weld():
+    m = sc.Model(a=3.0)
+    web = m.collect(m.box(100, 8, 60, origin=(0, -4, 0)), m.box(98, 8, 60, origin=(102, -4, 0)), m.box(200, 60, 8, origin=(0, -30, 60)))
+    s = web.butt_weld(lambda e: max(abs(e.midpoint[0] - 100), abs(e.midpoint[1] - 4), abs(e.midpoint[2] - 30)) < 1e-6, "V", root=2)
+    under = lambda e: abs(e.midpoint[2] - 60) < 1e-6 and abs(e.tangent[0]) > .9 and abs(abs(e.midpoint[1]) - 4) < 1e-6
+    w = s.fillet_weld(under, throat=m["a"], length=40, pitch=80)
+    seam = w.info["welds"][-1]
+    assert seam["pieces"] == 6 and seam["symbol"]["length"] == "3x40(40)" and w.volume - s.volume == pytest.approx(6 * 40 * 9, rel=1e-9) and w.check() == []
+    assert s.fillet_weld(under, throat=m["a"]).info["welds"][-1]["pieces"] == 2
+
+
+def test_seams_under_the_end_of_a_wide_plate():
+    """The plate ends on a web that goes on: a chamfer finds no face to end on, a seam ends square."""
+    m = sc.Model(a=3.0)
+    s = m.collect(m.box(100, 8, 40), m.box(60, 40, 6, origin=(20, -16, 40)))
+    sides = lambda e: abs(e.tangent[0]) > .9
+    w = s.fillet_weld(sides, throat=m["a"])
+    assert w.volume - s.volume == pytest.approx(2 * 60 * 9, rel=1e-9) and w.measure()["d_measure"][0] == pytest.approx(4 * 60 * 3) and w.check() == []
+    for kw in ({}, dict(length=10)):
+        with pytest.raises(ValueError, match="too large for the face"):
+            s.fillet_weld(sides, throat=12, **kw)

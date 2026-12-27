@@ -1,5 +1,6 @@
 """Weld seams as solids and as lines: the work behind :meth:`structcad.Shape.fillet_weld`, :meth:`structcad.Shape.butt_weld` and :meth:`structcad.Shape.weld_line`."""
 import math
+from itertools import combinations
 import numpy as np
 from . import _core
 from .api import Edge, _cross, _dot, _frame, _unit, _val, _vsub, atan2, cos, sin, sqrt, tan
@@ -82,12 +83,29 @@ class Run:
         if self.c is not None:
             self.z = _unit(self.z)
         if self.straight:
-            self.p, q = e.expr_at(0), e.expr_at(1)
-            d = _vsub(q, self.p)
-            self.length = sqrt(_dot(d, d))
-            self.d = tuple(c / self.length for c in d)
+            self._line(e.expr_at(0), e.expr_at(1))
         elif self.known:
             self._arc()
+
+    def _line(self, p, q):
+        self.p, self.q = p, q
+        d = _vsub(q, p)
+        self.length = sqrt(_dot(d, d))
+        self.d = tuple(c / self.length for c in d)
+
+    def goes_on(self, m, o):
+        """Takes a line that continues this one, as where the edge of a plate goes on behind a butt weld, for all values of the parameters."""
+        if not (self.straight and o.straight):
+            return False
+        L = _val(self.length) + _val(o.length)
+        for a, b in ((self.p, self.q), (self.q, self.p)):
+            for c, d in ((o.p, o.q), (o.q, o.p)):
+                w = [x / L**2 for x in _cross(_vsub(b, a), _vsub(d, a))]
+                if np.linalg.norm(_num(b) - _num(c)) < 1e-9 * L and np.dot(_num(b) - _num(a), _num(d) - _num(c)) > 0 and all(abs(_val(x)) < 1e-9 and not np.any(_speeds(m, 1 + x)) for x in w):
+                    self._line(*((a, d) if a is self.p else (d, a)))
+                    self.edges += o.edges
+                    return True
+        return False
 
     def _arc(self):
         """Start and turn of the arc; two or more edges that close the circle are a full turn."""
@@ -169,7 +187,7 @@ class Run:
         return m.line(self.point(a), self.point(b)) if self.straight else m.arc3(self.point(a), self.point((a + b) / 2), self.point(b))
 
 
-def _runs(edges):
+def _runs(m, edges):
     out = []
     for r in map(Run, edges):
         one = next((q for q in out if q.joins(r)), None)
@@ -180,7 +198,12 @@ def _runs(edges):
     for r in out:
         if len(r.edges) > 1:
             r._arc()
-    return out
+    done = []
+    for r in out:
+        while (one := next((q for q in done if r.goes_on(m, q)), None)) is not None:
+            done.remove(one)
+        done.append(r)
+    return done
 
 
 def _known(runs, what):
@@ -209,6 +232,80 @@ def _record(kind, runs, cuts, length, pitch, throat, leg, of):
     return dict(kind=kind, throat=throat, leg=leg, length=total, pieces=n, area=None if throat is None else throat * total, symbol=dict(kind=KINDS.get(kind, kind), size=size, length=text))
 
 
+def _away(a, b):
+    """Direction in the face with the normal a, square to its edge with the face of the normal b, away from this edge in an inner corner."""
+    return _unit(_on(b, (-_dot(a, b), a)))
+
+
+def _prisms(m, s, r, z, cuts, size):
+    """Beads with square ends along a straight run between plane faces, or None if it is no such run. cuts: starts and ends."""
+    if not r.straight or any(f.type != "plane" for e in r.edges for f in e.faces):
+        return None
+    sides = []                                                            # the faces on both sides, one or more along the run
+    for f in (f for e in r.edges for f in e.faces):
+        q = next((q for q in sides if np.dot(q[0].normal, f.normal) > 1 - 1e-9), None)
+        q.append(f) if q else sides.append([f])
+    if len(sides) != 2:
+        return None
+    n = [_outward(s, q[0]) for q in sides]
+    ways, out = (_away(*n), _away(*n[::-1])), []
+    for a, b in cuts:
+        p, along = r.point(a), tuple((b - a) * c for c in r.d)
+        for q, w in zip(sides, ways):
+            leg = m.polygon([p, _on(p, (z, w)), _on(p, (z, w), (1, along)), _on(p, (1, along))])
+            if abs(leg.common(s.sheet(q)).area - leg.area) > 1e-9 * size**2:
+                raise ValueError(f"fillet_weld(): the leg {_val(z):.6g} of the seam at {_near(r.edges[0].midpoint)} is too large for the face beside it")
+        out.append(m.polygon([p, *(_on(p, (z, w)) for w in ways)]).extrude(along))
+    return out
+
+
+def _corners(m, s, groups, size):
+    """Between beads of different legs that end at the same outer corner of a web: what the prisms of both, made longer, have in common. A bead by itself ends at the face of the web."""
+    ends = {}
+    for k, (z, sel) in enumerate(groups):
+        for e in sel:
+            for t in (0, 1):
+                x = np.array(e.point_at(t))
+                key = next((q for q in ends if np.linalg.norm(np.subtract(q, x)) < 1e-7 * size), tuple(x))
+                ends.setdefault(key, []).append((k, z, e, t))
+    out = []
+    for x, q in ends.items():
+        if len(q) != 2 or q[0][0] == q[1][0]:
+            continue
+        (_, z1, e1, t), (_, z2, e2, _) = q
+        wall = next((f for f in e1.faces if f in e2.faces), None)
+        if wall is None:
+            continue
+        webs = [next(f for f in e.faces if f != wall) for e in (e1, e2)]
+        third = next((e for e in s.edges if webs[0] in e.faces and webs[1] in e.faces and min(np.linalg.norm(np.subtract(e.point_at(i), x)) for i in (0, 1)) < 1e-6 * size), None)
+        if third is None or not third.convex:                             # in an inner corner the beads run into each other
+            continue
+        if any(e.type != "line" for e in (e1, e2)) or any(f.type != "plane" for f in (wall, *webs)):
+            raise ValueError(f"fillet_weld(): at the corner {_near(x)} beads of different legs meet on faces that are not plane, and there is no mitre for them: give the leg instead of the throat")
+        v, n = e1.expr_at(t), [_outward(s, f) for f in (wall, *webs)]
+        toes = [(_on(v, (z, _away(n[0], b))), _on(v, (z, _away(b, n[0])))) for z, b in ((z1, n[1]), (z2, n[2]))]
+        # the corners of the piece, to know how long the prisms must be and whether there is room for it: five planes n x <= c
+        planes = [(-_num(a), -_num(a) @ x) for a in n]
+        for (a, b), w in zip(toes, n[1:]):
+            c = np.cross(_num(b) - _num(a), np.cross(_num(n[0]), _num(w)))
+            c *= np.sign(c @ (_num(a) - x)) / np.linalg.norm(c)
+            planes.append((c, c @ _num(a)))
+        N, C = (np.array(q) for q in zip(*planes))
+        points = []
+        for i, j, k in combinations(range(5), 3):
+            if abs(np.linalg.det(N[[i, j, k]])) > 1e-9:
+                y = np.linalg.solve(N[[i, j, k]], C[[i, j, k]])
+                if (N @ y - C).max() < 1e-9 * size:
+                    points.append((y, i == 0))
+        reach = 2 * max(np.linalg.norm(y - x) for y, _ in points)
+        if any(on and np.linalg.norm(np.subtract(m.point(tuple(y)).distance(s.sheet([wall])).value, 0)) > 1e-7 * size for y, on in points):
+            raise ValueError(f"fillet_weld(): the mitre of the beads at the corner {_near(x)} does not fit on the face beside it")
+        one, two = (m.polygon([_on(v, (-reach, d)), _on(a, (-reach, d)), _on(b, (-reach, d))]).extrude(tuple(2 * reach * c for c in d))
+                    for (a, b), d in ((toes[0], _unit(_cross(n[0], n[1]))), (toes[1], _unit(_cross(n[0], n[2])))))
+        out.append(one.common(two))
+    return out
+
+
 def fillet_weld(m, s, edges, leg, throat, length, pitch, at):
     what, parts = "fillet_weld", s.solids
     if not parts:
@@ -229,19 +326,30 @@ def fillet_weld(m, s, edges, leg, throat, length, pitch, at):
             key = round(_val(c), 9), _speeds(m, c)   # two angles may be equal only at the current values
             groups.setdefault(key, (throat / c, []))[1].append(e)
         groups = list(groups.values())
-    runs = _runs(sel)
+    runs = _runs(m, sel)
     cuts = None
     if length is not None:
         _known(runs, what)
         cuts = [r.pieces(length, pitch, at if at is None or len(runs) == 1 else _beside(at, r, runs), what) for r in runs]
     beads = []
     if cuts is None:
-        beads = [whole.chamfer(z, q).cut(whole) for z, q in groups]
+        for z, q in groups:
+            try:
+                beads.append(whole.chamfer(z, q).cut(whole))
+            except (ValueError, RuntimeError):                            # a chamfer cannot end where a wide plate ends on a narrow one, a seam can: single seams with square ends
+                lines = _runs(m, q)
+                ends = np.array([_num(x) for r in lines if r.straight for x in (r.p, r.q)])
+                alone = len(ends) == 2 * len(lines) and all(np.linalg.norm(ends[i + 1:] - x, axis=1).min(initial=size) > 1e-6 * size for i, x in enumerate(ends))
+                own = [_prisms(m, whole, r, z, [(0.0, r.length)], size) for r in lines] if alone else [None]
+                if None in own:
+                    raise
+                beads += sum(own, [])
+        beads += _corners(m, whole, groups, size) if len(groups) > 1 else []
     else:
         for r, q in zip(runs, cuts):
             z = next(z for z, g in groups if r.edges[0] in g)
-            bead = whole.chamfer(z, r.edges).cut(whole)
-            beads.append(bead.common(m.fuse([r.window(m, a, b, 2 * z) for a, b in q])))
+            own = _prisms(m, whole, r, z, q, size)
+            beads += own if own is not None else [whole.chamfer(z, r.edges).cut(whole).common(m.fuse([r.window(m, a, b, 2 * z) for a, b in q]))]
     bead = (beads[0] if len(beads) == 1 else m.fuse(beads)).tag("weld")
     known = leg is not None
     if known:
@@ -281,7 +389,7 @@ def weld_line(m, s, edges, leg, throat, length, pitch, at):
         throat = leg / math.sqrt(2)                                       # sheets at a right angle
     elif leg is None:
         leg = throat * math.sqrt(2)
-    runs = _runs(sel)
+    runs = _runs(m, sel)
     if length is None:
         body, cuts = _core.Body.of([], [e.index for e in sel], []), None
         out = m.collect([type(s)(m, body)])
