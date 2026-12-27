@@ -2,6 +2,7 @@
 #pragma once
 #include <pybind11/pybind11.h>
 #include <unordered_map>
+#include "blocks.hpp"
 #include "topo.hpp"
 namespace sc {
 // Place on a shape. kind 0: vertex, 1: edge at fraction f, 2: face at the chart point uv, 3: inside solid id
@@ -50,7 +51,7 @@ enum class Contact { None, Touch, Overlap };
 Contact contact(Near &A, Near &B, double tol, Pair &p, bool *sure = nullptr);
 struct Meeting { Pair p; bool angle = false, crossing = false, same = false; };      // angle: the directions below exist; same: outward normals on one side
 bool meet(Near &A, Near &B, int i, int j, double tol, Meeting &r);
-std::vector<Meeting> crossings(Near &N, double tol, int face = -1, const std::set<int> *kept = nullptr);      // kept: faces that need not be compared with each other
+std::vector<Meeting> crossings(Near &N, double tol, int face = -1, const std::set<int> *kept = nullptr, const BlockPairs *only = nullptr);      // kept: faces that need not be compared with each other; only: of a body of two faces, the blocks of both (first, second) to look at
 struct Proven; struct Separate { std::unique_ptr<Proven> p; Separate(const Model &m, double tol, double size); ~Separate(); bool operator()(int f, int g); };      // is there a proof that two faces have nothing but common edges and vertices in common?
 struct Defect { std::string kind; std::vector<int> f, e, v; double value; V3 at; };
 std::vector<Defect> outline_meets(const Model &m, int f, double tol, double size, const std::set<int> *old = nullptr);
