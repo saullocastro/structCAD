@@ -350,7 +350,7 @@ def unfold(m, s, neutral, thickness, face):
         t = 0.0
     else:
         t = thickness
-    at = {}
+    at, own = {}, {e.index: e for e in s.edges}                         # an edge taken from a face does not know the shape, which its angle needs
     for f in faces:
         for e in f.edges:
             at.setdefault(e.index, []).append(f)
@@ -401,7 +401,7 @@ def unfold(m, s, neutral, thickness, face):
                     continue
                 x = np.array(e.midpoint)
                 if g.type not in ("plane", "cylinder"):
-                    if not solid or e.smooth:
+                    if not solid or own[e.index].smooth:
                         raise ValueError(f"unfold(): the face at {near(g.point)} is a {g.type}, and only plane faces and cylinders are unfolded")
                     continue
                 if abs(normal(A.f, x) @ normal(g, x)) < 1 - 1e-9 or solid and normal(A.f, x) @ normal(g, x) < 0:
