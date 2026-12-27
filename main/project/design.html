@@ -2608,6 +2608,15 @@ grew with length over size, which stays constant for long threads: now with the 
 <p><code class="docutils literal notranslate"><span class="pre">thin_contacts</span></code> finds edges with more than two faces and vertices with more than one fan of faces, in linear time after each union; what the operands had already is not told again. A ball that touches a face inside leaves no vertex, so small parts
 that stayed apart although their boxes meet are measured.</p>
 </section>
+<section id="tools-that-pass-through-the-air-review-audit4">
+<h2>Tools that pass through the air (review audit4)<a class="headerlink" href="#tools-that-pass-through-the-air-review-audit4" title="Link to this heading">#</a></h2>
+<p>The tools of threads, keyways and ring grooves reach a little beyond the cylinder, or they would leave a skin. <code class="docutils literal notranslate"><span class="pre">threads._clear</span></code> intersects this part of the tool with the shape and refuses if anything stands there: the boss of
+another solid, a flange behind a neck, a pin. The last tooth of a thread is cut off at the plane of the shoulder. A flange that runs into the part shows in the volume (sum of the pieces against the union), for sheets in lines with
+more than two faces. <code class="docutils literal notranslate"><span class="pre">unfold</span></code> compares area times thickness with the volume where all cuts are perpendicular (a warning), and every face that was not reached must lie within 1.5 thicknesses of the unfolded skin.</p>
+<p>A coil: <code class="docutils literal notranslate"><span class="pre">clash</span></code> in <code class="docutils literal notranslate"><span class="pre">sweep.cpp</span></code> skips faces that share a corner, and the turns of a coil do. <code class="docutils literal notranslate"><span class="pre">apart_from_itself</span></code> looks at the path: by Schur’s theorem two points nearer than 2 rho belong together only over an arc of at most pi rho if no
+bend is tighter than rho. With rho the disc of the section about the path a hit is a proof. With rho the reach of the section it is only a reason to compare the faces (<code class="docutils literal notranslate"><span class="pre">path_returns</span></code>, then <code class="docutils literal notranslate"><span class="pre">defects</span></code>). The tools of threads skip the
+second search: their section is narrower than the pitch.</p>
+</section>
 </section>
 
 
@@ -2716,6 +2725,7 @@ that stayed apart although their boxes meet are measured.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#what-a-proof-saves-on-large-parts">What a proof saves on large parts</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#short-ways-and-faces-that-wind">Short ways, and faces that wind</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#sheet-metal-threads-and-details-bending-py-threads-py-details-py">Sheet metal, threads and details (<code class="docutils literal notranslate"><span class="pre">bending.py</span></code>, <code class="docutils literal notranslate"><span class="pre">threads.py</span></code>, <code class="docutils literal notranslate"><span class="pre">details.py</span></code>)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#tools-that-pass-through-the-air-review-audit4">Tools that pass through the air (review audit4)</a></li>
 </ul>
   </nav></div>
 

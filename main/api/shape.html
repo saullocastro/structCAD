@@ -3001,7 +3001,7 @@ other profiles subtract a sweep.</p>
 </dd>
 <dt><strong>left</strong><span class="classifier">bool, default False</span></dt><dd><p>Left-handed.</p>
 </dd>
-<dt><strong>runout</strong><span class="classifier">float or Expr, optional</span></dt><dd><p>Length behind the full thread over which the groove rises out of the material. Default: one pitch; 0 ends it at once. A thread that leaves the cylinder at an open end has none.</p>
+<dt><strong>runout</strong><span class="classifier">float or Expr, optional</span></dt><dd><p>Length behind the full thread over which the groove rises out of the material. Default: one pitch; 0 ends it at once. A thread that leaves the cylinder at an open end has none. The last turn is cut off at the plane of a shoulder or bottom, which stays whole.</p>
 </dd>
 <dt><strong>chamfer</strong><span class="classifier">float or Expr, optional</span></dt><dd><p>Chamfer of 45 degrees at the open ends of the thread, made first.</p>
 </dd>
@@ -3020,7 +3020,7 @@ other profiles subtract a sweep.</p>
 <dd class="field-odd"><dl class="simple">
 <dt>TypeError</dt><dd><p>If not exactly one of name and pitch is given, or a name with a profile.</p>
 </dd>
-<dt>ValueError</dt><dd><p>If the name is not known or does not fit the diameter, a face is no cylinder, the groove is wider than the pitch, the thread does not fit on the cylinder, or it is not clear or not possible where it begins.</p>
+<dt>ValueError</dt><dd><p>If the name is not known or does not fit the diameter, a face is no cylinder, the groove is wider than the pitch, the thread does not fit on the cylinder, its tool would cut something beside the cylinder, or it is not clear or not possible where it begins.</p>
 </dd>
 </dl>
 </dd>
@@ -3095,7 +3095,7 @@ face and the side of the plate is meant. A tag, or None for a sheet, means the s
 </dd>
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt>ValueError</dt><dd><p>If an edge is curved or not free, nothing is left of a flange behind its bend, flanges run into each other and no <span class="math notranslate nohighlight">\(gap\)</span> is given, or a bend would tear the plate because <span class="math notranslate nohighlight">\(relief\)</span> is missing.</p>
+<dt>ValueError</dt><dd><p>If an edge is curved or not free, nothing is left of a flange behind its bend, flanges run into each other and no <span class="math notranslate nohighlight">\(gap\)</span> is given, a flange runs into the part, or a bend would tear the plate because <span class="math notranslate nohighlight">\(relief\)</span> is missing.</p>
 </dd>
 </dl>
 </dd>
@@ -3200,7 +3200,7 @@ the straight part <span class="math notranslate nohighlight">\(s = \sqrt{L^2 + D
 </dd>
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt>ValueError</dt><dd><p>If a face is neither plane nor cylindrical, the bends close a ring, the thickness is not constant, parts would overlap in the blank, or parts are not reached over smooth bends.</p>
+<dt>ValueError</dt><dd><p>If a face is neither plane nor cylindrical, the bends close a ring, the thickness is not constant in the middle of a face, parts would overlap in the blank, or parts are not reached over smooth bends.</p>
 </dd>
 </dl>
 </dd>
@@ -3214,7 +3214,7 @@ the straight part <span class="math notranslate nohighlight">\(s = \sqrt{L^2 + D
 <p class="rubric">Notes</p>
 <p>Every plane face is moved as it is, and a bend by the angle <span class="math notranslate nohighlight">\(\theta\)</span> with the inner radius <span class="math notranslate nohighlight">\(R\)</span> becomes a strip of the width <span class="math notranslate nohighlight">\(\theta\,(R + k t)\)</span> with the factor <span class="math notranslate nohighlight">\(k\)</span> = <span class="math notranslate nohighlight">\(neutral\)</span>.
 The part may come from any operation or file. Straight edges and arcs stay exact; the edge of a hole in a bend becomes a spline (<code class="docutils literal notranslate"><span class="pre">info[&quot;error&quot;]</span></code> is its largest distance).
-With <span class="math notranslate nohighlight">\(k = 1/2\)</span> and cuts perpendicular to the sheet, area times thickness is the volume of the part. DIN 6935 gives factors for steel that depend on <span class="math notranslate nohighlight">\(R/t\)</span>.</p>
+With <span class="math notranslate nohighlight">\(k = 1/2\)</span> and cuts perpendicular to the sheet, area times thickness is the volume of the part. If it is not, a warning says that bosses, pockets, countersinks or chamfers are left out. DIN 6935 gives factors for steel that depend on <span class="math notranslate nohighlight">\(R/t\)</span>.</p>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">k</span><span class="o">=</span><span class="mf">0.42</span><span class="p">)</span>
@@ -3256,7 +3256,7 @@ With <span class="math notranslate nohighlight">\(k = 1/2\)</span> and cuts perp
 <dd class="field-odd"><dl class="simple">
 <dt>TypeError</dt><dd><p>If only one of width and depth is given.</p>
 </dd>
-<dt>ValueError</dt><dd><p>If the face is no single cylinder, there is no standard size, or the keyway is longer than the cylinder.</p>
+<dt>ValueError</dt><dd><p>If the face is no single cylinder, there is no standard size, the keyway is longer than the cylinder, or its tool would cut something beside the shaft or in the bore.</p>
 </dd>
 </dl>
 </dd>
@@ -3309,7 +3309,7 @@ The size follows the diameter at a <a class="reference internal" href="#structca
 <dd class="field-odd"><dl class="simple">
 <dt>TypeError</dt><dd><p>If neither a name nor both width and depth are given, or both.</p>
 </dd>
-<dt>ValueError</dt><dd><p>If the face is no single cylinder, the standard has no size for the diameter, or the groove lies beside the cylinder.</p>
+<dt>ValueError</dt><dd><p>If the face is no single cylinder, the standard has no size for the diameter, the groove lies beside the cylinder or goes through the wall, or its tool would cut something else.</p>
 </dd>
 </dl>
 </dd>
