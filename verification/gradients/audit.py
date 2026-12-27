@@ -243,6 +243,9 @@ C = {
     "inplace-pie": (lambda m: m.face(m.wire(m.line((0, -m["R"], 0), (0, 0, 0)), m.line((0, 0, 0), (m["R"], 0, 0)), m.arc(m["R"], 0, 1.5 * pi, (0, 0, 0)))).extrude(1).unify().chamfer(m["r"], rim_only), dict(R=1., r=.1)),
     "inplace-shared": (lambda m: m.box(m["a"], 1, 1).fragment(m.box(1, 1, 1, origin=(m["a"], 0, 0))).fillet(m["r"], lambda e: near(e.midpoint[1], 0) and near(e.midpoint[2], 1)), dict(a=1.2, r=.1)),
     # solids that share faces stay separate; the choice of parts by material
+    "contact-pipe": (lambda m: m.fragment(m.cylinder(m["r"], m["L"], origin=(m["x"], .5, m["r"]), axis=(0, 1, 0)).sheet("side"), m.rect(4, 4)), dict(r=.5, L=3., x=2.)),
+    "contact-two-rods": (lambda m: m.fragment(m.cylinder(m["a"], 3), m.cylinder(m["b"], 2, origin=((m["a"] + m["b"]) * sc.cos(m["t"]), (m["a"] + m["b"]) * sc.sin(m["t"]), .5))), dict(a=1., b=.6, t=.4)),
+    "contact-ball": (lambda m: m.fragment(m.sphere(m["r"], center=(m["x"], 2, m["r"])), m.box(4, 4, 1, origin=(0, 0, -1))), dict(r=.7, x=2.)),
     "assembly-cut": (lambda m: m.box(4, 4, m["h"]).fragment(m.cylinder(1, 1, origin=(2, 2, m["h"]))) - m.cylinder(m["r"], 5, origin=(m["x"], 2, -1)), dict(h=1., r=.3, x=2.1)),
     "assembly-fuse": (lambda m: m.box(4, 4, m["h"]).fragment(m.cylinder(1, 1, origin=(2, 2, m["h"]))).fuse(m.box(m["b"], .4, .6, origin=(2, 1.8, m["h"])), into=0), dict(h=1., b=1.6)),
     "assembly-cells": (lambda m: m.cells([m.box(4, 4, m["h"]), m.sphere(m["r"], (2, 2, m["h"])), m.cylinder(m["q"], 5, origin=(2.2, 2, -1))], {"steel": (0, (1, 2)), "rubber": (1, 2)}), dict(h=1., r=.8, q=.3)),
