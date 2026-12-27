@@ -179,3 +179,13 @@ def test_contact_is_kept_by_unify_and_made_by_cells():
         assert r.info["inside"] == [(0,), (1,)] and _shared(r) == pytest.approx(20)
         r = m.cells([m.box(20, 20, 2, origin=(-10, 0, -2)), m.cylinder(3, 20, origin=(0, 0, 3), axis=(0, 1, 0)), m.box(20, 9, 9, origin=(-10, 0, -4))], rules and {"plate": (0, ()), "rod": (1, ()), "rest": (2, (0, 1))})
         assert _shared(r) > 40 and _common_nodes(r)[0] >= 1
+
+
+@pytest.mark.parametrize("order", list(itertools.permutations(range(3))))
+def test_butt_weld_takes_the_nearest_end(order):
+    """Behind a plate shorter than twice its thickness lies the end of the next one: the order of the parts decided which of the two was welded, and one of them was refused."""
+    m = sc.Model()
+    p = [m.box(30, 20, 6, origin=(-30, 0, 0)), m.box(5, 20, 6), m.box(30, 20, 6, origin=(5, 0, 0))]
+    s = m.collect([p[i] for i in order])
+    r = s.butt_weld([e for e in s.edges if np.linalg.norm(np.subtract(e.midpoint, (0, 10, 6))) < 1e-9][:1], "V", angle=math.pi / 3)
+    assert r.volume == pytest.approx(7800, rel=1e-12) and min(q.volume for q in r.solids) == pytest.approx(5 * 120 - 36 * 20 * math.tan(math.pi / 6) / 2, rel=1e-9)
