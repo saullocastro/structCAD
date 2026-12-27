@@ -13,6 +13,9 @@ Which one to use
 - The end of an extrusion depends on another body: :meth:`.Shape.extrude_to` for the surface of one face,
   :meth:`.Shape.until` for a whole body.
 
+A sheet from a wire has the normals of all its faces on one side, whatever the directions of the curves in the wire. A pressure on a vessel of revolution therefore has
+one sign. The first face decides which side it is.
+
 The frame of a sweep
 --------------------
 
@@ -138,7 +141,7 @@ Features
     >>> print('%.6f %.6f' % (v['measure'] - corner.volume, v['d_measure'][0]))
     0.075000 0.750000
 
-A rib needs only its free side: the web between this profile and the body is found by itself. A hole through the whole body
+A rib needs only its free side: the web between this profile and the body is found by itself. The profile may begin or end along the direction, as the flat top of a gusset does. A hole through the whole body
 needs no depth, so it stays a through hole when the plate gets thicker.
 
 Limits

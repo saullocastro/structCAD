@@ -289,7 +289,7 @@ Body mk_extrude(Model &m, const Body &b, const E3 &d) {
     if (!ok) { NC a = nurbs_of_edge(m, e), z = a; for (auto &p : z.cp) p = p + d; s = skin({a, z}, true, {0, 1}); }
     int f = m.add_face(m.add_surf(s), {{{e, false}, {L(q.v1), false}, {e2, true}, {L(q.v0), true}}}); tag(m, f, "side"); return lf[e] = f; };
   Body r; for (int v : b.verts) r.edges.push_back(L(v));
-  for (int e : b.edges) r.faces.push_back(LF(e));
+  for (int e : b.edges) r.faces.push_back(LF(e)); mk_same_side(m, r.faces);
   for (int f : b.faces) { std::vector<int> all; int f0 = (int)m.F.size(); m.F.push_back(Face(m.F[f])); int f2 = c.face(f0); m.F[f0].tags = {"start"}; m.F[f2].tags = {"end"}; all = {f0, f2}; for (auto &l : std::vector<std::vector<HE>>(m.F[f].loops)) for (auto &h : l) all.push_back(LF(h.e)); merge(r, mk_solid(m, all, {f0, f2})); }
   return r; }
 
@@ -343,7 +343,7 @@ Body mk_revolve(Model &m, const Body &b, const E3 &p, const E3 &axis, const Expr
       int e0 = k == 0 ? e : C[k]->edge(e), e1 = C[k + 1]->edge(e), aa = A(q.v0, k), ab = A(q.v1, k); std::vector<HE> l{{e0, false}}; if (ab >= 0) l.push_back({ab, false}); l.push_back({e1, true}); if (aa >= 0) l.push_back({aa, true}); int f = m.add_face(m.add_surf(s), {l}); tag(m, f, "side"); out.push_back(f); }
     return fc[e] = out; };
   Body r; for (int v : b.verts) for (int k = 0; k < n; k++) { int a = A(v, k); if (a >= 0) r.edges.push_back(a); }
-  for (int e : b.edges) for (int f : side(e)) r.faces.push_back(f);
+  for (int e : b.edges) for (int f : side(e)) r.faces.push_back(f); mk_same_side(m, r.faces);
   for (int f : b.faces) { std::vector<int> all, caps{f}; if (!full) { const int f0 = (int)m.F.size(); m.F.push_back(Face(m.F[f])); int f2 = C[n]->face(f0); m.F[f0].tags = {"start"}; m.F[f2].tags = {"end"}; all = caps = {f0, f2}; } for (auto &l : std::vector<std::vector<HE>>(m.F[f].loops)) for (auto &h : l) for (int g : side(h.e)) all.push_back(g); merge(r, mk_solid(m, all, caps)); }
   return r; }
 

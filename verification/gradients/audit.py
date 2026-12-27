@@ -721,6 +721,23 @@ C.update({k: (lambda m, f=f: MeasuredNumbers(f, m), p) for k, f, p in (
     ("assembly-overlap", pressed_pin, dict(x=14., r=5.1, h=7.)),
 )})
 
+def lever_foot(m):
+    """Arm with sides tangent to a thicker boss: the fillet at the foot of the boss ends in points."""
+    R, r, L = m["R"], 14., m["L"]
+    s = (R - r) / L
+    c = sc.sqrt(1 - s * s)
+    arm = m.polygon([(R * s, -R * c, 5), (L + r * s, -r * c, 5), (L + r * s, r * c, 5), (R * s, R * c, 5)]).extrude((0, 0, m["t"]))
+    return m.fuse(arm, m.cylinder(R, 22), m.cylinder(r, 22, origin=(L, 0, 0))).fillet(m["f"], lambda e: e.concave)
+
+
+def flat_topped_gusset(m):
+    """Rib whose profile begins along its direction."""
+    s = m.box(200, 100, 30, origin=(0, -50, 0)) + m.box(15, 100, 300, origin=(0, -50, 0))
+    return s.rib(m.polyline([(15, 0, m["h"]), (m["a"], 0, m["h"]), (100, 0, 50), (100, 0, 30)]), m["t"], (-1, 0, 0))
+
+
+C.update({k: (f, p) for k, f, p in (("lever-foot", lever_foot, dict(R=20., L=170., t=12., f=3.)), ("rib-flat-top", flat_topped_gusset, dict(h=180., a=45., t=12.)))})
+
 # steps relative to the parameters, 4e-3 unless given: the blend is accurate to 1e-9 of the size of the solid, which
 # hides the effect of too small a change of a small radius (the differences then scatter around the derivative)
 STEP = {"fillet-wing-root": 1e-2}

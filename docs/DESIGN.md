@@ -318,7 +318,7 @@ Straight edges between planes and full circles between coaxial planes, cylinders
 
 **Boss near the side of its plate** (`src/roll.cpp`, `rolled`). The contact line of the foot leaves the plate beside a straight edge. The ball rolls on over the edge, a round or a chamfer, and onto the face behind it. All these faces run along the edge, so the centre
 has a closed formula: in the section across the edge it stays at the distance r from the profile, and its distance from the axis of the boss is R + r (a linear function of the height for a cone). The pieces are rational surfaces of degree 9 x 2 as in
-`fillet.cpp`, and tori between them. The faces are trimmed directly; two sides at once can divide the top of the plate. A boss that touches the side gives a blend that ends in a point. The distance of the solid from the path of the centre is
+`fillet.cpp`, and tori between them. The faces are trimmed directly; two sides at once can divide the top of the plate. A boss that touches the side gives a blend that ends in a point. If the sides are tangent to the boss at both ends of its foot, as on a lever, the foot is an arc between two such points, and each side counts only where the plate lies. The distance of the solid from the path of the centre is
 measured before the result is accepted. Refused, with the largest radius that stays on the face: curved edges, the corner of the plate, other things in the space of the blend, a boss lower than the blend, a boss that nearly touches the side (gap below about 1e-3).
 `verification/blends/rolled.py`: ball rule by distance formulas, and an integral for the volume.
 

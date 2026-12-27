@@ -114,6 +114,12 @@ def _pairs(a, what):
     return r
 
 
+def _both(tag):
+    """The two or more tags of a selection such as "zmax & ymax", or None for a single tag."""
+    t = {q.strip() for q in tag.split("&")}
+    return t if len(t) > 1 and "" not in t else None
+
+
 def _listed(shape, sel, kind):
     """Faces, edges or vertices given as a list: they must be parts of the shape."""
     sel = [None] if isinstance(sel, (int, float, Shape)) or not hasattr(sel, "__iter__") else list(sel)
@@ -1735,7 +1741,7 @@ class Shape:
             selects. Edges without a rule stay as they are, and `edges` is left out.
         edges : list of Edge, str or callable, optional
             Edges, a tag, or a rule ``edge -> bool``; tags and rules are evaluated again by `rebuild`. A tag selects the edges that have it and
-            those around the faces that have it. Tags and rules leave out smooth edges and seams, a list is taken as it is. Default: all sharp edges.
+            those around the faces that have it, and ``"zmax & ymax"`` the edges that belong to both tags. Tags and rules leave out smooth edges and seams, a list is taken as it is. Default: all sharp edges.
         between : tuple of points, optional
             Variable radius. Two points p1, p2: the radius changes linearly from r1 to r2 along the direction from p1 to p2; the
             points can lie anywhere. Three or more points: they lie on the edges, with one at every end and at every corner where
@@ -1909,7 +1915,7 @@ class Shape:
             with the rules of :meth:`fillet`; the other options are left out then, except `min_angle`.
         edges : list of Edge, str or callable, optional
             Edges, a tag, or a rule ``edge -> bool``; tags and rules are evaluated again by `rebuild`. A tag selects the edges that have it and
-            those around the faces that have it. Tags and rules leave out smooth edges and seams, a list is taken as it is. Default: all sharp edges.
+            those around the faces that have it, and ``"zmax & ymax"`` the edges that belong to both tags. Tags and rules leave out smooth edges and seams, a list is taken as it is. Default: all sharp edges.
         length2 : float or Expr, optional
             Distance on the other face. Default: `length`.
         angle : float or Expr, optional
@@ -2911,7 +2917,7 @@ class Shape:
         >>> tray = m.box(200, 120, m["t"]).flange("zmax", 30, m["r"], inside=True, gap=0.5)
         >>> print(len(tray.solids), [round(float(b - a), 9) for a, b in zip(*tray.bbox)])
         1 [200.0, 120.0, 30.0]
-        >>> hem = m.box(100, 40, 1).flange(lambda e: "ymax" in e.tags or e.midpoint[1] == 40 and e.midpoint[2] == 1, 8, 0.5, sc.rad(180), measure="flat")
+        >>> hem = m.box(100, 40, 1).flange("zmax & ymax", 8, 0.5, sc.rad(180), measure="flat")
         """
         if measure not in ("outside", "flat"):
             raise ValueError(f"flange(): measure must be 'outside' or 'flat', not {measure!r}")
@@ -8157,7 +8163,7 @@ class Model:
         if callable(faces):
             sel = [f for f in s.faces if faces(f)]
         elif isinstance(faces, str):
-            sel = [f for f in s.faces if faces in f.tags]
+            sel = [f for f in s.faces if faces in f.tags] or [f for f in s.faces if (two := _both(faces)) and two <= set(f.tags)]
         else:
             sel = _listed(s, faces, Face)
         if not sel:
@@ -8174,9 +8180,15 @@ class Model:
             of = ", ".join(f"{n} {t}" for t, n in sorted(count.items(), key=lambda q: -q[1]))
             if kind == "edge" and s.dim == 3:
                 of += f"; {sum(e.concave for e in s.edges)} concave"
-            return f"the rule is false for all {len(have[kind])} {kind}s" + (f" ({of})" if of else "")
+            hint = ""
+            if kind == "edge" and not any(e.tags for e in s.edges) and any(f.tags for f in s.faces):
+                hint = '. No edge has a tag of its own, so e.tags is empty; the faces have tags: give one instead of a rule, as "zmax", or two for the edges between them, as "zmax & ymax"'
+            return f"the rule is false for all {len(have[kind])} {kind}s" + (f" ({of})" if of else "") + hint
         if not isinstance(rule, str):
             return "the list is empty"
+        if two := _both(rule):
+            lone = [t for t in sorted(two) if not any(t in q.tags for q in s.faces + s.edges)]
+            return f"no {kind} belongs to both of the tags {rule!r}" + (f"; nothing has the tag {', '.join(map(repr, lone))}" if lone else "")
         other = "edge" if kind == "face" else "face"
         if any(rule in q.tags for q in have[other]):
             more = f", only {other}s have it"
@@ -8193,6 +8205,9 @@ class Model:
         elif isinstance(edges, str):                                    # edges with the tag, and those around the faces with it
             around = {e for f in s.faces if edges in f.tags for loop in f._i["loops"] for e, _ in loop}
             sel = [e for e in s.edges if e.index in around or edges in e.tags]
+            if not sel and (two := _both(edges)):                       # "zmax & ymax": the edges that belong to both
+                of = [{e for f in s.faces if t in f.tags for loop in f._i["loops"] for e, _ in loop} for t in two]
+                sel = [e for e in s.edges if all(e.index in q or t in e.tags for t, q in zip(two, of))]
         else:
             sel = _listed(s, edges, Edge)
         if not sel:
@@ -8396,7 +8411,22 @@ class Model:
         if len(ends) != 2:
             raise ValueError(f"the profile of a {what} must be open")
         P = [self._m.vexpr(v) for v in ends]
-        closing = [self._m.polyline([p, tuple(a + b for a, b in zip(p, d))], False) for p in P]
+        rest, u = list(w.free_edges), _np.array([_val(c) for c in _unit(d)])
+        for v in ends:                                                   # a straight end along d, as the flat top of a gusset, bounds the web by itself: without it the outline would run back over itself
+            while (e := next((e for e in rest if v in self._m.edge_info(e)["verts"]), None)) is not None:
+                q = self._m.edge_info(e)
+                if q["type"] != "line" or _np.linalg.norm(_np.cross(_np.subtract(*(self._m.vertex_x(k) for k in q["verts"])), u)) > 1e-12 * q["length"]:
+                    break
+                rest.remove(e)
+                v = next(k for k in q["verts"] if k != v)
+        if not rest:
+            raise ValueError(f"the profile of a {what} runs along its direction only, so there is no web between them")
+        if len(rest) < len(w.free_edges):
+            w = _core.Body.of([], rest, [])
+            deg = [v for e in rest for v in self._m.edge_info(e)["verts"]]
+            ends = [v for v in deg if deg.count(v) == 1]
+            far = self._m.translate(w, d)
+        closing = [self._m.polyline([p, tuple(a + b for a, b in zip(p, d))], False) for p in map(self._m.vexpr, ends)]
         f = self._m.face([self._m.wire([w, far, *closing], 1e-9 * self._size(w, far))])
         n = self._m.face_normal(f.free_faces[0])
         f = self._m.translate(f, tuple(-t / 2 * c for c in n))
