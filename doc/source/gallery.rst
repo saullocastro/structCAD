@@ -2,7 +2,7 @@ Gallery
 =======
 
 Complete stories, each from a question to a checked answer: the model, the mesh, the analysis, the derivatives, and what they do not cover. In each notebook
-the main numbers are compared with independent values. The solvers are short files next to the notebooks, ``solid_fem.py`` and ``shell_fem.py``; all pictures come from
+the main numbers are compared with independent values. The solvers are short files next to the notebooks, ``solid_fem.py``, ``shell_fem.py`` and ``plane_fem.py``; all pictures come from
 :doc:`api/render`. Short scripts for single machine parts are in :doc:`five_parts`.
 
 Wing box of a transport aircraft
