@@ -398,8 +398,8 @@ static bool meet(Near &A, Near &B, int i, int j, double tol, const Spot &w, Meet
 // so have coincident faces with the material on the same side. Faces that run beside each other, as the flanks of a nut that is a little too high on its bolt, do not cross: there a point of one
 // boundary that lies deeper than the tolerance in the other solid is the proof. sure: the search came to its end.
 Contact contact(Near &A, Near &B, double tol, Pair &hit, bool *sure) {
-  A.grow(); B.grow(); Pair p; if (contained(A, B, tol, p)) { hit = p; return Contact::Overlap; } const double scale = std::max(A.scale, B.scale), whole = smaller(A, B); Contact R = Contact::None; Gaps faces{A, B, {}}; std::vector<Item> st; int count = 0;
-  auto add = [&](int a, int b) { if (box_gap(A.box(a), B.box(b)) > tol || faces(a, b) > tol) return; Item i; i.a = a; i.b = b; i.leaf = true; i.w = closest(A.c[a], B.c[b]); if (i.w.d <= A.c[a].dev + B.c[b].dev + tol) st.push_back(i); };
+  A.grow(); B.grow(); Pair p; if (contained(A, B, tol, p)) { hit = p; return Contact::Overlap; } const double scale = std::max(A.scale, B.scale), whole = smaller(A, B); Contact R = Contact::None; Gaps faces{A, B, {}}; std::vector<Item> st, late; int count = 0;      // late: triangles as coarse as those of a long wire, and apart from each other; what lies close is asked first
+  auto add = [&](int a, int b) { if (box_gap(A.box(a), B.box(b)) > tol || faces(a, b) > tol) return; Item i; i.a = a; i.b = b; i.leaf = true; i.w = closest(A.c[a], B.c[b]); const double dev = A.c[a].dev + B.c[b].dev; if (i.w.d <= dev + tol) (dev > 0.02 * whole && i.w.d > 0.1 * dev ? late : st).push_back(i); };
   auto nodes = [&](int a, int b) { if (box_gap(A.tree.n[a].box, B.tree.n[b].box) > tol) return; Item i; i.a = a; i.b = b; i.leaf = false; st.push_back(i); }; nodes(0, 0);
   std::map<std::pair<int, int>, int> asked; const auto deep = [&](const Near &P, int p, const double *w, const Near &Q, int q, Pair &z, bool turn) {      // the point of the piece p of P, behind the face of the piece q
     if (Q.body.solids.empty() || P.body.solids.empty()) return false; Foot x = P.foot(p, w); if (x.kind != 2 || !P.on(x, true)) return false; Foot y; y.kind = 2; y.id = Q.c[q].id; const Surf<double> &S = Q.m.ev().surf(Q.m.F[y.id].surf); y.uv = project(S, x.x); y.x = S.eval<double>(y.uv.u, y.uv.v); const double d = norm(x.x - y.x);
@@ -411,13 +411,14 @@ Contact contact(Near &A, Near &B, double tol, Pair &hit, bool *sure) {
   // How far the pieces are divided is measured by the size of the smaller body, but the wire of a long spring is thousands of times thinner: twenty widths of the narrower face are the limit
   std::map<std::pair<const Near *, int>, double> widths; const auto wide = [&](const Near &N, const Piece &p) { if (p.kind != 2) return 1e300; const auto q = widths.emplace(std::make_pair(&N, p.id), 1e300); if (!q.second) return q.first->second; double A = 0, L = 0; const Facets &T = N.m.facets(p.id); for (auto &t : T.t) A += 0.5 * norm(cross(T.x[t[1]] - T.x[t[0]], T.x[t[2]] - T.x[t[0]])); for (auto &l : N.m.F[p.id].loops) for (auto &h : l) L += N.m.E[h.e].len; return q.first->second = L > 0 ? 2 * A / L : 1e300; };
   const int most = (sure ? 600000 : 60000) + (int)std::min<size_t>(4 * (A.c.size() + B.c.size()), 4000000);      // the way down the trees of a long part alone takes a step for every piece
-  while (!st.empty() && ++count < most) { const Item i = st.back(); st.pop_back(); if (!i.leaf) { both(A, B, i.a, i.b, [&](int a, int b, bool leaf) { if (leaf) add(a, b); else nodes(a, b); }); continue; }
+  for (; (!st.empty() || !late.empty()) && ++count < most;) { if (st.empty()) st.push_back(late.back()), late.pop_back();
+    const Item i = st.back(); st.pop_back(); if (!i.leaf) { both(A, B, i.a, i.b, [&](int a, int b, bool leaf) { if (leaf) add(a, b); else nodes(a, b); }); continue; }
     const double dev = A.c[i.a].dev + B.c[i.b].dev; const int ka = A.c[i.a].kind, kb = B.c[i.b].kind; const double size = std::min(whole, 20 * std::min(wide(A, A.c[i.a]), wide(B, B.c[i.b]))); bool level = false; Meeting z; if (sure && R == Contact::Touch && ka == 2 && kb == 2 && dev > 1e-4 * size && dev < 2e-3 * size && (outside(A, i.a, B, i.b) || outside(B, i.b, A, i.a))) continue;
     if (meet(A, B, i.a, i.b, tol, z)) { hit = z.p; hit.d = 0; if (R == Contact::None) R = Contact::Touch; const bool ca = ka == 2 && A.closed(z.p.a.id), cb = kb == 2 && B.closed(z.p.b.id); if ((ca || cb) && z.angle) { if (z.crossing || (ca && cb && z.same)) return Contact::Overlap; level = true; } }
     if (R == Contact::None) { const Pair z = local(A, B, A.foot(i.a, i.w.a), B.foot(i.b, i.w.b)); if (z.d <= tol) hit = z, R = Contact::Touch; }
     const bool divide = dev > (level ? 2e-3 : 1e-4) * size; if (divide) halves(A, B, i.a, i.b, add); if (ka != 2 || kb != 2 || (divide && dev > 0.02 * size)) continue; int &n = asked[{A.c[i.a].id, B.c[i.b].id}]; if (n >= 12) continue; n++;
     const double w[3] = {1 / 3.0, 1 / 3.0, 1 / 3.0}; if (deep(A, i.a, w, B, i.b, hit, false) || deep(B, i.b, w, A, i.a, hit, true)) { hit.d = 0; return Contact::Overlap; } }
-  if (sure) *sure = st.empty(); return R; }
+  if (sure) *sure = st.empty() && late.empty(); return R; }
 
 // Pairs of faces of one shape that meet away from their common edges and vertices; with a face only its own pairs
 // Two neighbours that cannot meet away from their common edges, proven for whole faces; most pairs next to a blend are such. Tangent faces stay so close to each other beside their
