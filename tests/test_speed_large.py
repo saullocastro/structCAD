@@ -97,7 +97,11 @@ def test_merged_seams_cost_little():
     def parts():
         m = sc.Model()
         return m.box(2000, 60, 1), [m.box(1, 60, 6, origin=(10*i + 4.5, 0, 1)) for i in range(200)]
-    kept, merged = (shortest(parts, lambda p: p[0].fuse(*p[1], seams=q), 12) for q in (True, False))
+    kept = merged = 1e9
+    for i in range(40):                                     # in turns, so that a load on the machine meets both; as long as it takes on a busy one
+        kept, merged = (min(t, shortest(parts, lambda p: p[0].fuse(*p[1], seams=q), 1)) for t, q in ((kept, True), (merged, False)))
+        if merged < 1.3*kept and i > 4:
+            break
     assert merged < 1.5*kept, (merged, kept)
 
 
