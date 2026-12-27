@@ -62,6 +62,12 @@ free. If one tangent :math:`T` is given, the conditions are
 so the free end bends no more, as an elastic strip that ends there. A closed curve is the periodic spline, with a continuous curvature all round. Its tangents, if they are given, belong to its first point, on both sides of it. They
 are expressions like the points, and the shape has derivatives with respect to them.
 
+:attr:`.Edge.curvature` and :meth:`.Edge.curvature_at` tell how sharply any edge bends, also one where two surfaces cross. For lines, circles and whole splines :meth:`.Edge.curvature_expr_at` gives
+
+.. math:: \kappa = \frac{|C' \times C''|}{|C'|^3}
+
+as an expression, so the smallest radius of a cable or a pipe can be a constraint of an optimisation.
+
 Surfaces between curves
 -----------------------
 
