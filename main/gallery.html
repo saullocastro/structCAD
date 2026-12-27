@@ -574,8 +574,22 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="notebooks/show_bolted_joint.html">
+    A bolted pipe joint: how small can the bolt circle be?
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="notebooks/show_bracket.html">
     A cast bracket sized for loads from every direction
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="notebooks/show_design_loop.html">
+    A design loop: the lightest lug for a given load
   </a>
 </li>
 
@@ -595,6 +609,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="notebooks/show_impeller.html">
+    An impeller: how many blades can the motor spin up?
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="notebooks/show_import.html">
     A part without history: parameters for an imported file
   </a>
@@ -604,6 +625,13 @@
 <li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="notebooks/show_lattice.html">
     A lattice that is equally stiff in all directions
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="notebooks/show_sheet_metal.html">
+    An avionics tray: what does a larger bend radius cost?
   </a>
 </li>
 
@@ -1215,8 +1243,22 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="notebooks/show_bolted_joint.html">
+    A bolted pipe joint: how small can the bolt circle be?
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="notebooks/show_bracket.html">
     A cast bracket sized for loads from every direction
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="notebooks/show_design_loop.html">
+    A design loop: the lightest lug for a given load
   </a>
 </li>
 
@@ -1236,6 +1278,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="notebooks/show_impeller.html">
+    An impeller: how many blades can the motor spin up?
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="notebooks/show_import.html">
     A part without history: parameters for an imported file
   </a>
@@ -1245,6 +1294,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="notebooks/show_lattice.html">
     A lattice that is equally stiff in all directions
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="notebooks/show_sheet_metal.html">
+    An avionics tray: what does a larger bend radius cost?
   </a>
 </li>
 
@@ -1446,7 +1502,7 @@
   <section id="gallery">
 <h1>Gallery<a class="headerlink" href="#gallery" title="Link to this heading">#</a></h1>
 <p>Complete stories, each from a question to a checked answer: the model, the mesh, the analysis, the derivatives, and what they do not cover. In each notebook
-the main numbers are compared with independent values. The solvers are short files next to the notebooks, <code class="docutils literal notranslate"><span class="pre">solid_fem.py</span></code> and <code class="docutils literal notranslate"><span class="pre">shell_fem.py</span></code>; all pictures come from
+the main numbers are compared with independent values. The solvers are short files next to the notebooks, <code class="docutils literal notranslate"><span class="pre">solid_fem.py</span></code>, <code class="docutils literal notranslate"><span class="pre">shell_fem.py</span></code> and <code class="docutils literal notranslate"><span class="pre">plane_fem.py</span></code>; all pictures come from
 <a class="reference internal" href="api/render.html"><span class="doc">Still pictures (structcad.render)</span></a>. Short scripts for single machine parts are in <a class="reference internal" href="five_parts.html"><span class="doc">Five parts from a drawing</span></a>.</p>
 <section id="wing-box-of-a-transport-aircraft">
 <h2>Wing box of a transport aircraft<a class="headerlink" href="#wing-box-of-a-transport-aircraft" title="Link to this heading">#</a></h2>
@@ -1489,6 +1545,30 @@ the main numbers are compared with independent values. The solvers are short fil
 <a class="reference external image-reference" href="notebooks/show_import.html"><img alt="A part without history" class="dark-light" src="_images/show_import.webp" style="width: 100%;" />
 </a>
 <p>An IGES file of loose surfaces is sewn, simplified from 224 000 to 16 000 nodes, given parameters, and made 32 % lighter. <a class="reference internal" href="notebooks/show_import.html"><span class="doc">Read the notebook</span></a>. <a class="reference external" href="app/index.html?example=rocker">Turn the model in the browser</a>.</p>
+</section>
+<section id="folded-avionics-tray">
+<h2>Folded avionics tray<a class="headerlink" href="#folded-avionics-tray" title="Link to this heading">#</a></h2>
+<a class="reference external image-reference" href="notebooks/show_sheet_metal.html"><img alt="Folded avionics tray" class="dark-light" src="_images/show_sheet_metal.webp" style="width: 100%;" />
+</a>
+<p>One sheet with walls, lips, a hem, reliefs and a joggle gives the part, its flat blank and the mesh. Exact derivatives show that 2 mm more bend radius cost 8 g and 1 Hz, and trays built anew confirm it. <a class="reference internal" href="notebooks/show_sheet_metal.html"><span class="doc">Read the notebook</span></a>.</p>
+</section>
+<section id="bolted-pipe-joint">
+<h2>Bolted pipe joint<a class="headerlink" href="#bolted-pipe-joint" title="Link to this heading">#</a></h2>
+<a class="reference external image-reference" href="notebooks/show_bolted_joint.html"><img alt="Bolted pipe joint" class="dark-light" src="_images/show_bolted_joint.webp" style="width: 100%;" />
+</a>
+<p>Nineteen parts with real M16 threads fit together without an overlap. Two exact distances tell how far the bolts can move inwards, which makes the joint 1.3 kg lighter; the flange is meshed with hexahedra. <a class="reference internal" href="notebooks/show_bolted_joint.html"><span class="doc">Read the notebook</span></a>.</p>
+</section>
+<section id="impeller">
+<h2>Impeller<a class="headerlink" href="#impeller" title="Link to this heading">#</a></h2>
+<a class="reference external image-reference" href="notebooks/show_impeller.html"><img alt="Impeller" class="dark-light" src="_images/show_impeller.webp" style="width: 100%;" />
+</a>
+<p>The blades cross the hub fillet and have a fillet of their own. Exact derivatives of the moment of inertia tell how many blades the motor can spin up, and one sector with equal nodes on both sides gives the stresses. <a class="reference internal" href="notebooks/show_impeller.html"><span class="doc">Read the notebook</span></a>.</p>
+</section>
+<section id="the-lightest-lug">
+<h2>The lightest lug<a class="headerlink" href="#the-lightest-lug" title="Link to this heading">#</a></h2>
+<a class="reference external image-reference" href="notebooks/show_design_loop.html"><img alt="The lightest lug" class="dark-light" src="_images/show_design_loop.webp" style="width: 100%;" />
+</a>
+<p>A standard optimiser with exact derivatives takes a lug from 209 to 172 g, a tenth of a second for each step. A grid of 125 lugs built anew confirms the case of two parameters. <a class="reference internal" href="notebooks/show_design_loop.html"><span class="doc">Read the notebook</span></a>.</p>
 </section>
 </section>
 
@@ -1546,6 +1626,10 @@ the main numbers are compared with independent values. The solvers are short fil
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#planetary-gearbox">Planetary gearbox</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#isotropic-lattice">Isotropic lattice</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#a-part-without-history">A part without history</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#folded-avionics-tray">Folded avionics tray</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#bolted-pipe-joint">Bolted pipe joint</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#impeller">Impeller</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-lightest-lug">The lightest lug</a></li>
 </ul>
   </nav></div>
 

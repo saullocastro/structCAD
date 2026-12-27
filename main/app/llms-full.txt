@@ -1764,7 +1764,7 @@ Raises:
   ValueError
       If the radius is too large: a blend leaves the neighbouring faces, the blends of different edges overlap, or a blend
       runs into another face. For a constant radius the message names the two edges that are too close and the largest radius for
-      their distance, where that is the reason; if a blend changes a face
+      their distance, where that is the reason; at a curved edge the radius of its narrowest bend, above which no ball fits; if a blend changes a face
       that two solids share (see below); if a tangent edge or a seam is selected without `min_angle`; or if an option does not
       fit, as "exact" with a variable radius.
 Examples:

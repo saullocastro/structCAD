@@ -32,6 +32,10 @@ rim is enough.
     >>> print('%.6f %.6f' % (can.volume - cut.volume, np.pi*c**2*(2 - c/3)))
     0.242950 0.242950
 
+The floor of a pocket may have a larger radius than its corners. At inner corners the order does not matter: rounding the floor before or after the
+corners gives the same solid, in which the ball of each corner has rolled down to the floor. At an outer corner, as that of an island, the solids differ: a foot
+blend made last runs around the rounded corner.
+
 ``Edge.concave`` and ``Edge.convex`` tell inner corners from outer ones. The rule ``lambda e: e.concave`` finds the feet of all ribs and bosses, where
 drawings ask for a fillet. ``Edge.angle`` has no sign: it is a right angle at both kinds.
 

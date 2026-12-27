@@ -576,8 +576,22 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_bolted_joint.html">
+    A bolted pipe joint: how small can the bolt circle be?
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_bracket.html">
     A cast bracket sized for loads from every direction
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_design_loop.html">
+    A design loop: the lightest lug for a given load
   </a>
 </li>
 
@@ -597,6 +611,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_impeller.html">
+    An impeller: how many blades can the motor spin up?
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_import.html">
     A part without history: parameters for an imported file
   </a>
@@ -606,6 +627,13 @@
 <li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_lattice.html">
     A lattice that is equally stiff in all directions
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_sheet_metal.html">
+    An avionics tray: what does a larger bend radius cost?
   </a>
 </li>
 
@@ -1217,8 +1245,22 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/show_bolted_joint.html">
+    A bolted pipe joint: how small can the bolt circle be?
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/show_bracket.html">
     A cast bracket sized for loads from every direction
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/show_design_loop.html">
+    A design loop: the lightest lug for a given load
   </a>
 </li>
 
@@ -1238,6 +1280,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/show_impeller.html">
+    An impeller: how many blades can the motor spin up?
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/show_import.html">
     A part without history: parameters for an imported file
   </a>
@@ -1247,6 +1296,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/show_lattice.html">
     A lattice that is equally stiff in all directions
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/show_sheet_metal.html">
+    An avionics tray: what does a larger bend radius cost?
   </a>
 </li>
 
@@ -2245,7 +2301,7 @@ there; and “inner_angle”, the angle between the normals of two faces of one 
 <dd class="field-odd"><dl class="simple">
 <dt>ValueError</dt><dd><p>If the radius is too large: a blend leaves the neighbouring faces, the blends of different edges overlap, or a blend
 runs into another face. For a constant radius the message names the two edges that are too close and the largest radius for
-their distance, where that is the reason; if a blend changes a face
+their distance, where that is the reason; at a curved edge the radius of its narrowest bend, above which no ball fits; if a blend changes a face
 that two solids share (see below); if a tangent edge or a seam is selected without <span class="math notranslate nohighlight">\(min_angle\)</span>; or if an option does not
 fit, as “exact” with a variable radius.</p>
 </dd>
@@ -2314,6 +2370,9 @@ balls, with its ends on the faces. Along an edge the difference to the rolling b
 with the distances <span class="math notranslate nohighlight">\(a\)</span> and <span class="math notranslate nohighlight">\(b\)</span> of the centre of the ball from its places at the joint and at the other end. The contact curves lie on the faces everywhere. <code class="docutils literal notranslate"><span class="pre">info</span></code> has the largest
 difference, “position” (about <span class="math notranslate nohighlight">\(\delta / 2\)</span> times the radius), and “angle”, the largest <span class="math notranslate nohighlight">\(\delta\)</span>: the blend and its
 faces are tangent to about this angle.</p>
+<p>A blend can run through corners that were rounded with a smaller radius, as at the floor of a pocket with the floor radius 5 and
+the corner radius 3. Its ball does not fit there. The result is that of the other order: first the blend with sharp corners, then
+the corners, whose ball rolls on along the edge between the blends until it touches the floor.</p>
 <p class="rubric">References</p>
 <div role="list" class="citation-list">
 <div class="citation" id="ra168bfdbd7cc-1" role="doc-biblioentry">

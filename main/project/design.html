@@ -573,8 +573,22 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_bolted_joint.html">
+    A bolted pipe joint: how small can the bolt circle be?
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_bracket.html">
     A cast bracket sized for loads from every direction
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_design_loop.html">
+    A design loop: the lightest lug for a given load
   </a>
 </li>
 
@@ -594,6 +608,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_impeller.html">
+    An impeller: how many blades can the motor spin up?
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_import.html">
     A part without history: parameters for an imported file
   </a>
@@ -603,6 +624,13 @@
 <li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_lattice.html">
     A lattice that is equally stiff in all directions
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/show_sheet_metal.html">
+    An avionics tray: what does a larger bend radius cost?
   </a>
 </li>
 
@@ -1214,8 +1242,22 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/show_bolted_joint.html">
+    A bolted pipe joint: how small can the bolt circle be?
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/show_bracket.html">
     A cast bracket sized for loads from every direction
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/show_design_loop.html">
+    A design loop: the lightest lug for a given load
   </a>
 </li>
 
@@ -1235,6 +1277,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/show_impeller.html">
+    An impeller: how many blades can the motor spin up?
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/show_import.html">
     A part without history: parameters for an imported file
   </a>
@@ -1244,6 +1293,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/show_lattice.html">
     A lattice that is equally stiff in all directions
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/show_sheet_metal.html">
+    An avionics tray: what does a larger bend radius cost?
   </a>
 </li>
 
@@ -1677,6 +1733,11 @@ wall is on the wrong one: refused before as “too large for the curvature” of
 by the ray of the centres that is nearer. A thin rod as end face (a rounded trailing edge) is entered and left between two samples: the blend goes on past the section through the corner, and <code class="docutils literal notranslate"><span class="pre">mitre</span></code> looks again next to it.</p></li>
 <li><p><strong>Seams of faces of revolution</strong> (<code class="docutils literal notranslate"><span class="pre">SeamMerge::wide</span></code>). Both halves of a torus end at a seam that means nothing for the part. A blade across a hub fillet that crosses it had to end its contact line on the short piece of the seam. After a failure
 the halves are joined up to three quarters of a turn, and the circles beside them (<code class="docutils literal notranslate"><span class="pre">mk_joined</span></code>), and the blend is tried again; a second refusal gives its own reason.</p></li>
+<li><p><strong>Floor radius above the corner radius</strong> (<code class="docutils literal notranslate"><span class="pre">runs_out</span></code>, <code class="docutils literal notranslate"><span class="pre">small_corners</span></code>). A pocket with the corners R3 and the floor R5: no ball of 5 touches the corner. The result is that of the order floor first, then the corners: the ball of 3 rolls down the corner and on along the
+edge between the two floor blends, until it touches the floor. There the blend ends in a point (<code class="docutils literal notranslate"><span class="pre">Node::rest</span></code>): the two surfaces of the centres touch each other, so the direction of the path is interpolated between two places at both sides of it. If the corners exist already,
+<code class="docutils literal notranslate"><span class="pre">small_corners</span></code> takes them away after a failure (cylinders, cones, and splines whose sections are arcs; both walls tangent for all parameter values), makes the blend, and rolls every corner again with its own radius; the rest of the corner keeps its old surface.
+Checked against an integral over the set of the centres (<code class="docutils literal notranslate"><span class="pre">tests/test_blends11.py</span></code>: 2e-5 of 6e4) and by a part and its complement (1e-12). OCCT closes these corners with a free patch: 4.5 and 2.2 more than the ball leaves for R5 and R4, and 0.95 and 1.4 more in the other order.</p></li>
+<li><p><strong>Two crossings close together</strong> (<code class="docutils literal notranslate"><span class="pre">crossing</span></code>, <code class="docutils literal notranslate"><span class="pre">mitre</span></code>). A thin rounded edge is cut twice by the continued wall, 0.1 r apart or less. The crossing nearer to the corner, or on the edge that stays sharp, is the right one; the other one was taken for some radii (refused, or an endless search).</p></li>
 <li><p><strong>Messages.</strong> <code class="docutils literal notranslate"><span class="pre">blend_room</span></code> runs only after a failure. It looks for the two edges of a face that are closest in proportion to what their blends need, r tan(angle / 2) or the distance of the chamfer. Left out are edges whose blends grow away from each other, and a neighbour that a seam divides.
 Where three filleted edges meet, the ball touches all three faces; the blends end at its great arcs and the corner is that sphere. Where
 two meet and the third edge stays sharp, both blends are rolled on until they cross, and end at their intersection curve. If they
@@ -2506,7 +2567,7 @@ not across edges of depth or normal. Lines are drawn against the depth of the fa
 tangent faces are faint and seams are left out, by the angle between the normals of the two faces. The alternatives were a ray tracer, which is slow in Python, and OpenGL
 without a display, which needs system packages. matplotlib only writes text and legends.</p>
 <p>The showcase notebooks (<code class="docutils literal notranslate"><span class="pre">notebooks/show_*.ipynb</span></code>) draw all their pictures with it, and <code class="docutils literal notranslate"><span class="pre">doc/gallery.py</span></code> takes those of the gallery page from the stored outputs, so
-page and notebook cannot differ. Their solvers are <code class="docutils literal notranslate"><span class="pre">solid_fem.py</span></code> and <code class="docutils literal notranslate"><span class="pre">shell_fem.py</span></code>, which give exact derivatives with respect to all nodes.</p>
+page and notebook cannot differ. Their solvers are <code class="docutils literal notranslate"><span class="pre">solid_fem.py</span></code>, <code class="docutils literal notranslate"><span class="pre">shell_fem.py</span></code> and <code class="docutils literal notranslate"><span class="pre">plane_fem.py</span></code>, which give exact derivatives with respect to all nodes.</p>
 </section>
 <section id="blends-at-shared-faces-drafts-of-blended-walls-joints-that-are-not-smooth">
 <h2>Blends at shared faces, drafts of blended walls, joints that are not smooth<a class="headerlink" href="#blends-at-shared-faces-drafts-of-blended-walls-joints-that-are-not-smooth" title="Link to this heading">#</a></h2>
