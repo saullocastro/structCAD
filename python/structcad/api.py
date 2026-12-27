@@ -665,6 +665,11 @@ class Edge(_Entity):
         See Also
         --------
         Vertex.expr : Coordinates of a vertex; the same limit holds for :meth:`Shape.rebuild`.
+
+        Notes
+        -----
+        The derivatives follow a place on the curve. On an interpolating spline whose points move it keeps its fraction between two of these points,
+        not the fraction `f` of the whole range; the two differ along the curve only.
         """
         return self.model._m.eexpr(self.index, f)
 
