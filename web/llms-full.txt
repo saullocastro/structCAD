@@ -2225,7 +2225,7 @@ Parameters:
   left : bool, default False
       Left-handed.
   runout : float or Expr, optional
-      Length behind the full thread over which the groove rises out of the material. Default: one pitch; 0 ends it at once. A thread that leaves the cylinder at an open end has none.
+      Length behind the full thread over which the groove rises out of the material. Default: one pitch; 0 ends it at once. A thread that leaves the cylinder at an open end has none. The last turn is cut off at the plane of a shoulder or bottom, which stays whole.
   chamfer : float or Expr, optional
       Chamfer of 45 degrees at the open ends of the thread, made first.
   real : bool, default False
@@ -2238,7 +2238,7 @@ Raises:
   TypeError
       If not exactly one of name and pitch is given, or a name with a profile.
   ValueError
-      If the name is not known or does not fit the diameter, a face is no cylinder, the groove is wider than the pitch, the thread does not fit on the cylinder, or it is not clear or not possible where it begins.
+      If the name is not known or does not fit the diameter, a face is no cylinder, the groove is wider than the pitch, the thread does not fit on the cylinder, its tool would cut something beside the cylinder, or it is not clear or not possible where it begins.
 Examples:
   >>> import structcad as sc
   >>> m = sc.Model(l=20.0)
@@ -2279,7 +2279,7 @@ Returns:
       The part. The free edges of the flanges have the tag ``"tip"`` (the inner edge of a plate) and ``"tip_outside"``, for the next bend: ``part.flange("tip", 8, 2)``.
 Raises:
   ValueError
-      If an edge is curved or not free, nothing is left of a flange behind its bend, flanges run into each other and no `gap` is given, or a bend would tear the plate because `relief` is missing.
+      If an edge is curved or not free, nothing is left of a flange behind its bend, flanges run into each other and no `gap` is given, a flange runs into the part, or a bend would tear the plate because `relief` is missing.
 Examples:
   A tray, 200 x 120 x 30 outside, with closed corners:
   >>> import structcad as sc
@@ -2334,7 +2334,7 @@ Returns:
       (positive towards the normal of `face`), `radius` (inner), `allowance` (the length of the bend in the blank), and `start` and `end` of its line.
 Raises:
   ValueError
-      If a face is neither plane nor cylindrical, the bends close a ring, the thickness is not constant, parts would overlap in the blank, or parts are not reached over smooth bends.
+      If a face is neither plane nor cylindrical, the bends close a ring, the thickness is not constant in the middle of a face, parts would overlap in the blank, or parts are not reached over smooth bends.
 Examples:
   >>> import structcad as sc
   >>> m = sc.Model(k=0.42)
@@ -2365,7 +2365,7 @@ Raises:
   TypeError
       If only one of width and depth is given.
   ValueError
-      If the face is no single cylinder, there is no standard size, or the keyway is longer than the cylinder.
+      If the face is no single cylinder, there is no standard size, the keyway is longer than the cylinder, or its tool would cut something beside the shaft or in the bore.
 Examples:
   >>> import structcad as sc
   >>> m = sc.Model()
@@ -2394,7 +2394,7 @@ Raises:
   TypeError
       If neither a name nor both width and depth are given, or both.
   ValueError
-      If the face is no single cylinder, the standard has no size for the diameter, or the groove lies beside the cylinder.
+      If the face is no single cylinder, the standard has no size for the diameter, the groove lies beside the cylinder or goes through the wall, or its tool would cut something else.
 Examples:
   >>> import structcad as sc
   >>> m = sc.Model(x=30.0)

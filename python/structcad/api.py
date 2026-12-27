@@ -2796,7 +2796,7 @@ class Shape:
         left : bool, default False
             Left-handed.
         runout : float or Expr, optional
-            Length behind the full thread over which the groove rises out of the material. Default: one pitch; 0 ends it at once. A thread that leaves the cylinder at an open end has none.
+            Length behind the full thread over which the groove rises out of the material. Default: one pitch; 0 ends it at once. A thread that leaves the cylinder at an open end has none. The last turn is cut off at the plane of a shoulder or bottom, which stays whole.
         chamfer : float or Expr, optional
             Chamfer of 45 degrees at the open ends of the thread, made first.
         real : bool, default False
@@ -2813,7 +2813,7 @@ class Shape:
         TypeError
             If not exactly one of name and pitch is given, or a name with a profile.
         ValueError
-            If the name is not known or does not fit the diameter, a face is no cylinder, the groove is wider than the pitch, the thread does not fit on the cylinder, or it is not clear or not possible where it begins.
+            If the name is not known or does not fit the diameter, a face is no cylinder, the groove is wider than the pitch, the thread does not fit on the cylinder, its tool would cut something beside the cylinder, or it is not clear or not possible where it begins.
 
         See Also
         --------
@@ -2885,7 +2885,7 @@ class Shape:
         Raises
         ------
         ValueError
-            If an edge is curved or not free, nothing is left of a flange behind its bend, flanges run into each other and no `gap` is given, or a bend would tear the plate because `relief` is missing.
+            If an edge is curved or not free, nothing is left of a flange behind its bend, flanges run into each other and no `gap` is given, a flange runs into the part, or a bend would tear the plate because `relief` is missing.
 
         See Also
         --------
@@ -2984,7 +2984,7 @@ class Shape:
         Raises
         ------
         ValueError
-            If a face is neither plane nor cylindrical, the bends close a ring, the thickness is not constant, parts would overlap in the blank, or parts are not reached over smooth bends.
+            If a face is neither plane nor cylindrical, the bends close a ring, the thickness is not constant in the middle of a face, parts would overlap in the blank, or parts are not reached over smooth bends.
 
         See Also
         --------
@@ -2994,7 +2994,7 @@ class Shape:
         -----
         Every plane face is moved as it is, and a bend by the angle :math:`\theta` with the inner radius :math:`R` becomes a strip of the width :math:`\theta\,(R + k t)` with the factor :math:`k` = `neutral`.
         The part may come from any operation or file. Straight edges and arcs stay exact; the edge of a hole in a bend becomes a spline (``info["error"]`` is its largest distance).
-        With :math:`k = 1/2` and cuts perpendicular to the sheet, area times thickness is the volume of the part. DIN 6935 gives factors for steel that depend on :math:`R/t`.
+        With :math:`k = 1/2` and cuts perpendicular to the sheet, area times thickness is the volume of the part. If it is not, a warning says that bosses, pockets, countersinks or chamfers are left out. DIN 6935 gives factors for steel that depend on :math:`R/t`.
 
         Examples
         --------
@@ -3035,7 +3035,7 @@ class Shape:
         TypeError
             If only one of width and depth is given.
         ValueError
-            If the face is no single cylinder, there is no standard size, or the keyway is longer than the cylinder.
+            If the face is no single cylinder, there is no standard size, the keyway is longer than the cylinder, or its tool would cut something beside the shaft or in the bore.
 
         See Also
         --------
@@ -3085,7 +3085,7 @@ class Shape:
         TypeError
             If neither a name nor both width and depth are given, or both.
         ValueError
-            If the face is no single cylinder, the standard has no size for the diameter, or the groove lies beside the cylinder.
+            If the face is no single cylinder, the standard has no size for the diameter, the groove lies beside the cylinder or goes through the wall, or its tool would cut something else.
 
         See Also
         --------
@@ -7683,7 +7683,15 @@ class Model:
 
     def _sweep_(self, s, p, **o):
         o = {k: v._b if isinstance(v, Shape) else [q._b for q in v] if k == "more" else v for k, v in o.items()}
-        return self._m.sweep(s._b, p._b, o)
+        b = self._m.sweep(s._b, p._b, o)
+        # turns that lie beside each other share corners, so the search in the sweep leaves them out: where the path comes back within the reach of the section, the faces are compared
+        x = _np.array([_val(c) for c in self._m.wire_ends(p._b)[0][0][0]])
+        far = max(_np.linalg.norm(_np.asarray(self._m.edge_poly(e.index)) - x, axis=1).max() for e in s.edges) * max([1.0] + [abs(_val(k)) for _, k in o.get("scale", ())])
+        if self._m.path_returns(p._b, 1.001 * far):
+            hit = next((d for d in _core.defects(self._m, b, 1e-7) if d[0] == "faces cross"), None)
+            if hit:
+                raise ValueError(f"sweep: the swept body crosses itself at {_place(hit[-1])}: take a larger pitch or a thinner section")
+        return b
 
     def _seamless(self, r, op, shapes, seams):
         """What unions and cuts do after the operation itself: names of sides that are none any more, and edges that divide nothing."""
@@ -7699,13 +7707,17 @@ class Model:
         edges, verts = self._m.thin_contacts(r)
         if not edges and not verts:
             # a ball on a plate touches it inside of a face, where no vertex is: only looked for between small parts that stayed apart although their boxes meet
-            if r.n_solids == sum(s._b.n_solids for s in shapes) and len(shapes) < 5 and all(s._b.n_solids for s in shapes) and len(self._m.entities(r)[0]) < 200:
+            if 1 < r.n_solids <= 12 and len(self._m.entities(r)[0]) < 200:
                 size = 1e-7 * self._size(r)
-                boxes = [self._m.bbox(s._b) for s in shapes]
-                for i, a in enumerate(shapes):
-                    for b, q in zip(shapes[i + 1:], boxes[i + 1:]):
-                        if (_np.array(boxes[i][0]) <= _np.array(q[1]) + size).all() and (_np.array(q[0]) <= _np.array(boxes[i][1]) + size).all() and (d := a.distance(b)).value <= size:
-                            _warn(f"the union touches only in a point or along a line at {_place(d.points[0])}: nothing is carried over there, and the parts stay separate solids. Let them overlap, or use fragment() or an Assembly if they are meant to stay apart")
+                parts = Shape(self, r).solids
+                boxes = [_np.array(self._m.bbox(s._b)) for s in parts]
+                for i, a in enumerate(parts):
+                    for b, q in zip(parts[i + 1:], boxes[i + 1:]):
+                        if (boxes[i][0] <= q[1] + size).all() and (q[0] <= boxes[i][1] + size).all() and (d := a.distance(b)).value <= size:
+                            x = d.points[0]
+                            if any(sum(p.distance(self.point(x)).value <= size for p in s.solids) > 1 for s in shapes if s._b.n_solids > 1):
+                                continue                                # they touched before
+                            _warn(f"the union touches only in a point or along a line at {_place(x)}: nothing is carried over there, and the parts stay separate solids. Let them overlap, or use fragment() or an Assembly if they are meant to stay apart")
                             return
             return
         size = 1e-7 * self._size(r)
@@ -7787,6 +7799,12 @@ class Model:
         sides = [w if d is None else w.offset_wire(d, "sharp", n) for d in {"mid": (t / 2, -t / 2)}.get(side, (t, None) if side in ("right", "outside") else (None, -t))]
         if any(len(q.loops) > 1 or self._m.wire_ends(q._b)[1] != closed for q in sides):
             raise ValueError(f"thicken: the wire bends more tightly than the thickness {_val(t):g} allows, or comes closer to itself")
+        # the length of a parallel changes in proportion to its distance (Steiner), as long as none of its pieces is lost
+        plain = lambda k: [w if d is None else w.offset_wire(d * k, "sharp", n) for d in ((t / 2, -t / 2) if side == "mid" else (t, None) if side in ("right", "outside") else (None, -t))]
+        for q, half in zip(sides, plain(.5)):
+            if q is not w:
+                if abs(q.length - 2 * half.length + w.length) > 1e-6 * (w.length + _val(t)):
+                    raise ValueError(f"thicken: the wire bends more tightly than the thickness {_val(t):g} allows, or a piece of it is shorter than the corners beside it need")
         if closed:
             return self.face(*sides)._b
         a, b = ([x for x, _ in self._m.wire_ends(q._b)[0]] for q in sides)

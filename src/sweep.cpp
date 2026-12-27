@@ -50,6 +50,22 @@ struct Sides { std::vector<int> s; struct L { int c; double t0, t1; }; std::vect
 constexpr int DEG = 9;                                                        // degree along a spline path; stations are denser at the ends of a piece
 std::vector<double> stations(int n) { std::vector<double> u; for (int i = 0; i <= n; i++) u.push_back(0.35 * (1 - std::cos(PI * i / n)) + 0.3 * i / n); return u; }
 
+// Turns of a coil that run into each other: they share corners, so that clash() cannot tell. A ball of the radius rho about each point of the path lies in the bar. Along a smooth path without a bend tighter than rho
+// two points whose distance is below 2 rho belong together only if at most pi rho lies between them (Schur); where a path comes nearest to itself otherwise, the balls cross
+static void apart_from_itself(Model &m, const Body &path, double rho) {
+  const std::vector<int> &E = path.edges; if (E.empty() || !(rho > 0)) return; struct Piece { int e; double f, g, s; V3 a, b; }; std::map<int, std::vector<std::pair<int, int>>> at; for (int e : E) at[m.E[e].v0].push_back({e, 0}), at[m.E[e].v1].push_back({e, 1});
+  const auto next = [&](int e, int end) -> std::pair<int, int> { const auto &q = at[end ? m.E[e].v1 : m.E[e].v0]; if (q.size() != 2) return {-1, 0}; const auto o = q[0] == std::make_pair(e, end) ? q[1] : q[0]; const V3 a = unit(m.etangent(e, end)) * (end ? 1.0 : -1.0), b = unit(m.etangent(o.first, o.second)) * (o.second ? -1.0 : 1.0); return dot(a, b) > 1 - 1e-6 ? o : std::pair<int, int>{-1, 0}; };
+  std::set<int> done; for (int e0 : E) { if (done.count(e0)) continue; std::pair<int, int> x{e0, 0}; bool ring = false; for (size_t i = 0; i < E.size(); i++) { const auto y = next(x.first, x.second); if (y.first < 0) break; x = {y.first, 1 - y.second}; if (x.first == e0) { ring = true; x = {e0, 0}; break; } }      // back to the beginning of the smooth part
+    std::vector<Piece> P; double s = 0; for (std::pair<int, int> q = x; q.first >= 0 && done.insert(q.first).second;) { const int e = q.first; std::vector<V3> p = m.E[e].poly; if (p.size() < 2) p = {m.epoint(e, 0), m.epoint(e, 1)}; if (q.second) std::reverse(p.begin(), p.end()); const double n = double(p.size() - 1); for (size_t i = 1; i < p.size(); i++) { const double f0 = (i - 1) / n, f1 = i / n; P.push_back({e, q.second ? 1 - f0 : f0, q.second ? 1 - f1 : f1, s, p[i - 1], p[i]}); s += norm(p[i] - p[i - 1]); } q = next(e, 1 - q.second); }
+    if (s <= PI * rho) continue; std::vector<BBox> bx; for (auto &p : P) { BBox q; q.add(p.a); q.add(p.b); q.grow(rho + m.E[p.e].sag); bx.push_back(q); } const BoxTree T(bx); const auto gap = [&](double a, double b) { const double d = std::fabs(a - b); return ring ? std::min(d, s - d) : d; };
+    const auto near = [](const Piece &p, const Piece &q) { const V3 d = p.b - p.a, e = q.b - q.a, r = p.a - q.a; const double A = dot(d, d), E = dot(e, e), F = dot(e, r), C = dot(d, r), B = dot(d, e), D = A * E - B * B; const auto in = [](double x) { return std::min(1.0, std::max(0.0, x)); }; double u = D > 1e-12 * A * E ? in((B * F - C * E) / D) : 0, v = E > 0 ? in((B * u + F) / E) : 0; u = A > 0 ? in((B * v - C) / A) : 0; return norm(r + d * u - e * v); };
+    for (size_t i = 0; i < P.size(); i++) for (int j : T.hits(bx[i])) { const Piece &p = P[i], &q = P[j]; if (j <= (int)i || gap(p.s, q.s) <= PI * rho || near(p, q) > 2 * rho + m.E[p.e].sag + m.E[q.e].sag) continue;
+        // to the foot of one point on the other piece and back, along the tangents: the nearest place of the two arcs
+        double u = 0.5 * (p.f + p.g), v = 0.5 * (q.f + q.g); V3 X = m.epoint(p.e, u), Y = m.epoint(q.e, v); const auto foot = [&](const Piece &w, double &x, V3 &at, const V3 &to) { const double h = 1e-6; const V3 c = (m.epoint(w.e, std::min(1.0, x + h)) - m.epoint(w.e, std::max(0.0, x - h))) * (1 / (std::min(1.0, x + h) - std::max(0.0, x - h))); x = std::min(1.0, std::max(0.0, x + dot(to - at, c) / dot(c, c))); at = m.epoint(w.e, x); };
+        double d = norm(X - Y); for (int k = 0; k < 100; k++) { foot(q, v, Y, X); foot(p, u, X, Y); const double n = norm(X - Y); if (std::fabs(n - d) < 1e-13 * d) break; d = n; } d = norm(X - Y);
+        const bool ends = (u < 1e-9 || u > 1 - 1e-9) && next(p.e, u > 0.5).first < 0 && !ring, ends2 = (v < 1e-9 || v > 1 - 1e-9) && next(q.e, v > 0.5).first < 0 && !ring; const double along = [&] { const double x = p.s + (u - p.f) / (p.g - p.f) * norm(p.b - p.a), y = q.s + (v - q.f) / (q.g - q.f) * norm(q.b - q.a); return gap(x, y); }();
+        if (d < (ends || ends2 ? 1 : 2) * rho * (1 - 1e-9) && along > PI * rho) { char t[260]; std::snprintf(t, sizeof t, "the swept body crosses itself: the path comes back to %.6g from itself at (%.6g, %.6g, %.6g), and the section needs %.6g there; take a larger pitch or a thinner section", d, X.x, X.y, X.z, 2 * rho); throw std::invalid_argument(t); } } } }
+
 struct Sweeper {
   Model &m; const Body &sec; const SweepOptions &o; std::vector<Seg> S; std::vector<int> se, sv; std::vector<std::array<int, 2>> ends; std::vector<std::vector<HE>> loops;   // section edges and vertices; ends of the edges; loops of the face
   std::vector<V3> pts; double size = 0; bool face = false;
@@ -413,8 +429,12 @@ struct Sweeper {
 
   Body run(const Body &pathb) {
     bool closed; section(); path(pathb, closed); if (o.hasbend) bends(closed); if (S.size() == 1 && S[0].kind == Seg::Line && !o.close && o.twist.empty() && o.scale.empty() && o.more.empty() && o.frame != SweepOptions::Guide) return mk_extrude(m, sec, S[0].p1 - S[0].p0);
-    general(closed); verify(); Body r = build(closed); verify(); return r; }
+    general(closed); verify();
+    if (face && o.scale.empty() && o.more.empty() && sec.faces.size() == 1) { const V3 X = val(S[0].p0), n = m.ev().surf(m.F[sec.faces[0]].surf).normal(0, 0); if (std::fabs(dot(n, unit(val(S[0].t0)))) > 1 - 1e-9) { double rho = 1e300; const auto &l = m.F[sec.faces[0]].loops[0]; for (auto &h : l) { double f; rho = std::min(rho, m.eproject(h.e, X, f)); } if (m.locate(sec.faces[0], X, project(m.ev().surf(m.F[sec.faces[0]].surf), X), 1e-9 * size) >= 0) apart_from_itself(m, pathb, rho); } }
+    Body r = build(closed); verify(); return r; }
 };
 }  // namespace
 Body mk_sweep(Model &m, const Body &sec, const Body &path, const SweepOptions &o) { Sweeper s(m, sec, o); return s.run(path); }
+// whether a path without a kink comes back to itself up to 2 rho
+bool path_returns(Model &m, const Body &path, double rho) { try { apart_from_itself(m, path, rho); } catch (const std::invalid_argument &) { return true; } return false; }
 }  // namespace sc

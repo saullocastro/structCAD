@@ -452,6 +452,7 @@ void pole_corner(const Surf<double> &S, const V2 &a, const V2 &b, std::vector<V2
   if (norm(x - lo) < 1e-6 * L && norm(y - lo) < 1e-6 * L) q.push_back(a); }
 static double area2(const std::vector<V2> &p) { double a = 0; for (size_t i = 0; i < p.size(); i++) a += cross2(p[i] - p[0], p[(i + 1) % p.size()] - p[0]); return a / 2; }
 int Model::add_face(int s, std::vector<std::vector<HE>> loops, std::vector<std::string> tags) {
+  if (loops.empty() || std::any_of(loops.begin(), loops.end(), [](const auto &l) { return l.empty(); })) throw std::runtime_error("a face would be left without an outline");
   Face f; f.surf = s; f.loops = std::move(loops); f.tags = std::move(tags); F.push_back(std::move(f)); int id = (int)F.size() - 1; auto uv = face_uv(id); Face &q = F.back();
   std::vector<double> a; int o = 0; for (auto &p : uv) a.push_back(area2(p)); for (size_t i = 1; i < a.size(); i++) if (std::fabs(a[i]) > std::fabs(a[o])) o = (int)i;
   for (size_t i = 0; i < a.size(); i++) if (((int)i == o) != (a[i] > 0) && std::fabs(a[i]) > 1e-12 * std::fabs(a[o])) { std::reverse(q.loops[i].begin(), q.loops[i].end()); for (auto &h : q.loops[i]) h.rev = !h.rev; }

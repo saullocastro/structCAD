@@ -2,7 +2,7 @@
 import math
 import re
 import numpy as np
-from .api import _val, cos, sin, tan
+from .api import Shape, _val, cos, sin, tan
 from .features import FULL, rounds
 
 # coarse pitches in mm of ISO 261, the usual sizes
@@ -59,6 +59,13 @@ def _free(m, s, r, end, out, radii, reach):
     return True
 
 
+def _clear(s, room, what):
+    """Refuse a tool that would also cut what stands beside the cylinder; `room` is where it passes through the air."""
+    hit = s & room
+    if hit.solids and hit.volume > 1e-9 * room.volume:
+        raise ValueError(f"{what} at {_near(hit.faces[0].point)}; cut the solids one by one, or make room for the tool")
+
+
 def thread(m, s, faces, size, pitch, length, start, profile, left, runout, chamfer, real):
     """The body with the thread; see :meth:`structcad.Shape.thread` for the arguments."""
     form = "M"
@@ -97,7 +104,7 @@ def thread(m, s, faces, size, pitch, length, start, profile, left, runout, chamf
             raise ValueError(f"thread(): the groove of the depth {side * _val(R - bottom):.6g} reaches the axis of {what}")
         ends, L = [r._height(h) for h in r.ends], r.ends[1] - r.ends[0]
         radii = [_val(R - f * (R - bottom)) for f in (.2, .6, .95)]
-        free = [_free(m, s, r, r.ends[k], 2 * k - 1, radii, 1.3 * _val(P)) for k in (0, 1)]
+        free = [_free(m, s, r, r.ends[k], 2 * k - 1, radii, 1.1 * _val(P)) for k in (0, 1)]
         if start is not None:
             h = float((np.array([_val(c) for c in start]) - r.origin) @ r.axis)
             k = int(abs(h - r.ends[1]) < abs(h - r.ends[0]))
@@ -132,8 +139,9 @@ def thread(m, s, faces, size, pitch, length, start, profile, left, runout, chamf
             continue
         x = r._data[2]
         y = tuple(a * b - c * e for a, b, c, e in ((n[1], x[2], n[2], x[1]), (n[2], x[0], n[0], x[2]), (n[0], x[1], n[1], x[0])))
-        begin = -1.3 * P
-        end = full + 1.3 * P if through and free[1 - k] else full
+        reach = .55 * P                                                  # the tooth is narrower than the pitch, so it is out of the material there
+        begin = -reach
+        end = full + reach if through and free[1 - k] else full
 
         def groove(h, height, turn, last):                              # one tooth moved along a helix; the section stays in the plane of the axis
             a = 2 * math.pi * turn * (-1 if left else 1)
@@ -141,10 +149,24 @@ def thread(m, s, faces, size, pitch, length, start, profile, left, runout, chamf
             c = at(h)
             corner = lambda q, w: tuple(o + q * p + w * z for o, p, z in zip(c, e, n))
             path = m.helix(R, pitch=P, height=height, end_radius=last, origin=c, axis=n, xdir=e, left=left)
-            return m.sweep(m.polygon([corner(bottom, -wb), corner(bottom, wb), corner(top, wt), corner(top, -wt)]), path, frame=n)
+            s = m.polygon([corner(bottom, -wb), corner(bottom, wb), corner(top, wt), corner(top, -wt)])
+            return Shape(m, m._m.sweep(s._b, path._b, dict(frame="upright", up=n)))     # the groove is narrower than the pitch: no search for turns that cross
         tools.append(groove(begin, end - begin, 0.0, None))
         if not (through and free[1 - k]) and _val(out) > 0:
             tools.append(groove(end, out, (end - begin) / P, 2 * R - bottom + side * ext))
+        rows = [(bottom, -2 * reach), (top, -2 * reach)]
+        if through and free[1 - k]:
+            rows += [(top, whole + 2 * reach), (bottom, whole + 2 * reach), (bottom, whole), (R, whole)]
+        else:                                                           # the last tooth is as wide as ever: it ends at the plane of the shoulder or the bottom
+            last, rise = full + out + wt, top + side * (side * (R - bottom) + ext)
+            if not free[1 - k] and _val(last) > L * (1 - 1e-9):
+                last = whole
+                wall = m.cylinder(4 * R, 2 * P, origin=at(whole), axis=n)
+                tools[-2 if _val(out) > 0 else -1:] = [q - wall for q in tools[-2 if _val(out) > 0 else -1:]]
+            rows += [(top, full - wt), (rise, full - wt), (rise, last)] if _val(out) > 0 and _val(full) > _val(wt) else [(rise if _val(out) > 0 else top, last)]
+            rows += [(R, last)]
+        ring = m.polygon([tuple(p + q * u for p, u in zip(at(h), x)) for q, h in rows + [(R, 0.0), (bottom, 0.0)]])
+        _clear(s, ring.revolve(axis=axis, origin=r._data[0]), f"thread(): the tool would cut what stands beside {what},")
     if chamfer is not None and bevels:
         s = m._new("_chamfer", s, [e for q in bevels for e in q], chamfer, None, None, None)
     if real:

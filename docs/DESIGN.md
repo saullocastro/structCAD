@@ -1041,3 +1041,12 @@ grew with length over size, which stays constant for long threads: now with the 
 
 `thin_contacts` finds edges with more than two faces and vertices with more than one fan of faces, in linear time after each union; what the operands had already is not told again. A ball that touches a face inside leaves no vertex, so small parts
 that stayed apart although their boxes meet are measured.
+
+## Tools that pass through the air (review audit4)
+The tools of threads, keyways and ring grooves reach a little beyond the cylinder, or they would leave a skin. `threads._clear` intersects this part of the tool with the shape and refuses if anything stands there: the boss of
+another solid, a flange behind a neck, a pin. The last tooth of a thread is cut off at the plane of the shoulder. A flange that runs into the part shows in the volume (sum of the pieces against the union), for sheets in lines with
+more than two faces. `unfold` compares area times thickness with the volume where all cuts are perpendicular (a warning), and every face that was not reached must lie within 1.5 thicknesses of the unfolded skin.
+
+A coil: `clash` in `sweep.cpp` skips faces that share a corner, and the turns of a coil do. `apart_from_itself` looks at the path: by Schur's theorem two points nearer than 2 rho belong together only over an arc of at most pi rho if no
+bend is tighter than rho. With rho the disc of the section about the path a hit is a proof. With rho the reach of the section it is only a reason to compare the faces (`path_returns`, then `defects`). The tools of threads skip the
+second search: their section is narrower than the pitch.

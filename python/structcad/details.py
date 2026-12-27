@@ -2,7 +2,7 @@
 import math
 import numpy as np
 from .api import _frame, _val, cos, sin
-from .threads import _cylinders, _near
+from .threads import _clear, _cylinders, _near
 
 # DIN 6885-1: shaft over, up to; width and height of the key, depth in the shaft and in the hub (as listed at fasten.it)
 KEYS = [(6, 8, 2, 2, 1.2, 1.), (8, 10, 3, 3, 1.8, 1.4), (10, 12, 4, 4, 2.5, 1.8), (12, 17, 5, 5, 3., 2.3), (17, 22, 6, 6, 3.5, 2.8), (22, 30, 8, 7, 4., 3.3), (30, 38, 10, 8, 5., 3.3), (38, 44, 12, 8, 5., 3.3),
@@ -35,6 +35,13 @@ def _inside(r, lo, hi, what):
         raise ValueError(f"{what}(): it reaches from {_val(lo):.6g} to {_val(hi):.6g} along the axis, past the cylinder, which goes from {r.ends[0]:.6g} to {r.ends[1]:.6g} (measured from {_near(r.origin)})")
 
 
+def _air(m, s, r, tool):
+    """The part of the tool of a keyway on the open side of the cylinder must not meet anything."""
+    h, L = r.ends[0], r.ends[1] - r.ends[0]
+    round_ = m.cylinder(r.radius, 3 * L, origin=tuple(o + (h - L) * q for o, q in zip(r._data[0], r._data[1])), axis=r._data[1])
+    _clear(s, tool & round_ if r.hollow else tool - round_, f"keyway(): the tool would cut what stands {'in the bore' if r.hollow else 'beside the shaft'} of the diameter {2 * _val(r.radius):.6g}")
+
+
 def keyway(m, s, face, length, at, width, depth, direction):
     r = _one(m, s, face, "keyway")
     d = 2 * _val(r.radius)
@@ -58,14 +65,18 @@ def keyway(m, s, face, length, at, width, depth, direction):
         foot = tuple(o + lo * q for o, q in zip(c, z))
         v = tuple(a * b - e * f for a, b, e, f in ((z[1], u[2], z[2], u[1]), (z[2], u[0], z[0], u[2]), (z[0], u[1], z[1], u[0])))
         P = [tuple(foot[i] + a * u[i] + b * v[i] for i in range(3)) for a, b in ((0.0, -width / 2), (R + depth, -width / 2), (R + depth, width / 2), (0.0, width / 2))]
-        return s.cut(m.polygon(P).extrude(tuple((hi - lo) * q for q in z)).tag("keyway"))._b
+        tool = m.polygon(P).extrude(tuple((hi - lo) * q for q in z)).tag("keyway")
+        _air(m, s, r, tool)
+        return s.cut(tool)._b
     if length is None:
         raise ValueError("keyway(): the keyway of a shaft needs a length")
     h = _along(r, at)
     _inside(r, h - length / 2, h + length / 2, "keyway")
     lo = 0.0 if r.hollow else R - depth
     p = tuple(o + h * q + lo * w for o, q, w in zip(c, z, u))
-    return s.cut(m.slot(length, width, p, u, z).extrude(tuple((R + depth if r.hollow else 2 * depth) * w for w in u)).tag("keyway"))._b
+    tool = m.slot(length, width, p, u, z).extrude(tuple((R + depth if r.hollow else 2 * depth) * w for w in u)).tag("keyway")
+    _air(m, s, r, tool)
+    return s.cut(tool)._b
 
 
 def ring_groove(m, s, face, at, size, width, depth):
@@ -87,8 +98,12 @@ def ring_groove(m, s, face, at, size, width, depth):
     side = 1 if r.hollow else -1
     a, b = R + side * depth, R - side * min(.5 * _val(depth), .5 * d / 2)
     x, z, c = r._data[2], r._data[1], r._data[0]
-    P = [tuple(c[i] + q * x[i] + (h + w) * z[i] for i in range(3)) for q, w in ((a, -width / 2), (b, -width / 2), (b, width / 2), (a, width / 2))]
-    return s.cut(m.polygon(P).revolve(axis=z, origin=c).tag("groove"))._b
+    ring = lambda a, b: m.polygon([tuple(c[i] + q * x[i] + (h + w) * z[i] for i in range(3)) for q, w in ((a, -width / 2), (b, -width / 2), (b, width / 2), (a, width / 2))]).revolve(axis=z, origin=c)
+    _clear(s, ring(R, b), f"ring_groove(): the tool would cut what stands {'in the bore' if r.hollow else 'beside the shaft'} of the diameter {d:.6g}")
+    out = s.cut(ring(a, b).tag("groove"))
+    if len(out.solids) != len(s.solids):
+        raise ValueError(f"ring_groove(): the depth {_val(depth):.6g} goes through the wall behind the cylinder of the diameter {d:.6g} at {_near(r.origin)}, so the part falls into pieces")
+    return out._b
 
 
 def bolt_circle(m, s, count, radius, size, center, axis, start, kw):
@@ -101,8 +116,9 @@ def bolt_circle(m, s, count, radius, size, center, axis, start, kw):
             raise ValueError(f"bolt_circle(): {size!r} is not known; there are {', '.join(f'M{k:g}' for k in HOLES)}, or give the diameter of the holes")
     else:
         d = size
-    if count > 1 and _val(d) >= 2 * _val(radius) * math.sin(math.pi / count):
-        raise ValueError(f"bolt_circle(): {count} holes of the diameter {_val(d):.6g} on the radius {_val(radius):.6g} run into each other")
+    wide = max([_val(d)] + [_val(kw[k][0]) for k in ("counterbore", "countersink") if kw.get(k) is not None])
+    if count > 1 and wide >= 2 * _val(radius) * math.sin(math.pi / count):
+        raise ValueError(f"bolt_circle(): {count} holes of the diameter {wide:.6g} on the radius {_val(radius):.6g} run into each other")
     x, y, _ = _frame(tuple(-c for c in axis))
     for k in range(count):
         a = start + 2 * math.pi * k / count

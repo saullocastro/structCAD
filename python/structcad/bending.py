@@ -2,7 +2,7 @@
 import math
 import numpy as np
 from . import _core
-from .api import Expr, Shape, _cross, _dot, _unit, _val, _vsub, atan2, cos, sin, sqrt, tan
+from .api import Expr, Shape, _cross, _dot, _unit, _val, _vsub, _warn, atan2, cos, sin, sqrt, tan
 from .features import _outward
 from .reshape import same_side
 
@@ -25,7 +25,11 @@ class _Bend:
             raise ValueError(f"flange(): the faces at {self.at} must be plane")
         if s.solids:
             wide = [max(np.linalg.norm(np.cross(np.array(v.point) - num(self.p), num(self.d))) for g in f.edges for v in g.vertices) for f in around]
-            self.skin, side = (around if wide[0] > wide[1] else around[::-1])
+            # a flat piece behind a bend can be shorter than the sheet is thick: it is known by the bend into which it goes on, which the side of a plate never does
+            goes = [any(g.type == "line" and g.smooth and g.index != e.index and np.linalg.norm(np.cross(np.subtract(*(v.point for v in g.vertices)), num(self.d))) < 1e-9 * g.length for g in s.edges if g in f.edges) for f in around]
+            if goes[0] == goes[1] and abs(wide[0] - wide[1]) < 1e-9 * max(wide):
+                raise ValueError(f"flange(): both faces at {self.at} are {wide[0]:.6g} wide, so it is not clear which one is the side of the plate")
+            self.skin, side = (around if (goes[0] if goes[0] != goes[1] else wide[0] > wide[1]) else around[::-1])
             self.up, self.out = _outward(s, self.skin), _outward(s, side)
             if abs(num(self.up) @ num(self.out)) > 1e-9:
                 raise ValueError(f"flange(): the side of the plate at {self.at} is not perpendicular to it")
@@ -205,6 +209,15 @@ def flange(m, s, edges, length, radius, angle, measure, inside, trim, relief, ga
     out = base.fuse(*parts)
     if len(out.solids) != len(s.solids):
         raise ValueError(f"flange(): the result falls into {len(out.solids)} solids: a flange does not touch the plate any more")
+    crowd = lambda q: sum(sum(e in f.edges for f in q.faces) > 2 for e in q.edges)
+    if s.solids:                                                        # what lies in two bodies at once shows in the volume; for sheets a line with more than two faces does
+        lost = base.volume + sum(q.volume for q in parts) - out.volume
+        hit = lost > 1e-8 * out.volume and next((x for i, q in enumerate(parts) for z in [base] + parts[:i] for x in [q & z] if x.solids and x.volume > .1 * lost / len(parts)), None)
+        hit = near(hit.faces[0].point) if hit else None
+    else:
+        hit = near(next(e for e in out.edges if sum(e in f.edges for f in out.faces) > 2).midpoint) if crowd(out) > crowd(s) else None
+    if hit:
+        raise ValueError(f"flange(): a flange runs into the part or into another flange at {hit}; make it shorter, change the angle, or make room for it")
     out, mark = Shape(m, _even(m, out, s)), m._m
     for e in out.edges:                                                 # the free edges, for the next bend
         for v in B:
@@ -291,7 +304,12 @@ def joggle(m, s, depth, length, origin, axis, radius):
             mid.append(m.sweep(m.line(p, add(p, (1.0, w))) if g.type == "line" else m.wire(*[first.outline(lambda k, g=g: k == g)]), path(p), frame="fixed"))
     out = first.fuse(*mid, last.translate(depth))
     size = "volume" if s.solids else "area"
-    if s.solids and abs(out.volume / s.volume - 1) > 1e-6 or len(out.solids) != len(s.solids):
+    if s.solids:
+        same = abs(out.volume / s.volume - 1) < 1e-8
+    else:                                                               # a sheet that goes on unchanged has the length of its section times that of the step there
+        there, want = s.area - first.area - last.area, sum(g.length for g in cut) * _val(length + 2 * more)
+        same = abs(there - want) < 1e-8 * s.area
+    if not same or len(out.solids) != len(s.solids):
         raise ValueError(f"joggle(): the section changes between {near(origin)} and {near(add(origin, (length + 2 * more, n)))}, so the parts beside the step do not fit together ({size} {getattr(out, size):.6g})")
     return _even(m, out, s)
 
@@ -425,6 +443,17 @@ def unfold(m, s, neutral, thickness, face):
         got = sum(f.f.area * (1 if f.bend is None else (f.inner + t / 2) / f.r) for f in laid.values())
         if abs(_val(got * t) / s.volume - 1) > .1:
             raise ValueError(f"unfold(): the faces that are reached over smooth bends make up {_val(got * t):.6g} of the volume {s.volume:.6g}: folds without a radius, steps or ribs cannot be unfolded")
+        square = all(f.type in ("plane", "cylinder") for f in faces) and all(
+            abs(normal(B.f, x) @ normal(g, x)) < 1e-6 for B in laid.values() for e in B.f.edges for x in [np.array(e.midpoint)] for g in at[e.index] if g.index not in laid)
+        if square and abs(_val(got * t) / s.volume - 1) > 1e-6:
+            _warn(f"unfold(): the blank times the thickness has the volume {_val(got * t):.6g}, and the part has {s.volume:.6g}: bosses, pockets, countersinks or chamfers are not in the blank")
+        # what the walk did not reach must be the other skin or a cut face: else a part is missing in the blank
+        rest = [f for f in faces if f.index not in laid and not any(g.index in laid for e in f.edges for g in at[e.index])]
+        points = [v.point for f in rest for e in f.edges for v in e.vertices]
+        if points:
+            far = s.sheet([B.f for B in laid.values()]).distances(points).value
+            if max(far) > 1.5 * _val(t):
+                raise ValueError(f"unfold(): the part at {near(points[int(np.argmax(far))])} is not reached over smooth bends, so it would be missing in the blank")
         for B in laid.values():
             h = s.thickness([tuple(B.f.point)]).value[0]
             if abs(h / _val(t) - 1) > 1e-6:

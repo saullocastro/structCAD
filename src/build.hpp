@@ -35,6 +35,7 @@ struct SweepOptions {
   bool close = false, round = false, hasbend = false; Expr bend;                               // close: the twist that closes the path; round: corners as revolved sections; bend: radius of the path at kinks
   std::vector<std::pair<Expr, Expr>> twist, scale; std::vector<Body> more; std::vector<Expr> at; };      // laws over the fraction of the path length; more: further sections, at: their places
 Body mk_sweep(Model &m, const Body &section, const Body &path, const SweepOptions &o);
+bool path_returns(Model &m, const Body &path, double rho);
 Body mk_polyhedron(Model &m, const std::vector<E3> &p, const std::vector<std::vector<int>> &faces);
 Body mk_extrude_to(Model &m, const Body &b, const E3 &d, int surf);              // solid from a planar face to a surface
 Body mk_transform(Model &m, const Body &b, const Xform &x);
