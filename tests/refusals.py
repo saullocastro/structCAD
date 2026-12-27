@@ -103,7 +103,7 @@ SHAPE = {                                                    # method: (shape, a
     "revolve": ("wall", lambda s: dict(angle=1), dict(angle="nonzero")),
     "until": ("prism", lambda s: dict(other=s.far.translate(-3, 0, 3)), dict(other="shape")),
     "extrude_to": ("sheet", lambda s: dict(face="zmin", direction=(0, 0, 1), of=s.far.translate(-3, 0, 3)), dict(face="select", direction="direction", of="shape")),
-    "hole": ("plate", lambda s: dict(radius=0.2, origin=(2, 2, 1), axis=(0, 0, -1), depth=0.5, tip=2), dict(radius="size", origin="point", axis="direction", depth="size", tip="size")),
+    "hole": ("plate", lambda s: dict(radius=0.2, origin=(2, 2, 1), axis=(0, 0, -1), depth=0.5, tip=2, tag="drilled"), dict(radius="size", origin="point", axis="direction", depth="size", tip="size")),
     "rib": ("angle", lambda s: dict(profile=s.m.line((0.2, 0.5, 1), (1, 0.5, 0.2)), thickness=0.1, direction=(-1, 0, -1)), dict(profile="shape", thickness="size", direction="direction")),
     "groove": ("box", lambda s: dict(profile=s.m.line((-1, 0.5, 1), (2, 0.5, 1)), width=0.1, depth=(0, 0, -0.2)), dict(profile="shape", width="size", depth="direction")),
     "thread": ("rod", lambda s: dict(faces="side", pitch=0.2, length=1, start=(0, 0, 0), runout=0.1, chamfer=0.05), dict(faces="select", pitch="size", length="size", start="point", runout="number+", chamfer="size")),

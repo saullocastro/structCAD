@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 import structcad as sc
+from structcad.features import holes, rounds
 
 
 def _walls(s, h):
@@ -165,3 +166,109 @@ def test_long_thread_and_overlapping_coil():
     t = time.perf_counter()
     assert any(d.kind == "faces cross" for d in coil.check())
     assert time.perf_counter() - t < 7                                                          # 12 s before for these 10 turns, 1.2 s now
+
+
+# -- short ways for drawings
+def test_hole_with_a_tag():
+    m = sc.Model(d=8.5)
+    s = m.box(40, 40, 20).hole(diameter=m["d"], origin=(20, 20, 20), depth=16, counterbore=(12, 3), tip=2.0, tag="tap")
+    assert [(q.kind, round(float(q.radius), 9)) for q in rounds(s) if any("tap" in f.tags for f in q.faces)] == [("cylinder", 4.25)]
+    assert abs(sum(f.area for f in s.faces_with("tap")) - np.pi * 8.5 * 13) < 1e-6
+    t = s.thread("tap", "M10")
+    assert t.info["threads"][0]["name"] == "M10"
+    r = t.rebuild(d=8.4)
+    assert abs(float(holes(r)[0].diameter) - 8.4) < 1e-12
+    with pytest.raises((TypeError, ValueError)):
+        s.hole(1, (5, 5, 20), tag=3)
+
+
+def layers(view):
+    n = {}
+    for p in view._base(1.0):
+        n[p[0]] = n.get(p[0], 0) + 1
+    return n
+
+
+@pytest.mark.parametrize("smooth", [True, False])
+def test_bend_lines_of_a_blank(smooth):
+    m = sc.Model()
+    s = m.rect(100, 60).flange(lambda e: e.midpoint[0] > 99, 20, 3.0).flange(lambda e: e.midpoint[0] < 1, 15, 3.0)
+    blank = s.unfold(thickness=1.2)
+    assert layers(sc.Drawing(blank, smooth=smooth).view("top"))["BEND"] == len(blank.info["bends"]) == 2
+    assert "BEND" not in layers(sc.Drawing(m.rect(9, 9), smooth=smooth).view("top"))
+    lines = [p for p in sc.Drawing(blank).view("top")._base(1.0) if p[0] == "BEND"]
+    assert all(abs(abs(q[1] - p[1]) - 60) < 1e-9 for _, _, p, q in lines)
+
+
+def test_bend_lines_behind_something():
+    """What is in front of the blank hides its bend line."""
+    m = sc.Model()
+    blank = m.rect(100, 60).flange(lambda e: e.midpoint[0] > 99, 20, 3.0).unfold(thickness=1.2)
+    x = blank.edges_with("bend")[0].midpoint[0]
+    a = sc.Assembly()
+    a.add(blank)
+    a.add(m.box(20, 30, 2, origin=(x - 10, 0, 5)))
+    lines = [p for p in sc.Drawing(a).view("top")._base(1.0) if p[0] == "BEND"]
+    assert abs(sum(np.linalg.norm(p[3] - p[2]) for p in lines) - 30) < 1e-6
+
+
+def test_holes_left_out(recwarn):
+    m = sc.Model()
+    s = m.box(100, 40, 20).hole(8, (20, 20, 20), counterbore=(14, 4), tag="bore")
+    s = s.hole(8, (20, 20, 0), axis=(0, 0, 1), depth=3, counterbore=(12, 2)).hole(3, (60, 20, 20)).hole(3, (80, 20, 20))
+    view = lambda: sc.Drawing(s).view("top")
+    assert [c.text for c in view().holes()] == ["2\xd7 \xd86"] and len(recwarn) == 1
+    recwarn.clear()
+    assert [c.text for c in view().holes(skip="bore")] == ["2\xd7 \xd86"]
+    assert [c.text for c in view().holes(skip=lambda h: not h.plain)] == ["2\xd7 \xd86"]
+    small = [h for h in holes(s) if h.plain]
+    assert [c.text for c in view().holes(skip=[small[0], *s.faces_with("bore")])] == ["\xd86"]
+    assert view().holes(skip=lambda h: True) == [] and not recwarn
+    with pytest.raises(ValueError, match="no such hole"):
+        view().holes(skip="bora")
+
+
+def test_thread_marks_in_a_drawing():
+    m = sc.Model(L=30.0)
+    s = m.cylinder(8, 60).thread("side", "M16", m["L"], start=(0, 0, 60))
+    d = sc.Drawing(s)
+    c = d.view("front").thread("thread", tol=.5)
+    assert "M16 \xd7 30" in c.text and abs(float(c.values["length"]) - 30) < 1e-12
+    assert d.view("top").thread("thread").text == "M16 \xd7 30"
+    thin = [p for p in d.view("top")._base(1.0) if p[0] == "THREAD"]
+    assert len(thin) == 1 and abs(thin[0][3] - (8 - 5 / 16 * 3 ** .5 * 2)) < 1e-9 and abs(thin[0][5] - thin[0][4] - 1.5 * np.pi) < 1e-9
+    assert "THREAD" not in layers(d.view("bottom"))                              # the plain end
+    nut = m.box(30, 30, 10).hole(diameter=14, origin=(15, 15, 10), tag="in").thread("in", "M16")
+    thin = [p for p in sc.Drawing(nut).view("top")._base(1.0) if p[0] == "THREAD"]
+    assert len(thin) == 1 and thin[0][3] == 8
+    with pytest.raises(ValueError, match="hole"):
+        sc.Drawing(nut).view("top").thread("in")
+    with pytest.raises(ValueError, match="no mark"):
+        sc.Drawing(m.cylinder(8, 60)).view("front").thread("side")
+
+
+# ---- parts that touch along a line, and keyways that touch the end
+def test_parts_that_touch_along_a_line_stay_sound():
+    """The walls of all of them lie in one direction at the line: they were joined crosswise into one solid with a crowded edge."""
+    m = sc.Model(r=1.0)
+    c = lambda x, y=0.0, r=1.0, h=2.0: m.cylinder(r, h, origin=(x, y, 0))
+    cases = [([m.cylinder(m["r"], 2), c(2)], 4), ([c(0), c(3, r=2.0)], 10), ([c(0), c(2, h=1.0)], 3), ([c(0), c(2), c(2, 2), c(0, 2)], 8), ([c(0, r=3.0) - c(0, r=2.0), c(1)], 12),
+             ([c(0), m.box(2, 2, 2, origin=(1, -1, 0)), c(4)], 4 + 8 / np.pi)]
+    for parts, volume in cases:
+        with pytest.warns(UserWarning, match="stay separate solids"):
+            s = parts[0].fuse(*parts[1:])
+        assert len(s.solids) == len(parts) and s.check() == [] and s.volume == pytest.approx(volume * np.pi, rel=1e-9)
+    # one solid that touches itself is still a fault
+    assert [d.kind for d in (c(0, r=3.0) - c(1, r=2.0)).check()] == ["crowded edge"]
+
+
+def test_keyway_that_touches_the_end():
+    m = sc.Model()
+    s = m.cylinder(10, 40)
+    side = lambda f: f.type == "cylinder" and f.point[2] < 40 and math.hypot(*f.point[:2]) < 11
+    for part, length, at in ((s, 40, None), (s, 20, (0, 0, 30)), (s + m.cylinder(8, 10, origin=(0, 0, 40)), 20, (0, 0, 30)), (m.cylinder(20, 40) - s, 40, None)):
+        with pytest.raises(ValueError, match="touches the end"):
+            part.keyway(side, length, at, width=6, depth=3)
+        assert part.keyway(side, length - .1, at, width=6, depth=3).check() == []
+    collar = s + m.cylinder(15, 10, origin=(0, 0, 40))
+    assert collar.keyway(side, 20, (0, 0, 30)).check() == []                     # up to a shoulder
