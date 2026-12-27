@@ -56,6 +56,19 @@ def test_line_of_contact_is_a_common_edge(name, swap):
     assert n >= 4 and both
 
 
+@pytest.mark.parametrize("r, length, seam", [(6.763, 7.359, 2.544), (5.306, 6.29, 0.952), (7.233, 8.634, 3.841), (2, 1, 1.0), (1, 30, 4.0)])
+def test_wide_cone_with_a_tip_on_a_plate(r, length, seam):
+    """The line of contact ends at the tip: points beyond it belong to the other half of the cone and must not count."""
+    m = sc.Model()
+    a = math.atan2(r, length)
+    cone = m.cone(r, 0, length).sheet("side").rotate(seam, (0, 0, 1)).rotate(math.pi / 2 + a, (0, 1, 0)).translate((20, 20, r * math.cos(a))).tag("cone")
+    f = m.fragment(cone, m.rect(40, 40).tag("plate"))
+    assert f.check() == []
+    lines = [e for e in f.edges if abs(e.length - math.hypot(r, length)) < 1e-9 and all(abs(v.point[2]) < 1e-9 for v in e.vertices)]
+    assert len(lines) == 1
+    assert {t for q in f.faces if lines[0].index in [e.index for e in q.edges] for t in q.tags} >= {"cone", "plate"}
+
+
 def test_solids_on_a_plate():
     m = sc.Model()
     rod, plate = m.cylinder(5, 20, origin=(20, 10, 5), axis=(0, 1, 0)), m.box(40, 40, 3, origin=(0, 0, -3))
