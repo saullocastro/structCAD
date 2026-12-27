@@ -20,7 +20,9 @@ the edges of the upper face of a box give a tray:
 
 - `length` is the outer height, as a drawing gives it, and ``inside=True`` keeps the outer size of the plate. Without it the flange is added outside of the edge.
 - Where two flanges meet, `gap` closes the corner: both end at the plane that divides it. Without `gap` they end with their edges and leave the corner open.
-- `relief` cuts notches at the ends of a bend, and `trim` makes the flange shorter than its edge.
+- A sheet without a thickness has the gap of its middle surface, and :meth:`~structcad.Shape.thicken` makes it narrower. With ``flange(..., gap=0.4, thickness=1.2)`` the gap is that of the
+  metal, once the sheet is thickened by 1.2. Where parts of a sheet are nearer to each other than the thickness, `thicken` joins them, or refuses with the place.
+- `relief` cuts notches at the ends of a bend, and `trim` makes the flange shorter than its edge, at a closed corner too.
 - The free edges have the tag ``"tip"``, so lips are one more call: ``tray.flange("tip", 10, 2, gap=0.5)``. The outer edge of the thickness is ``"tip_outside"``; it bends the other way.
 - A hem is a flange of 180 degrees, measured as its flat part.
 
@@ -69,7 +71,7 @@ Real flanks make many small elements. Mark the thread for a mesh, unless the fla
 Keyways, grooves for rings, bolt circles, slots
 -----------------------------------------------
 
-- :meth:`~structcad.Shape.keyway`: the width and depth of DIN 6885-1 follow from the diameter.
+- :meth:`~structcad.Shape.keyway`: the width and depth of DIN 6885-1 follow from the diameter. A round end that touches the end of the shaft is refused.
 - :meth:`~structcad.Shape.ring_groove`: retaining rings of DIN 471 and DIN 472 by name, O-rings by width and depth.
 - :meth:`~structcad.Shape.bolt_circle`: clearance holes of ISO 273 by the name of the bolt.
 - :meth:`~structcad.Model.slot`: a sheet with round ends, for the tool of a cut.
