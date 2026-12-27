@@ -213,3 +213,14 @@ def test_triangles_larger_than_the_radius_are_told():
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         assert s.mesh(0.4, element="tri", min_size=0.004).n_inverted == 0
+
+
+def test_draft_keeps_a_line_of_contact():
+    m = sc.Model(a=0.05)
+    s = m.box(20, 20, 3, origin=(-10, 0, -3)).fragment(m.cylinder(2, 10, origin=(0, 5, 2), axis=(0, 1, 0)))
+    q = s.draft(m["a"], [f for f in s.faces if f.type == "plane" and abs(f.centroid[0] - 10) < 1e-9], ((0, 0, -3), (0, 0, 1)))
+    assert [round(e.length, 9) for e in q.edges if len(e.faces) > 2] == [10]
+    assert q.volume - s.volume == pytest.approx(-90 * math.tan(0.05), abs=1e-9)
+    M = q.sheet().mesh(1.0, element="quad")
+    on = M.nodes[(np.abs(M.nodes[:, 0]) < 1e-9) & (np.abs(M.nodes[:, 2]) < 1e-9)]
+    assert len(np.unique(on.round(8), axis=0)) == len(on) >= 11
