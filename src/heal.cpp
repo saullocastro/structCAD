@@ -157,6 +157,13 @@ struct Contacts { const Model &m; const Body &b; double L; std::map<int, std::ve
       for (size_t x = 0; x < n.size() - k.size(); x++) for (auto &y : k) if (both(-(n[x] + y))) return false; }
     return true; } };
 
+// Two faces of sheets with one tangent plane at X, where the first one stays on one side of the other: they touch there, along a line or in a point, and do not cross
+static bool touch(const Model &m, int f, int g, const V3 &X, double eps) {
+  const auto &S = m.ev().surf(m.F[f].surf), &T = m.ev().surf(m.F[g].surf); const V2 a = project(S, X), b = project(T, X); const V3 n = S.normal(a.u, a.v), k = T.normal(b.u, b.v); if (!(norm(cross(n, k)) < 1e-4)) return false;
+  const V3 x = unit(std::fabs(n.x) < 0.6 ? cross(n, V3(1, 0, 0)) : cross(n, V3(0, 1, 0))), y = cross(n, x); const double L = eps * 1e9; bool up = false, down = false;
+  for (double r : {1e-3, 1e-2}) for (int i = 0; i < 24; i++) { const V2 c = project(S, X + (x * std::cos(PI * i / 12) + y * std::sin(PI * i / 12)) * (r * L)); const V3 P = S.eval<double>(c.u, c.v), Q = [&] { const V2 q = project(T, P); return T.eval<double>(q.u, q.v); }(); const double d = dot(P - Q, k); up = up || d > 10 * eps; down = down || d < -10 * eps; }
+  return up != down; }
+
 std::vector<Defect> defects(const Model &m, const Body &b, double tol, const std::set<int> *kept) {
   std::vector<Defect> R; std::vector<int> fs, es, vs; collect(m, b, fs, es, vs); auto mid = [&](int e) { return m.epoint(e, 0.5); }; std::set<int> bad;      // faces that cannot be triangulated
   auto held = [&](int f) { return kept && kept->count(f) > 0; }; for (int f : fs) if (!held(f)) try { m.facets(f); } catch (const std::runtime_error &) { bad.insert(f); }
@@ -181,7 +188,7 @@ std::vector<Defect> defects(const Model &m, const Body &b, double tol, const std
     for (auto &q : outline_meets(m, f, tol, size)) R.push_back(q); }
   // faces that run through each other
   Body ok; for (int f : fs) if (!bad.count(f)) ok.faces.push_back(f); if (!ok.faces.empty()) { Near N(m, ok, true); N.covers(); const double eps = 1e-9 * N.scale; std::unique_ptr<Contacts> C;
-    for (auto &q : crossings(N, eps, -1, kept)) { if (!C) C.reset(new Contacts(m, b, eps)); if (!C->only(q.p.a.id, q.p.b.id, q.p.a.x, eps + q.p.d)) R.push_back({"faces cross", {q.p.a.id, q.p.b.id}, {}, {}, q.p.d, q.p.a.x}); } }
+    for (auto &q : crossings(N, eps, -1, kept)) { if (!C) C.reset(new Contacts(m, b, eps)); if (!C->only(q.p.a.id, q.p.b.id, q.p.a.x, eps + q.p.d)) R.push_back({b.solids.empty() && touch(m, q.p.a.id, q.p.b.id, q.p.a.x, eps) ? "faces touch" : "faces cross", {q.p.a.id, q.p.b.id}, {}, {}, q.p.d, q.p.a.x}); } }
   return R; }
 
 namespace {

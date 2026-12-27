@@ -91,13 +91,13 @@ def test_spline_through_many_points_is_that_of_scipy(n):
 
 @pytest.mark.parametrize("n", [6, 60, 1000])
 def test_closed_spline_through_many_points(n):
-    """Two halves, with the central differences as directions where they meet."""
+    """Two halves of the periodic spline over the chord lengths. (Until December 2026 central differences gave the directions where they meet.)"""
     P, h, x = curve_points(n, closed=True), n // 2, np.linspace(0, 1, 301)
-    dl = lambda i: np.linalg.norm(P[(i + 1) % n] - P[i % n])
+    Q = np.r_[P, P[:1]]
+    u = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]
+    f = CubicSpline(u, Q, bc_type="periodic")
     for e, (a, b) in zip(sc.Model().spline([tuple(p) for p in P], closed=True).edges, ((0, h), (h, n))):
-        L = sum(dl(i) for i in range(a, b))
-        f = scipy_spline(P[np.arange(a, b + 1) % n], [(P[(i + 1) % n] - P[i - 1]) * L / (dl(i) + dl(i - 1)) for i in (a, b % n)])
-        assert abs(np.array([e.point_at(t) for t in x]) - f(x)).max() < 1e-11
+        assert abs(np.array([e.point_at(t) for t in x]) - f(u[a] + (u[b] - u[a]) * x)).max() < 1e-11
 
 
 def test_closed_loft_through_many_sections_is_periodic():

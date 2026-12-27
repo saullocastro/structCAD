@@ -59,7 +59,7 @@ free. If one tangent :math:`T` is given, the conditions are
 
 .. math:: C(\bar u_k) = Q_k , \qquad C'(0) = T , \qquad C''(1) = 0 ,
 
-so the free end bends no more, as an elastic strip that ends there. The tangents of a closed curve belong to its first point, on both sides of it. They
+so the free end bends no more, as an elastic strip that ends there. A closed curve is the periodic spline, with a continuous curvature all round. Its tangents, if they are given, belong to its first point, on both sides of it. They
 are expressions like the points, and the shape has derivatives with respect to them.
 
 Surfaces between curves

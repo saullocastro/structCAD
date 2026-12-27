@@ -318,7 +318,7 @@ Straight edges between planes and full circles between coaxial planes, cylinders
 
 **Boss near the side of its plate** (`src/roll.cpp`, `rolled`). The contact line of the foot leaves the plate beside a straight edge. The ball rolls on over the edge, a round or a chamfer, and onto the face behind it. All these faces run along the edge, so the centre
 has a closed formula: in the section across the edge it stays at the distance r from the profile, and its distance from the axis of the boss is R + r (a linear function of the height for a cone). The pieces are rational surfaces of degree 9 x 2 as in
-`fillet.cpp`, and tori between them. The faces are trimmed directly; two sides at once can divide the top of the plate. A boss that touches the side gives a blend that ends in a point. The distance of the solid from the path of the centre is
+`fillet.cpp`, and tori between them. The faces are trimmed directly; two sides at once can divide the top of the plate. A boss that touches the side gives a blend that ends in a point. If the sides are tangent to the boss at both ends of its foot, as on a lever, the foot is an arc between two such points, and each side counts only where the plate lies. The distance of the solid from the path of the centre is
 measured before the result is accepted. Refused, with the largest radius that stays on the face: curved edges, the corner of the plate, other things in the space of the blend, a boss lower than the blend, a boss that nearly touches the side (gap below about 1e-3).
 `verification/blends/rolled.py`: ball rule by distance formulas, and an integral for the volume.
 
@@ -400,7 +400,9 @@ give an `Apex` surface. Across the sections `Across` (`src/interp.hpp`) solves t
 Slopes tangent to a neighbour are fields along the edge: in the tangent plane of the face, and at a corner along the line that both tangent
 planes share.
 
-A closed spline is only C1 where its two parts join. If the joints of two sections lie at different shares of the length, the loft has a small corner there, and no fillet
+A closed spline is the periodic cubic one (`Across` in `src/interp.hpp`, the cyclic system that closed lofts and sweeps use): C2 at every point. Its slopes at two points give the two
+edges, each interpolated between them, which is the same curve with simple knots. Until December 2026 the slopes there were central differences: a jump of curvature, and 5e-4 of the volume
+of a cam. If the joints of two sections lie at different shares of the length, the loft has a small corner there, and no fillet
 crosses it. `align_joints` divides the parts of the other sections at the share of the first one.
 
 Angles of circle points are measured from their stored value (`angle_on`), not by a bare atan2: a half circle lies on its cut, where building
@@ -1072,3 +1074,30 @@ now also with each other (`sooner`). So parts that touch along a line stay separ
 
 Drawings: an edge with the tag "bend" between two faces of one plane is a smooth edge for the hidden lines (it was a seam) and goes to the layer BEND. A marked thread gives three quarters of a thin circle in the layer THREAD, if its rim
 is seen from the end where it begins.
+
+Faults without a word, found by the review audit5:
+
+- **Common parts as thin as the tolerance** (`mk_boolean_near`). Corners closer than four times the tolerance (1e-7 of the size) become one. A nut moved by 1e-5 on its bolt has an overlap of about that width: single corners of the strip were joined, and its volume was off by more than itself, also negative, while the
+  test of the volumes allows tolerance times area. A common part smaller than ten times this error is computed again with a tenth and a hundredth of the tolerance, until no corners are joined and the volume is larger than its error. If neither settles it, a result below its own error is refused.
+- **Seeds of moved splines** (`seeds` in `geom.cpp`) lie on the moved surface. They lay on the surface it was made from; for a spiral thicker on one side than half its pitch the next turn is nearer there, and the outline was found on the wrong turn.
+- **A sheet that comes back to its own end.** `crossed` leaves out faces with a common edge, but a spiral can run through the wall at its own free edge. The wall consists of lines along the normals: each is cut with both sides of the sheet by itself, at the points of the edge and halfway between them.
+- `thicken_parts` counts the whole sheet as a corner that failed: it called itself with the same sheet until Python's limit of recursion, minutes for splines.
+- `check()` calls it "faces touch" where two faces of sheets have one tangent plane and stay on one side of each other. `fragment` makes no common edge there.
+
+## Weld seams (`welds.py`)
+- *Fillet welds* are what `chamfer` adds in a concave edge of the united parts, cut out again with the parts, so mitres, tubes and saddles need no code of their own. The throat over the leg is cos(angle in air / 2), an
+  expression of the normals; edges are chamfered together only if this factor has equal values *and* derivatives (`_speeds`), as a web that is square only now opens on one side and closes on the other.
+- *Pieces* are the common part of a bead and a window along a `Run`: a line, or the arcs of one circle. Their number is constant in the recipe and changes at a rebuild only.
+- *Butt welds* are an outline in the plane across the joint, extruded or revolved. The outline is measured from the end face that is not cut (HV) or from the middle of the gap. Without a gap the two halves of an X are two solids.
+
+## Details by name (`details.py`)
+- *Tables* hold only numbers that two open sources give; the docstrings name them. Two of them could be tested against themselves: the height g of an undercut F follows from its radius, its depth in the shoulder and 8 degrees
+  for all twelve sizes, and the depths of centre holes B are those of A and the height of the chamfer.
+- *Undercuts* are one revolved outline, lines and one arc; form E touches the shoulder. The places just beside its ends are classified, so a low shoulder or a short seat is refused, not cut to a sliver.
+- *O-rings*: the number of the ring is checked by the diameter on which it sits, and the refusal lists the ones that fit.
+
+## Involute splines (`toothed.py`)
+- The flank is one Bezier curve of degree 9 through the involute at Chebyshev places of the angle of roll. The curve is smooth in this angle also at the base circle, where it is not in its length, so an interpolation by chords
+  would be poor there. The factors are constant: the control points depend on module, diameter and clearance as the points do.
+- A fillet circle of the radius q has its centre on the involute parallel to the flank, which is the same involute begun q / r_b farther round the base circle. At the root it touches the flank q before its own length of roll,
+  at the tip q after it. If that is below the base circle, it touches the line to the axis. No equation has to be solved.

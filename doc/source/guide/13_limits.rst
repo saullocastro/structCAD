@@ -44,11 +44,11 @@ Geometry
       - Frenet frames at an inflection; sections with corners at a kink that leaves its plane
       - :doc:`../sweeps_lofts_features`
     * - Threads
-      - no ready command: subtract the sweep of a tooth along a helix, up to about 20 turns in one sweep
-      - :meth:`.Model.helix`
+      - :meth:`.Shape.thread` marks them or cuts them; a cut thread of many turns takes long (200 turns: most of a minute)
+      - :doc:`../sheet_metal_and_details`
     * - Sheet metal
-      - no bends and no flat pattern: strips from wires for profiles, all other bent parts are put together
-      - :doc:`../offset`
+      - flanges at straight edges only; ``unfold`` refuses rings, sharp folds, varying thickness and blanks that overlap
+      - :doc:`../sheet_metal_and_details`
     * - Filling
       - corners that turn inwards, more than 16 corners
       - :doc:`../curves_fill`

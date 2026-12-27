@@ -96,10 +96,11 @@ Body mk_spline(Model &m, const std::vector<E3> &p, bool closed, const E3 *d0, co
   if (!closed && p.size() > 1 && !d0 != !d1) { Body b; b.edges.push_back(m.add_edge(nc_curve(m, half_free(p, chord(p), d0, d1)), m.add_vertex(p.front()), m.add_vertex(p.back()), 0, 1)); return b; }
   Body b; if (!closed) { if (p.size() < 2) throw std::invalid_argument("spline needs at least 2 points"); b.edges.push_back(m.add_edge(nc_curve(m, interp_nc(p, chord(p), d0, d1)), m.add_vertex(p.front()), m.add_vertex(p.back()), 0, 1)); return b; }
   int n = (int)p.size(), h = n / 2; if (n < 4) throw std::invalid_argument("closed spline needs at least 4 points"); int v[2] = {m.add_vertex(p[0]), m.add_vertex(p[h])};
-  auto cp = [&](int i) { return p[(i + n) % n]; }; auto dl = [&](int i) { return norm(cp(i + 1) - cp(i)); }; Expr all(0.0); if (d0 || d1) for (int i = 0; i < n; i++) all = all + dl(i); if (!d0) d0 = d1; if (!d1) d1 = d0;      // given at the first point, for the parameter of the whole curve
-  for (int k = 0; k < 2; k++) { std::vector<E3> q; for (int i = k ? h : 0; i <= (k ? n : h); i++) q.push_back(cp(i)); Expr L(0.0); for (size_t i = 0; i + 1 < q.size(); i++) L = L + norm(q[i + 1] - q[i]);
-    int i0 = k ? h : 0, i1 = k ? n : h; E3 a = (cp(i0 + 1) - cp(i0 - 1)) * (L / (dl(i0) + dl(i0 + n - 1))), c = (cp(i1 + 1) - cp(i1 - 1)) * (L / (dl(i1) + dl(i1 - 1))); if (d0 && !k) a = *d0 * (L / all); if (d1 && k) c = *d1 * (L / all);
-    b.edges.push_back(m.add_edge(nc_curve(m, interp_nc(q, chord(q), &a, &c)), v[k], v[1 - k], 0, 1)); }
+  // The cubic spline through all points in one system, C2 at every point: periodic, or with the given derivatives at the first point. Its slopes at the joints fix the same curve on each half.
+  std::vector<E3> q = p; q.push_back(p[0]); const std::vector<Expr> u = chord(q); if (!d0) d0 = d1; if (!d1) d1 = d0; const Across a(u, !d0, d0, d1); const std::vector<E3> c = a(q, d0, d1);
+  auto slope = [&](int i, int side) { const int j = side ? i - 1 : i; return (side ? c[3 * i] - c[3 * i - 1] : c[3 * i + 1] - c[3 * i]) * (Expr(3.0) / a.h[j]); };
+  for (int k = 0; k < 2; k++) { const int i0 = k ? h : 0, i1 = k ? n : h; const Expr L = u[i1] - u[i0]; const std::vector<E3> r(q.begin() + i0, q.begin() + i1 + 1); const E3 s0 = slope(i0, 0) * L, s1 = slope(i1, 1) * L;
+    b.edges.push_back(m.add_edge(nc_curve(m, interp_nc(r, chord(r), &s0, &s1)), v[k], v[1 - k], 0, 1)); }
   return b; }
 // Knots of a clamped spline of degree p with n control points, mapped to [0, 1]
 static void check_knots(std::vector<double> &K, int p, int n, const std::string &what) {
@@ -289,7 +290,7 @@ Body mk_extrude(Model &m, const Body &b, const E3 &d) {
     if (!ok) { NC a = nurbs_of_edge(m, e), z = a; for (auto &p : z.cp) p = p + d; s = skin({a, z}, true, {0, 1}); }
     int f = m.add_face(m.add_surf(s), {{{e, false}, {L(q.v1), false}, {e2, true}, {L(q.v0), true}}}); tag(m, f, "side"); return lf[e] = f; };
   Body r; for (int v : b.verts) r.edges.push_back(L(v));
-  for (int e : b.edges) r.faces.push_back(LF(e));
+  for (int e : b.edges) r.faces.push_back(LF(e)); mk_same_side(m, r.faces);
   for (int f : b.faces) { std::vector<int> all; int f0 = (int)m.F.size(); m.F.push_back(Face(m.F[f])); int f2 = c.face(f0); m.F[f0].tags = {"start"}; m.F[f2].tags = {"end"}; all = {f0, f2}; for (auto &l : std::vector<std::vector<HE>>(m.F[f].loops)) for (auto &h : l) all.push_back(LF(h.e)); merge(r, mk_solid(m, all, {f0, f2})); }
   return r; }
 
@@ -343,7 +344,7 @@ Body mk_revolve(Model &m, const Body &b, const E3 &p, const E3 &axis, const Expr
       int e0 = k == 0 ? e : C[k]->edge(e), e1 = C[k + 1]->edge(e), aa = A(q.v0, k), ab = A(q.v1, k); std::vector<HE> l{{e0, false}}; if (ab >= 0) l.push_back({ab, false}); l.push_back({e1, true}); if (aa >= 0) l.push_back({aa, true}); int f = m.add_face(m.add_surf(s), {l}); tag(m, f, "side"); out.push_back(f); }
     return fc[e] = out; };
   Body r; for (int v : b.verts) for (int k = 0; k < n; k++) { int a = A(v, k); if (a >= 0) r.edges.push_back(a); }
-  for (int e : b.edges) for (int f : side(e)) r.faces.push_back(f);
+  for (int e : b.edges) for (int f : side(e)) r.faces.push_back(f); mk_same_side(m, r.faces);
   for (int f : b.faces) { std::vector<int> all, caps{f}; if (!full) { const int f0 = (int)m.F.size(); m.F.push_back(Face(m.F[f])); int f2 = C[n]->face(f0); m.F[f0].tags = {"start"}; m.F[f2].tags = {"end"}; all = caps = {f0, f2}; } for (auto &l : std::vector<std::vector<HE>>(m.F[f].loops)) for (auto &h : l) for (int g : side(h.e)) all.push_back(g); merge(r, mk_solid(m, all, caps)); }
   return r; }
 

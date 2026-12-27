@@ -274,6 +274,9 @@ Examples:
   >>> s = sc.Model().spline([(math.cos(k / 4), math.sin(k / 4), 0) for k in range(5)])
   >>> abs(s.length - 1) < 1e-3
   True
+  >>> ring = sc.Model().spline([(math.cos(k * math.pi / 4), math.sin(k * math.pi / 4), 0) for k in range(8)], closed=True)
+  >>> len(ring.edges), abs(ring.length / (2 * math.pi) - 1) < 1e-3
+  (2, True)
 
 ### Model.bspline(control, degree=3, knots=(), weights=())
 Make a B-spline or NURBS curve from control points.
@@ -589,6 +592,43 @@ Examples:
   >>> plate = m.box(60, 30, 5) - m.slot(m["l"], 10, (30, 15, 0)).extrude(5)
   >>> print(round(60 * 30 - plate.volume / 5, 4), round(20 * 10 + 3.14159265 * 25, 4))
   278.5398 278.5398
+
+### Model.involute_spline(size=None, center=(0, 0, 0), normal=(0, 0, 1), xdir=None, teeth=None, module=None, diameter=None, internal=False, allowance=0.0)
+Cross-section of an involute spline of DIN 5480 or ISO 4156, of a shaft or of the hole in its hub.
+
+See `/sheet_metal_and_details`.
+Parameters:
+  size : str, optional
+      DIN 5480: ``"W30x2x14"`` for a shaft and ``"N30x2x14"`` for a hub, with the reference diameter, the module and the number of teeth. ISO 4156: ``"EXT 24z x 2.5m x 30P"`` and
+      ``"INT 24z x 2.5m x 30P"``, with a flat root (30P) or a round one (30R, 37.5, 45).
+  center : (3,) sequence of float or Expr, default (0, 0, 0)
+      Point on the axis.
+  normal : (3,) sequence of float or Expr, default (0, 0, 1)
+      Direction of the axis.
+  xdir : (3,) sequence of float or Expr, optional
+      Direction from the axis to the middle of a tooth of the shaft, or of a gap of the hub.
+  teeth, module, diameter : optional
+      Instead of `size`: whole number, and two lengths that may be expressions, for the proportions of DIN 5480.
+  internal : bool, default False
+      Without `size`: the hole in a hub.
+  allowance : float or Expr, default 0
+      Clearance of the flanks on the pitch circle: the teeth of the shaft are thinner, or the gaps of the hub wider, by this length.
+Returns:
+  Shape
+      Sheet with the tag ``"spline"``: extrude it to a shaft, or to the tool for a hub.
+Raises:
+  TypeError
+      If neither a size nor all of teeth, module and diameter are given, or both.
+  ValueError
+      If the size is not known, DIN 5480 has another number of teeth for the diameter and the module, there are less than 6 teeth, or the allowance leaves no tooth or no room for the fillets.
+Examples:
+  >>> import structcad as sc
+  >>> m = sc.Model(b=30.0)
+  >>> shaft = m.involute_spline("W30x2x14").extrude(m["b"])
+  >>> hub = m.cylinder(25, m["b"]) - m.involute_spline("N30x2x14").extrude(m["b"])
+  >>> tip = max(f.area for f in shaft.faces if f.type == "cylinder" and abs(sum(x * x for x in f.point[:2]) ** .5 - 14.8) < 1e-9)
+  >>> len(hub.solids), tip > 0, m.involute_spline("W30x2x14").area < m.involute_spline("N30x2x14").area
+  (1, True, True)
 
 ### Model.nurbs_face(control, degree=3, knots=(None, None), weights=None)
 Make a B-spline or NURBS surface from control points.
@@ -1665,10 +1705,10 @@ Examples:
   [0.0, 1.0, 0.0]
 
 ### Shape.extend(start=None, end=None, natural=False)
-Lengthen an open planar wire at its ends.
+Lengthen an open wire at its ends.
 Parameters:
   start, end : float, Expr or Shape, optional
-      Length to add, or a wire in the same plane to reach. Default: the end stays.
+      Length to add, or a wire in the same plane to reach. Default: the end stays. With lengths the wire may be a curve in space, such as a helix.
   natural : bool, optional
       Arcs go on as circles; otherwise, and for other curves, a tangent line is added. Lines get longer in both cases.
 Returns:
@@ -1683,6 +1723,10 @@ Examples:
   >>> w = m.line((0, 0, 0), (1, 0, 0)).extend(end=m.line((3, -1, 0), (3, 1, 0)))
   >>> round(w.length, 9)
   3.0
+  A torsion spring with two straight legs:
+  >>> spring = m.sweep(1.5, m.helix(12, pitch=5, turns=4).extend(40, 40))
+  >>> len(spring.solids)
+  1
 
 ### Shape.outline(edges=None)
 Wire of the free edges of a sheet: those with a single face.
@@ -1739,7 +1783,7 @@ Parameters:
       selects. Edges without a rule stay as they are, and `edges` is left out.
   edges : list of Edge, str or callable, optional
       Edges, a tag, or a rule ``edge -> bool``; tags and rules are evaluated again by `rebuild`. A tag selects the edges that have it and
-      those around the faces that have it. Tags and rules leave out smooth edges and seams, a list is taken as it is. Default: all sharp edges.
+      those around the faces that have it, and ``"zmax & ymax"`` the edges that belong to both tags. Tags and rules leave out smooth edges and seams, a list is taken as it is. Default: all sharp edges.
   between : tuple of points, optional
       Variable radius. Two points p1, p2: the radius changes linearly from r1 to r2 along the direction from p1 to p2; the
       points can lie anywhere. Three or more points: they lie on the edges, with one at every end and at every corner where
@@ -1797,7 +1841,7 @@ Parameters:
       with the rules of `fillet`; the other options are left out then, except `min_angle`.
   edges : list of Edge, str or callable, optional
       Edges, a tag, or a rule ``edge -> bool``; tags and rules are evaluated again by `rebuild`. A tag selects the edges that have it and
-      those around the faces that have it. Tags and rules leave out smooth edges and seams, a list is taken as it is. Default: all sharp edges.
+      those around the faces that have it, and ``"zmax & ymax"`` the edges that belong to both tags. Tags and rules leave out smooth edges and seams, a list is taken as it is. Default: all sharp edges.
   length2 : float or Expr, optional
       Distance on the other face. Default: `length`.
   angle : float or Expr, optional
@@ -2304,7 +2348,7 @@ Examples:
   >>> sheet = m.rect(193, 113).flange(None, 30, m["r"] + m["t"] / 2, gap=0.5, thickness=m["t"])
   >>> len(sheet.thicken(m["t"]).solids)
   1
-  >>> hem = m.box(100, 40, 1).flange(lambda e: "ymax" in e.tags or e.midpoint[1] == 40 and e.midpoint[2] == 1, 8, 0.5, sc.rad(180), measure="flat")
+  >>> hem = m.box(100, 40, 1).flange("zmax & ymax", 8, 0.5, sc.rad(180), measure="flat")
 
 ### Shape.joggle(depth, length, radius, origin, axis)
 Step to the side in a sheet or a profile, for example over the edge of another part.
@@ -2374,7 +2418,7 @@ Parameters:
   width, depth : float or Expr, optional
       Width, and depth from the outermost line of the cylinder. Default: those of DIN 6885-1 for the diameter in mm, 6 to 110.
   direction : (3,) sequence of float or Expr, optional
-      From the axis to the keyway.
+      From the axis to the keyway. Default: towards `at` if that point is not on the axis.
 Returns:
   Shape
       The part with the keyway, whose faces have the tag ``"keyway"``.
@@ -2392,7 +2436,7 @@ Examples:
   50.0 1
 
 ### Shape.ring_groove(face, at=None, size=None, width=None, depth=None)
-Groove around a shaft or in a bore, for a retaining ring by name or for an O-ring by its sizes.
+Groove around a shaft or in a bore, for a retaining ring by name, or by its sizes.
 
 See `/sheet_metal_and_details`.
 Parameters:
@@ -2403,7 +2447,7 @@ Parameters:
   size : {"DIN 471", "DIN 472"}, optional
       Groove of a retaining ring for shafts or for bores, for the diameter of the cylinder in mm.
   width, depth : float or Expr, optional
-      Instead of `size`. For an O-ring take them from the data sheet of its maker: they depend on the pressure and the material.
+      Instead of `size`, for example from the data sheet of the maker of a seal. For static O-rings by number see `oring_groove`.
 Returns:
   Shape
       The part with the groove, whose faces have the tag ``"groove"``.
@@ -2418,6 +2462,96 @@ Examples:
   >>> s = m.cylinder(10, 40).ring_groove("side", (0, 0, m["x"]), "DIN 471")
   >>> print(round((m.cylinder(10, 40).volume - s.volume) / 1.3, 4), round(3.14159265 * (10**2 - 9.5**2), 4))
   30.6305 30.6305
+
+### Shape.oring_groove(face, ring, at=None, clearance=None, pressure='inside', medium='liquid')
+Groove for a static O-ring by its number in AS568, in a shaft, a bore or a plane face.
+
+See `/sheet_metal_and_details`.
+Parameters:
+  face : callable, str or list of Face
+      The cylinder in which the groove is cut (piston or bore), or a plane face.
+  ring : str
+      Number of the ring, as ``"AS568-214"``: -004 to -050, -102 to -178, -201 to -284, -309 to -395 and -425 to -475.
+  at : (3,) sequence of float or Expr, optional
+      On a cylinder a point beside the middle of the groove, by default the middle of the cylinder. On a face its centre, by default that of the round outline.
+  clearance : float or Expr, optional
+      Difference in mm between the diameters of the cylinder and its counterpart. Default: the least one of the table, 0.05 to 0.1 mm.
+  pressure : {"inside", "outside"}, optional
+      On a face: the ring lies against the outer wall of the groove if the pressure is inside of it, else against the inner wall.
+  medium : {"liquid", "gas"}, optional
+      On a face: grooves for vacuum and gases are narrower.
+Returns:
+  Shape
+      The part with the groove, whose faces have the tag ``"groove"``. Its lengths are in mm.
+Raises:
+  TypeError
+      If a clearance is given for a face.
+  ValueError
+      If the number is not known, the ring would be loose or stretched by more than 5 % (and 0.5 mm) on the diameter, the message then names those that fit, the groove leaves the face or the
+      cylinder, or its tool would cut something else.
+Examples:
+  >>> import structcad as sc
+  >>> m = sc.Model()
+  >>> piston = m.cylinder(15, 40).oring_groove("side", "AS568-213")
+  >>> depth, width = 0.112 * 25.4 - 0.003 * 25.4 / 2, 0.1895 * 25.4
+  >>> round((m.cylinder(15, 40).volume - piston.volume) / (3.141592653589793 * width * (15**2 - (15 - depth)**2)), 9)
+  1.0
+  >>> cover = m.cylinder(30, 8).oring_groove("end", "AS568-128")
+  >>> len(cover.faces_with("groove")) > 0
+  True
+
+### Shape.undercut(edge, form='F', size=None)
+Undercut of DIN 509 in the inner corner between a turned cylinder and its shoulder, so that a ground surface or a bearing meets no fillet.
+
+See `/sheet_metal_and_details`.
+Parameters:
+  edge : callable, str or list of Edge
+      Round edges between a cylinder, a shaft or a bore, and a plane shoulder.
+  form : {"E", "F"}, optional
+      ``"E"`` goes into the cylinder only, ``"F"`` also into the shoulder.
+  size : str, optional
+      Radius times depth in mm, as ``"1.2x0.2"``. Default: the preferred size for the diameter at normal load, from 1.6 mm on. The sizes 1x0.2, 1.2x0.2, 1.6x0.3, 2.5x0.4 and 4x0.5 are for
+      higher alternating loads.
+Returns:
+  Shape
+      The part with the undercuts, whose faces have the tag ``"undercut"``.
+Raises:
+  ValueError
+      If an edge is no such corner, the size is not known, or the shoulder is too low or the cylinder too short for it.
+Examples:
+  >>> import structcad as sc
+  >>> m = sc.Model()
+  >>> shaft = m.cylinder(20, 50) + m.cylinder(30, 20, origin=(0, 0, -20))
+  >>> seat = shaft.undercut(lambda e: e.concave)                       # F 0.8 x 0.3
+  >>> len(seat.faces_with("undercut")) > 0, seat.check()
+  (True, [])
+
+### Shape.center_hole(size, origin, axis=(0, 0, -1))
+Centre hole of ISO 6411 (DIN 332) for turning between centres.
+
+See `/sheet_metal_and_details`.
+Parameters:
+  size : str
+      Form and diameter of the pilot hole, as ``"A2.5"``, or with the outer diameter as in drawings, ``"B2.5x8"``. Form A has a cone of 60 degrees, B a protecting chamfer of 120 degrees above it,
+      R a round flank. Pilots of 1, 1.25, 1.6, 2, 2.5, 3.15, 4, 5, 6.3, 8 and 10 mm.
+  origin : (3,) sequence of float or Expr
+      Centre on the end face. If the face moves with a parameter, give the same expression here: the rim lies on it only then for all values.
+  axis : (3,) sequence of float or Expr, default (0, 0, -1)
+      Drilling direction, into the body.
+Returns:
+  Shape
+      The part with the hole, whose faces have the tag ``"center"``.
+Raises:
+  ValueError
+      If the size is not known, or the hole does not lie with its whole rim on a plane face square to the axis.
+Examples:
+  >>> import structcad as sc
+  >>> m = sc.Model()
+  >>> shaft = m.cylinder(10, 60).center_hole("A2.5", (0, 0, 60)).center_hole("R2.5", (0, 0, 0), axis=(0, 0, 1))
+  >>> cone = (5.3 - 2.5) / 2 * 3**0.5
+  >>> A = 3.141592653589793 * (cone / 12 * (5.3**2 + 5.3 * 2.5 + 2.5**2) + 2.5**2 / 4 * (4.6 - cone))
+  >>> round((m.cylinder(10, 60).volume - m.cylinder(10, 60).center_hole("A2.5", (0, 0, 60)).volume) / A, 9)
+  1.0
 
 ### Shape.bolt_circle(count, radius, size, center=(0, 0, 0), axis=(0, 0, -1), start=0.0, **options)
 Equal holes on a circle, for bolts by name.
@@ -2452,6 +2586,108 @@ Examples:
   >>> flange = m.cylinder(55, 10).bolt_circle(6, m["R"], "M10", center=(0, 0, 10))
   >>> print(round((m.cylinder(55, 10).volume - flange.volume) / 60 / 5.5**2, 6))
   3.141593
+
+### Shape.fillet_weld(edges=None, leg=None, throat=None, length=None, pitch=None, at=None)
+Fillet welds in the inner corners between parts, each bead as a solid of its own.
+
+See `/welds`.
+Parameters:
+  edges : callable, str or list of Edge, optional
+      Lines of the root, where the surfaces of two parts meet in an inner corner. A rule is asked for the edges of the parts joined to one solid; outer edges are left out.
+      Default: all inner corners.
+  leg : float or Expr, optional
+      Leg `z`, along each of the two surfaces.
+  throat : float or Expr, optional
+      Throat thickness `a` instead of the leg: height of the triangle over its root.
+  length : float or Expr, optional
+      Length of a piece of an interrupted seam. Default: from end to end.
+  pitch : float or Expr, optional
+      From the middle of a piece to the middle of the next one. Default: one piece.
+  at : (3,) sequence of float or Expr, optional
+      Point beside the middle of one of the pieces, also for the seams parallel to that one. Default: the pieces lie in the middle of the edge. Round a full circle the steps are equal and not smaller than `pitch`.
+Returns:
+  Shape
+      The parts and the beads as solids that share their faces, so a mesh has common nodes. The faces of the beads have the tag ``"weld"``. ``info["welds"]`` has a dictionary for each
+      seam: `kind`, `throat`, `leg`, `length` (of all pieces), `pieces`, `area` (throat times length) and `symbol`, the arguments for `structcad.drawing.Drawing.weld`.
+Raises:
+  TypeError
+      If not exactly one of leg and throat is given, or a pitch without a length.
+  ValueError
+      If there is no inner corner, the angle between the surfaces changes along the edge and the throat is given, pieces are asked for on an edge that is neither a line nor a circle,
+      a piece is too long, or the seam runs into another part.
+  RuntimeError
+      If the bead does not fit on the faces, as `chamfer`.
+Examples:
+  >>> import structcad as sc
+  >>> m = sc.Model(a=4.0)
+  >>> plates = m.collect(m.box(200, 80, 10), m.box(200, 8, 60, origin=(0, 36, 10)))
+  >>> joint = plates.fillet_weld(throat=m["a"])
+  >>> seam = joint.info["welds"][0]
+  >>> len(joint.solids), round(joint.volume - plates.volume, 6), round(float(seam["area"]), 6)      # two beads: 2 a^2 200, a 400
+  (4, 6400.0, 1600.0)
+  >>> plates.fillet_weld(throat=4, length=30, pitch=60).info["welds"][0]["symbol"]
+  {'kind': 'fillet', 'size': 'a4', 'length': '3x30(30)'}
+
+### Shape.butt_weld(edges, kind='V', angle=1.0471975511965976, gap=None, root=0.0, towards=None)
+Butt welds between the ends of plates or tubes, each seam as a solid of its own.
+
+See `/welds`.
+Parameters:
+  edges : callable, str or list of Edge
+      Edge of the end of one of the two parts on the side from which it is welded: straight, or the outer or inner circle of a tube.
+  kind : {"V", "HV", "X", "I"}, optional
+      Both ends with a bevel, one end only, both ends from both sides, or none.
+  angle : float or Expr, optional
+      Angle of the opening in radians, between the two sides of the groove. Default: 60 degrees.
+  gap : float or Expr, optional
+      Width at the root. Default: the distance between the parts. More than this distance is cut from them.
+  root : float or Expr, optional
+      Height of the root face, the part of the ends without a bevel. Default 0. Without a gap it is not welded.
+  towards : (3,) sequence of float or Expr, optional
+      For ``"HV"``: from the joint to the part that gets the bevel.
+Returns:
+  Shape
+      The parts with their ends cut to the groove and the seams, as solids that share their faces. The faces of a seam have the tag ``"weld"``. ``info["welds"]`` is that of `fillet_weld`;
+      the throat is the thickness, less a root face that is not welded, and the length of a ring that at the middle of the throat.
+Raises:
+  TypeError
+      If `towards` is missing for ``"HV"`` or given for another kind.
+  ValueError
+      If the shape has less than two solids, two equal plane ends do not lie opposite to each other at the edge, the gap is smaller than the distance of the parts, the root face is as high as
+      the thickness, or the seam would cut another part.
+Examples:
+  >>> import structcad as sc
+  >>> m = sc.Model(b=2.0)
+  >>> plates = m.collect(m.box(100, 50, 10), m.box(100, 50, 10, origin=(100 + m["b"], 0, 0)))
+  >>> joint = plates.butt_weld(lambda e: e.midpoint == (100, 25, 10), "V")
+  >>> area = 2 * 10 + 10**2 * 3**-0.5
+  >>> len(joint.solids), round(joint.solids[-1].volume / 50 / area, 9)
+  (3, 1.0)
+
+### Shape.weld_line(edges, leg=None, throat=None, length=None, pitch=None, at=None)
+Fillet weld of a model of sheets as a line, for beam or link elements and for the check of the seam.
+
+See `/welds`.
+Parameters:
+  edges : callable, str or list of Edge
+      The lines of the seam.
+  leg, throat, length, pitch, at : optional
+      As for `fillet_weld`. Leg and throat are those of a right angle.
+Returns:
+  Shape
+      Wire with the tag ``"weld"``, one edge or more for each piece. Without `length` its edges are those of the sheets. ``sheets.fragment(line)`` has common nodes; pieces divide the edges there. ``info["welds"]`` as for `fillet_weld`, for one bead.
+Raises:
+  TypeError
+      If not exactly one of leg and throat is given, or a pitch without a length.
+  ValueError
+      If no edges are selected, or for pieces as `fillet_weld`.
+Examples:
+  >>> import structcad as sc
+  >>> m = sc.Model(L=200.0)
+  >>> sheets = m.rect(m["L"], 80).fragment(m.rect(m["L"], 60, origin=(0, 40, 0), normal=(0, 1, 0)))
+  >>> line = sheets.weld_line(lambda e: len(e.faces) > 2, throat=4)
+  >>> print(round(line.length, 6), round(float(line.info["welds"][0]["area"]), 6), line.measure()["d_measure"][0].round(6))
+  200.0 800.0 1.0
 
 ### Shape.rib(profile, thickness, direction)
 Add a rib between a profile and the body.
@@ -2776,7 +3012,7 @@ Returns:
       - "unsewn edge": free edges of sheets that lie on each other without being joined (their distance);
       - "tiny edge" (length), "tiny face" (extent), "sliver face" (mean width);
       - "vertex off its edge", "edge off its face", "open outline" (the largest gap);
-      - "outline crosses itself", "faces cross" (the remaining distance at the point; solids that only touch each other do not cross); "no triangulation": the outline cannot be filled;
+      - "outline crosses itself", "faces cross" (the remaining distance at the point; solids that only touch each other do not cross); "faces touch": two faces of sheets touch along a line or in a point without a common edge, also after `Model.fragment`, and a mesh is not joined there; "no triangulation": the outline cannot be filled;
         "loose outline": a hole of a face that is not inside of it, or inside another hole.
 Examples:
   >>> import structcad as sc
