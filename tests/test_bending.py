@@ -131,3 +131,13 @@ def test_what_cannot_be_bent_is_refused():
         m.box(20, 10, 8).fillet(2, lambda e: abs(e.tangent[2]) > .9).shell(.5, open=lambda f: abs(f.normal[2]) > .9).unfold()
     with pytest.raises(ValueError, match="overlap"):
         m.polygon([(0, 0, 0), (100, 0, 0), (100, 40, 0), (50, 40, 0), (50, 100, 0), (0, 100, 0)]).extrude((0, 0, 2)).flange("end", 20, 2, gap=.5).unfold()
+
+
+def test_thickened_sheet_with_mitred_bends_has_a_blank():
+    """The cut faces in the bends of closed corners are ruled surfaces; asking whether they continue the sheet smoothly was an error."""
+    m = sc.Model(t=1.2, k=.42)
+    s = m.rect(100, 60).flange(None, 20, 3 + m["t"] / 2, gap=1.8)
+    u, w = s.thicken(m["t"]).unfold(m["k"]), s.unfold()
+    assert not u.check() and len(u.edges_with("bend")) == 4
+    # each side of the blank is shorter than that of the middle by the two bends of a quarter turn
+    assert np.allclose(np.subtract(*w.bbox[::-1])[:2] - np.subtract(*u.bbox[::-1])[:2], math.pi * (.5 - .42) * 1.2, atol=1e-9)

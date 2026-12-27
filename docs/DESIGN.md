@@ -952,7 +952,7 @@ tangent faces are faint and seams are left out, by the angle between the normals
 without a display, which needs system packages. matplotlib only writes text and legends.
 
 The showcase notebooks (`notebooks/show_*.ipynb`) draw all their pictures with it, and `doc/gallery.py` takes those of the gallery page from the stored outputs, so
-page and notebook cannot differ. Their solvers are `solid_fem.py` and `shell_fem.py`, which give exact derivatives with respect to all nodes.
+page and notebook cannot differ. Their solvers are `solid_fem.py`, `shell_fem.py` and `plane_fem.py`, which give exact derivatives with respect to all nodes.
 
 ## Blends at shared faces, drafts of blended walls, joints that are not smooth
 - **Shared faces** (`src/shared.cpp`): used where the solids cannot be blended on their own. All solids that hang together are fused, the union is blended, and the result is divided. A convex

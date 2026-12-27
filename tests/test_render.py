@@ -78,3 +78,11 @@ def test_refused():
     pytest.importorskip("PIL")
     with pytest.raises(ValueError, match="cannot be transparent"):
         Scene(background=None).add(box).render(60).export("x.jpg")
+
+
+@pytest.mark.parametrize("perspective", [2.5, 6])
+def test_ground_in_perspective_stays_below_a_thin_plate(perspective):
+    """The corners of the ground behind the eye have no picture; taken along, they lifted the ground over what stood on it."""
+    plate = sc.Model().box(300, 190, 1.2)
+    seen = [reddish(Scene(view=(35, -125), ground=g, perspective=perspective).add(plate, RED).render(300, 220, quality=0.3)).sum() for g in (False, True)]
+    assert seen[0] > 10000 and abs(seen[1] / seen[0] - 1) < 0.01
