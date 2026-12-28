@@ -24,10 +24,11 @@ import structcad as sc  # noqa: E402
 
 E = 1e-4                                                    # the cloud keeps this distance from the edges, where inside and outside are not defined
 H = .3                                                      # spacing of the cloud; the parts have 20 to 40
-# Requests that had a wrong result without a message, or a cut joint that only looked wrong (1100327, 1100928, 1101899, 1102502, 1103495, 1104019, 1100114, 1100490, 1101108, 1101362). They must be right or refused; 1105747 and 1402911 are still wrong: a pointed joint fills a part of a pocket that it does not reach.
+# Requests that had a wrong result without a message, or a cut joint that only looked wrong (1100327, 1100928, 1101899, 1102502, 1103495, 1104019, 1100114, 1100490, 1101108, 1101362). They must be right or refused. 1600652, 1601784 and 1601864 had a right body, whose distances() or contains() was wrong; 1600335, 1600437 and 1601513 only looked wrong.
 KNOWN = [970099, 970583, 1000086, 1000097, 1000108, 1100010, 1100037, 1100096, 1100327, 1100452, 1100550, 1100765, 1100831, 1100928, 1100936, 1101116, 1101148, 1101836, 1101899, 1102126, 1102232, 1102339, 1102402, 1102502,
          1103179, 1103249, 1103490, 1103495, 1103685, 1104019, 1104207, 1104381, 1104921, 1100114, 1100490, 1101108, 1101362, 1101012,
-         1104105, 1104593, 1105473, 1105554, 1105627, 1105662, 1105747, 1100199, 1101189, 1105438, 1201973, 1200306, 1203125, 1205973, 1301795, 1402911]
+         1104105, 1104593, 1105473, 1105554, 1105627, 1105662, 1105747, 1100199, 1101189, 1105438, 1201973, 1200306, 1203125, 1205973, 1301795, 1402911,
+         1600652, 1601784, 1601864, 1600335, 1600437, 1601513]
 DEEP = next((int(x[7:]) for x in sys.argv if x.startswith("--deep=")), 0)
 
 
@@ -264,7 +265,7 @@ class Rule:
                 if D > t + e and not (self.sharp and (len(around) > 1 or tip)):
                     continue
                 if D > t + e and any(near[k, keys.index(q)] < D - e - self.near_too for q in around if q in self.trees and self.t[q] > 0):
-                    doubt = doubt or sum(f[q] < self.t[q] for q in around) > 1     # another face of this corner is nearer: x is not beyond p, but perhaps beyond the edge elsewhere
+                    doubt = doubt or sum(f[q] < self.t[q] for q in around) > 1 or f[i] < self.t[i] and any(self.t[q] == 0 and f[q] > 0 for q in around)     # another face of this corner is nearer: x is not beyond p, but perhaps beyond the edge elsewhere
                     continue
                 if blocked[a]:
                     doubt = doubt or D < t + e
@@ -299,6 +300,9 @@ class Rule:
                     if len(meets) < 2 and not tip:
                         continue
                     w = max(v[q] for q in meets)
+                    if any(self.t[q] == 0 and f[q] > 0 for q in meets) and all(f[q] < self.t[q] for q in meets if self.t[q] > 0):
+                        say.add(None)                       # over an open face: the layer of a sloping wall that stands on it ends at the normals of the edge, or goes on down to the open plane
+                        continue
                     if abs(w) < 5e-2 or not all(f[q] > .2 * D for q in meets):
                         say.add(None if w < 5e-2 or len(meets) > 2 and sum(v[q] < 0 for q in meets) > 1 else False)     # the third surface may only be near
                     else:
@@ -307,7 +311,7 @@ class Rule:
                     doubt = True
                 elif True in say:
                     # at a corner near by, the moved surface of the third face may cut the joint off, as three moved planes that meet, or the joint may go on beside it
-                    cut = any(self.t[q] > 0 and z * h > self.t[q] and z * b < 0 and self.trees[q].query(p)[0] < D for q, h, b in zip(keys, height[k, keys], below[a, keys]) if q not in around)
+                    cut = any(self.t[q] > 0 and z * h > self.t[q] and z * b < 0 and self.trees[q].query(p)[0] < D + H for q, h, b in zip(keys, height[k, keys], below[a, keys]) if q not in around)
                     yes, doubt = yes or D <= 6 * t and not cut, True    # a longer joint, as the tip of a slender cone, is right, and so is one that is cut off
             r[k] = 1 if yes else -1 if doubt else 0
         return r

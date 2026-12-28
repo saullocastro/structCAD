@@ -58,3 +58,42 @@ def test_fill_says_what_many_corners_exclude():
         s.fill_hole(continuity=2)
     with pytest.raises(ValueError, match="inner points are possible for at most 11 corners"):
         m.fill(many_sides(m, 12, .5), points=[(0, 0, .1)])
+
+
+def test_nearest_place_on_a_pipe_with_a_sharp_bend():
+    """The search for the nearest place gave up after 4000 steps, without a word: 13 to 22 instead of 1, with the wrong sign, and 20 times slower."""
+    m = sc.Model()
+    s = m.box(19.073, 30.516, 14.56) + m.cone(1.923, 0, 11.608, origin=(10.994, 14.525, 14.56)) + m.cylinder(3.243, 16.3, origin=(1.015, 8.535, 8.301), axis=(1, 0, 0)) - m.box(12, 108, 92, origin=(10.768, -9, 7.347))
+    t = 2.7075
+    r = s.offset(t, joints="round")
+    X = np.random.default_rng(3).uniform(r.bbox[0] - 1, r.bbox[1] + 1, (300, 3))
+    old, new = (np.asarray(q.distances(X).value).ravel() for q in (s, r))
+    out = old > t                                           # outside of the body the distances differ by t exactly: the nearest place of the given part is t farther
+    assert out.sum() > 50 and np.abs(new[out] - old[out] + t).max() < 1e-7
+    assert (new[~out] < 1e-9).all()
+
+
+def test_side_of_a_place_next_to_a_ring_through_its_axis():
+    """Rim of radius 3 with a round joint of 3.01: the nearest place is where the ring meets its own axis, which has no normal; `contains` said outside."""
+    m = sc.Model()
+    s = m.cylinder(8.923, 10.5, origin=(4.4, 6.3, 0)) - m.cylinder(3, 60, origin=(0, 0, -20))
+    r = s.offset(3.01, joints="round")
+    X = np.array([(x, y, z) for x in (0., .4, 1.) for y in (.2, 1.) for z in np.linspace(-1, 11, 35)])
+    d = np.asarray(s.distances(X).value).ravel()
+    q = np.asarray(r.distances(X).value).ravel()
+    for x, a, b in zip(X, d, q):
+        if abs(a - 3.01) > 1e-3:
+            assert (r.contains(tuple(x)) > 0) == (a < 3.01) == (b < 0), x
+
+
+def test_offset_does_not_fill_a_pocket():
+    """Both walls of the pocket vanished and its corner was filled, 2.3 from any place that the offset reaches. Right or refused, but not that."""
+    m = sc.Model()
+    s = m.cone(11.784, 8.371, 12.882, origin=(15.232, 13.246, 0)) - m.cylinder(3.875, 90, origin=(12.337, 12.792, -27.118)) - m.cylinder(4.154, 90, origin=(23.613, 16.097, -27.118), axis=(-.123, -.147, 1)) \
+        - m.box(7.705, 6.254, 90, origin=(12.091, 6.96, 3.167))
+    try:
+        r = s.offset(1.3013)
+    except ValueError as e:
+        assert "do not close near (" in str(e)
+        return
+    assert r.contains((14.328, 8.302, 6.539)) < 0
