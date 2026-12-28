@@ -1030,6 +1030,27 @@ WELDS = dict(fillet=(4.0, _poly((0, 0), (0, 1), (1, 0))), square=(2.0, _poly((0.
              j=(3.0, _poly((0.1, 0), (0.1, 1)), _ring(0.1, 1.0, 0.6, -math.pi / 2, 0)), plug=(4.0, _poly((0, 0), (0, 0.6), (1, 0.6), (1, 0))), spot=(4.0, _ring(0.5, 0.5, 0.5)))
 
 
+def _punched(s):
+    """Round holes of a sheet: ``(edges, axis, diameter)``, the diameter rounded to compare it."""
+    size, count, found = float(np.linalg.norm(np.subtract(*s.bbox))), {}, []
+    for f in s.faces:
+        for e in f.edges:
+            count.setdefault(e.index, []).append(e)
+    for e in (q[0] for q in count.values() if len(q) == 1 and q[0].type == "circle"):
+        c, r, n = circle(e)
+        c, r, n = np.array([_val(x) for x in c]), _val(r), np.array([_val(x) for x in n])
+        n = n / np.linalg.norm(n)
+        for g in found:
+            if np.linalg.norm(g[1] - c) < 1e-7 * size and abs(g[2] - r) < 1e-7 * size and abs(abs(g[3] @ n) - 1) < 1e-9:
+                g[0].append(e)
+                break
+        else:
+            found.append(([e], c, r, n))
+    # a full circle, and the material begins at it: the rim of a round disk has material in the middle
+    return [(E, n, float(f"{2 * r:.9g}")) for E, c, r, n in found
+            if abs(sum(e.length for e in E) - 2 * math.pi * r) < 1e-6 * r and s.distance(s.model.point(tuple(c))).value > r * (1 - 1e-6)]
+
+
 class View:
     """One view on a sheet, made by :class:`Drawing`.
 
@@ -1699,13 +1720,15 @@ class View:
     def holes(self, tol=None, skip=None):
         """Callouts for all round holes that are seen along their axis, one for each kind.
 
+        Holes of a sheet without thickness, such as a blank of :meth:`structcad.api.Shape.unfold`, get their number and diameter.
+
         Parameters
         ----------
         tol : float, tuple or str, optional
             Tolerance of the diameters, see :meth:`linear`.
         skip : callable, str or list, optional
             Holes that get no callout, are not counted and give no warning: a rule for a :class:`structcad.features.Hole`, the tag of
-            one of their faces, or a list of holes, circular edges and faces.
+            one of their faces, or a list of holes, circular edges and faces. In a sheet the rule is asked for a circular :class:`structcad.api.Edge`, and tags are those of edges.
 
         Returns
         -------
@@ -1746,7 +1769,15 @@ class View:
             return any(x is h or isinstance(x, Hole) and {f.index for q in x.steps for f in q.faces} == {f.index for f in faces} or isinstance(x, (Edge, Face)) and (isinstance(x, Face), x.index) in own for x in skip)
         for i, (s, _, M) in enumerate(self._whole):
             seen, sees = [], M[:3, :3].T @ self.projection.frame[3]
-            every = holes(s) if s._b.n_solids else []
+            if not s._b.n_solids:
+                every = [h for h in _punched(s) if abs(abs(h[1] @ sees) - 1) < 1e-9]
+                keep = [h for h in every if not (skip is not None and (skip(h[0][0]) if callable(skip) else any(skip in e.tags if isinstance(skip, str) else any(isinstance(x, Edge) and x.index == e.index for x in skip) for e in h[0])))]
+                none = none and len(keep) == len(every)
+                for d in dict.fromkeys(h[2] for h in keep):
+                    same = [h for h in keep if h[2] == d]
+                    out.append(self.diameter((i, same[0][0][0]), text=("" if len(same) == 1 else f"{len(same)}\xd7 ") + "\xd8{}", tol=tol))
+                continue
+            every = holes(s)
             keep = [h for h in every if not left_out(h)]
             none = none and len(keep) == len(every)
             for h in keep:

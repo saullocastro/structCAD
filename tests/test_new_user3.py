@@ -111,3 +111,22 @@ def test_material_directions_of_some_faces():
     assert np.allclose(e[flat, 0], (1, 0, 0)) and np.isnan(e[~flat]).all() and (~flat).any()
     with pytest.raises(KeyError):
         material_directions(M, (1, 0, 0), on="skn")
+
+
+def test_callouts_of_a_blank():
+    """Sheet metal: the drawing of a blank had no callouts for its holes, without a word."""
+    m = sc.Model(d=8.0)
+    p = m.box(80, 50, 2).flange("zmax & xmax", 30, 3, inside=True)
+    for x in (15, 45):
+        p = p.hole(m["d"] / 2, (x, 25, 2))
+    b = p.hole(3, (30, 10, 2)).unfold(0.42)
+    c = sc.Drawing(b).view("top").holes(tol=0.1)
+    assert sorted(q.text for q in c) == ["2\xd7 \xd88 \xb10.1", "\xd86 \xb10.1"]
+    assert max(q.gradient[0] for q in c) == pytest.approx(1, abs=1e-12)
+    v = sc.Drawing(b).view("top")
+    assert [q.text for q in v.holes(skip=lambda e: e.length < 10)] == ["2\xd7 \xd88"]
+    assert sc.Drawing(b).view("front").holes() == []
+    ring = m.disk(20) - m.disk(5, (3, 0, 0))                                             # the rim is no hole
+    split = ring.fragment(m.line((3, -19, 0), (3, -5, 0)), m.line((3, 5, 0), (3, 19, 0)))       # bend lines that end at the hole
+    for s in (ring, split):
+        assert [q.text for q in sc.Drawing(s).view("top").holes()] == ["\xd810"]
