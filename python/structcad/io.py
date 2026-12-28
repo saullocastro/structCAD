@@ -709,11 +709,26 @@ def _tag_sets(mesh):
     return T
 
 
+def _element_sets(mesh):
+    """Numbers in the file, from 0, of the elements that belong to every tag of the meshed entities, or to every solid if there are several."""
+    from .structural import mesh_sets
+    start, n = {}, 0
+    for t, c in mesh.cells.items():
+        start[t] = n
+        n += len(c)
+    dim = 3 if mesh.solid_cells else 2 if mesh.surface_cells else 1
+    sets = {k: s for k, s in mesh_sets(mesh).items() if s["dim"] == dim and _names([k])}
+    if dim == 3 and len(sets) == 1:                                       # one solid: E_<TYPE> says the same
+        sets = {}
+    return {k: np.sort(np.concatenate([start[t] + i for t, i in s["elements"].items()])) for k, s in sets.items()}, n
+
+
 def write_inp(mesh, path, types=None, sets=True):
     """Write a mesh as input of Abaqus.
 
     Every tag gives a node set with its name, and every type of element an element set ``E_<TYPE>``. All nodes are in the set
-    ``NALL``.
+    ``NALL``. The tags of the faces of a sheet, and of the edges of a wire, give element sets too, with the same name, for the sections. Several solids have the element sets
+    ``part:0``, ``part:1``, ... in the order of ``shape.solids``.
 
     Parameters
     ----------
@@ -725,7 +740,7 @@ def write_inp(mesh, path, types=None, sets=True):
         Element names that replace the default ones, e.g. ``{"quad4": "S4"}``. The defaults are B31, B32, S3, STRI65, S4R, S8R,
         S9R5, C3D4, C3D10, C3D8R, C3D20R, C3D6, C3D15 and C3D5; Abaqus has no pyramid with 13 nodes, so these are refused.
     sets : bool, optional
-        If False, no node sets of tags are written. True by default.
+        If False, no sets of tags and solids are written. True by default.
 
     Raises
     ------
@@ -755,6 +770,9 @@ def write_inp(mesh, path, types=None, sets=True):
             if len(n):
                 f.write(f"*NSET, NSET={name}\n")
                 f.writelines(", ".join(map(str, n[i:i + 12])) + "\n" for i in range(0, len(n), 12))
+        for name, n in _element_sets(mesh)[0].items() if sets else ():
+            f.write(f"*ELSET, ELSET={name}\n")
+            f.writelines(", ".join(map(str, n[i:i + 12] + 1)) + "\n" for i in range(0, len(n), 12))
 
 
 def write_bdf(mesh, path, pid=1):
@@ -766,13 +784,16 @@ def write_bdf(mesh, path, pid=1):
         Mesh; the elements of the highest dimension are written.
     path : str or path-like
         File.
-    pid : int, optional
-        Property number of all elements, 1 by default. The property itself is not written.
+    pid : int or dict, optional
+        Property number of all elements, 1 by default, or ``{tag: number}`` for the faces of a sheet and the edges of a wire, ``{"part:0": number}`` for solids. The first tag of the dict
+        that an element has counts. The properties themselves are not written.
 
     Raises
     ------
     ValueError
-        For ``line3`` and ``quad9`` elements, which have no counterpart here. Nothing is written then.
+        For ``line3`` and ``quad9`` elements, which have no counterpart here, or if an element has none of the tags in `pid`. Nothing is written then.
+    KeyError
+        If no element has a tag given in `pid`.
 
     See Also
     --------
@@ -782,13 +803,38 @@ def write_bdf(mesh, path, pid=1):
     -----
     Nodes are written as GRID in the large field format, elements as CBAR, CTRIA3, CTRIA6, CQUAD4, CQUAD8, CTETRA, CHEXA and
     CPENTA in the small field format. The mid-side nodes of hexahedra and wedges are put into the order of Nastran. Tags are not
-    written.
+    written, but choose the property numbers.
+
+    Examples
+    --------
+    >>> import structcad as sc, os, tempfile
+    >>> m = sc.Model()
+    >>> tee = m.rect(4, 2).tag("skin").fragment(m.rect(4, 1, origin=(0, 1, 0), normal=(0, -1, 0)).tag("web"))
+    >>> with tempfile.TemporaryDirectory() as d:
+    ...     path = os.path.join(d, "tee.bdf")
+    ...     tee.mesh(1.0, element="quad").export(path, pid={"skin": 1, "web": 2})
+    ...     with open(path) as f:
+    ...         rows = [line.split() for line in f if line.startswith("CQUAD4")]
+    >>> [sum(r[2] == k for r in rows) for k in ("1", "2")]
+    [8, 4]
     """
     nm = {"line2": "CBAR", "tri3": "CTRIA3", "tri6": "CTRIA6", "quad4": "CQUAD4", "quad8": "CQUAD8", "tet4": "CTETRA", "tet10": "CTETRA",
           "hex8": "CHEXA", "hex20": "CHEXA", "wedge6": "CPENTA", "wedge15": "CPENTA", "pyramid5": "CPYRAM", "pyramid13": "CPYRAM"}
     pm = {"hex20": [*range(12), 16, 17, 18, 19, 12, 13, 14, 15], "wedge15": [*range(9), 12, 13, 14, 9, 10, 11]}
     _known("Nastran", mesh, nm)
     u, r = _used(mesh)
+    own = None
+    if isinstance(pid, dict):
+        S, n = _element_sets(mesh)
+        if not S and len(mesh.shape.solids) == 1:
+            S = {"part:0": np.arange(n)}
+        own = np.zeros(n, int)
+        for t, q in reversed(pid.items()):
+            if t not in S:
+                raise KeyError(f"pid: no element has the tag {t!r}; there are {', '.join(map(repr, sorted(S))) or 'none'}")
+            own[S[t]] = q
+        if not own.all():
+            raise ValueError(f"pid: {(own == 0).sum()} of {n} elements have none of the tags {', '.join(map(repr, pid))}")
 
     def num(x):
         s = "%.9E" % x
@@ -802,7 +848,7 @@ def write_bdf(mesh, path, pid=1):
         for t, c in mesh.cells.items():
             for row in (r[c] + 1)[:, pm.get(t, slice(None))]:
                 k += 1
-                w = [k, pid, *row] + (["0.", "0.", "1."] if t == "line2" else [])
+                w = [k, pid if own is None else own[k - 1], *row] + (["0.", "0.", "1."] if t == "line2" else [])
                 L = [w[i:i + 8] for i in range(0, len(w), 8)]
                 f.write(f"{nm[t]:<8}" + "\n        ".join("".join(f"{q:>8}" for q in l) for l in L) + "\n")
         f.write("ENDDATA\n")

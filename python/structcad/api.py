@@ -3537,7 +3537,8 @@ class Shape:
         ----------
         edges : callable, str or list of Edge, optional
             Lines of the root, where the surfaces of two parts meet in an inner corner. A rule is asked for the edges of the parts joined to one solid; outer edges are left out.
-            Default: all inner corners.
+            An inner corner within one part, as in a tube, is not a root.
+            Default: all inner corners between two parts.
         leg : float or Expr, optional
             Leg :math:`z`, along each of the two surfaces.
         throat : float or Expr, optional
@@ -3560,7 +3561,7 @@ class Shape:
         TypeError
             If not exactly one of leg and throat is given, or a pitch without a length.
         ValueError
-            If there is no inner corner, the angle between the surfaces changes along the edge and the throat is given, pieces are asked for on an edge that is neither a line nor a circle,
+            If there is no inner corner between two parts, the angle between the surfaces changes along the edge and the throat is given, pieces are asked for on an edge that is neither a line nor a circle,
             a piece is too long, the leg is too large for a face, or the seam runs into another part.
         RuntimeError
             If the bead does not fit on the faces, as :meth:`chamfer`.
@@ -8740,6 +8741,18 @@ class Model:
             d = size / (2 * sqrt(q))
             return self.cylinder(sqrt(_dot(w, w)), size, origin=tuple(x + y - d * z for x, y, z in zip(o, w, n)), axis=n)._b
         return self.cylinder(size, size, origin=o, axis=n if _dot(far[k], face.normal) > 0 else tuple(-c for c in n))._b
+
+    def _across_(self, s, ks, n, size):
+        """Body on one side of the plane through the edges ks of n edges, where one piece of a sweep goes over into the next (mesh.swept_parts)."""
+        if len(s.edges) != n:
+            raise ValueError(f"swept_parts: the shape has {len(s.edges)} edges for these parameters instead of {n}: divide it again")
+        at = [(s.edges[k], f) for k in ks for f in (0.0, 0.37, 1.0)]
+        V = [e.point_at(f) for e, f in at]
+        j = max(range(len(V)), key=lambda i: _dot(_vsub(V[i], V[0]), _vsub(V[i], V[0])))
+        far = [_cross(_vsub(V[j], V[0]), _vsub(v, V[0])) for v in V]
+        k = max(range(len(V)), key=lambda i: _dot(far[i], far[i]))
+        o, a, b = (at[i][0].expr_at(at[i][1]) for i in (0, j, k))
+        return self.cylinder(size, size, origin=o, axis=_cross(_vsub(a, o), _vsub(b, o)))._b
 
     def _section_(self, s, p, n):
         t, k = self._plane(s, p, n, "section")

@@ -32,6 +32,32 @@ def _picked(edges, rule, points, size):
     return [e for e in edges if np.linalg.norm(P - e.midpoint, axis=1).min() < 1e-6 * size]
 
 
+def _own_corner(parts, e, size):
+    """Is the edge of the joined parts an inner corner of one part alone? Then an edge of that part, an inner one too, runs through its middle and one further point."""
+    P = [np.array(e.point_at(f)) for f in (0.5, 0.31)]
+    for s in parts:
+        lo, hi = s.bbox
+        if (P[0] < np.array(lo) - 1e-6 * size).any() or (P[0] > np.array(hi) + 1e-6 * size).any():
+            continue
+        if all(any(o.concave and _on_edge(o, x, size) for o in s.edges) for x in P):
+            return True
+    return False
+
+
+def _on_edge(e, x, size):
+    a, b = np.array(e.point_at(0.0)), np.array(e.point_at(1.0))
+    if e.type == "line":
+        d = b - a
+        t = min(1.0, max(0.0, (x - a) @ d / (d @ d)))
+        return np.linalg.norm(a + t * d - x) < 1e-6 * size
+    lo, hi = 0.0, 1.0                                                     # the nearest point in smaller and smaller intervals
+    for _ in range(12):
+        t = np.linspace(lo, hi, 17)
+        k = np.linalg.norm(np.array([e.point_at(q) for q in t]) - x, axis=1).argmin()
+        lo, hi = t[max(k - 1, 0)], t[min(k + 1, 16)]
+    return np.linalg.norm(np.array(e.point_at((lo + hi) / 2)) - x) < 1e-6 * size
+
+
 def _normal(m, s, f, e):
     """Outward normal of a face at the middle of an edge, as an expression, or None if it turns along the edge against the face in a way that is not known."""
     if f.type == "plane":
@@ -314,7 +340,11 @@ def fillet_weld(m, s, edges, leg, throat, length, pitch, at):
     whole = m.fuse(parts) if len(parts) > 1 else s
     size = np.linalg.norm(np.subtract(*whole.bbox))
     found = _picked(whole.edges, edges, points, size)
-    sel = [e for e in found if e.concave]
+    inner = [e for e in found if e.concave]
+    sel = [e for e in inner if not _own_corner(parts, e, size)]           # the inner corner of a tube or an angle joins nothing
+    if inner and not sel:
+        raise ValueError(f"fillet_weld(): every inner corner that is selected, such as the one at {_near(inner[0].midpoint)}, lies within one part, and a seam joins two. "
+                         "Keep the parts together with collect() or fragment(), not with a union")
     if not sel:
         raise ValueError("fillet_weld(): none of the edges is an inner corner between two faces: " + (f"{len(found)} edges are selected, all of them outer or flat ones" if found else "no edges are selected")
                          + ". Parts that do not touch have no such edge")

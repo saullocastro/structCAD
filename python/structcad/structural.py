@@ -1480,7 +1480,7 @@ def nodal_loads(mesh, on=None, pressure=None, force=None, lumped=False, derivati
     return F, (_np.stack(dF, -1) if dF else _np.zeros(F.shape + (0,)))
 
 
-def material_directions(mesh, along, angle=0.0):
+def material_directions(mesh, along, angle=0.0, on=None):
     r"""Material axes of the shell elements, at their centres.
 
     See :doc:`/structural`.
@@ -1494,6 +1494,9 @@ def material_directions(mesh, along, angle=0.0):
         direction of the surface of the face, e.g. ``"u"`` around and ``"v"`` along the axis of a cylinder.
     angle : float, optional
         Angle in radians by which axis 1 is turned from the reference direction about the normal of the element. 0 by default.
+    on : Face, str or list, optional
+        Faces, or tags of them, that need directions, for example the skin of a wing without its ribs, to which the span is normal. The elements of the others get NaN.
+        By default all faces.
 
     Returns
     -------
@@ -1505,6 +1508,8 @@ def material_directions(mesh, along, angle=0.0):
     ------
     ValueError
         If the reference direction is normal to an element, is zero, or is not known.
+    KeyError
+        If no face has the tag `on`.
 
     See Also
     --------
@@ -1550,12 +1555,16 @@ def material_directions(mesh, along, angle=0.0):
         along = _np.array([_val(c) for c in along])
         if along.shape != (3,) or not _np.linalg.norm(along) > 0:
             raise ValueError("the reference direction must be a vector that is not zero")
+    wanted = None if on is None else {f.index for f in _entities(mesh, on) if isinstance(f, Face)}
     out = {}
     for cells in (mesh._t, mesh._q):
         for f, c in cells.items():
             name = mesh._name(2, c)
             centre = _np.array([[1 / 3, 1 / 3]]) if name[0] == "t" else _np.zeros((1, 2))
             N, dN = _shape_functions(name, centre)
+            if wanted is not None and f not in wanted:
+                out.setdefault(name, []).append(_np.full((len(c), 3, 3), _np.nan))
+                continue
             X = mesh.nodes[c]
             x = _np.einsum("n,eni->ei", N[0], X)
             J = _np.einsum("nk,eni->eik", dN[0], X)
@@ -1576,7 +1585,7 @@ def material_directions(mesh, along, angle=0.0):
             e1 = v - (v * n).sum(1)[:, None] * n
             h = _np.linalg.norm(e1, axis=1)
             if (h < 1e-6 * size).any():
-                raise ValueError(f"the reference direction is normal to an element of face {f} at ({', '.join(f'{q:.6g}' for q in x[(h / size).argmin()])})")
+                raise ValueError(f"the reference direction is normal to an element of face {f} at ({', '.join(f'{q:.6g}' for q in x[(h / size).argmin()])}); `on` limits the directions to some faces")
             e1 = e1 / h[:, None]
             e1 = _math.cos(angle) * e1 + _math.sin(angle) * _np.cross(n, e1)
             out.setdefault(name, []).append(_np.stack([e1, _np.cross(n, e1), n], 1))
