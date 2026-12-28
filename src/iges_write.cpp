@@ -58,9 +58,10 @@ struct IgesText {
   static bool planar(const std::vector<V3> &P, double size, V3 &n) {
     if (P.size() > 3) { const V3 *a = &P[0], *b = a; for (auto &p : P) if (norm(p - *a) > norm(*b - *a)) b = &p; const V3 e = *b - *a; V3 w; for (auto &p : P) { const V3 q = cross(e, p - *a); if (dot(q, q) > dot(w, w)) w = q; }
       if (const double l = norm(w); l > 1e-6 * dot(e, e)) for (auto &p : P) if (std::fabs(dot(w, p - *a)) > 1e-8 * size * l) return false; }
-    V3 c; for (auto &p : P) c += p; c = c / double(P.size()); Points q({(py::ssize_t)P.size(), (py::ssize_t)3}); auto x = q.mutable_unchecked<2>(); for (size_t i = 0; i < P.size(); i++) for (int k = 0; k < 3; k++) x(i, k) = P[i][k] - c[k];
-    const auto r = py::module_::import("numpy").attr("linalg").attr("svd")(q, py::arg("full_matrices") = true).cast<py::tuple>(); const auto s = r[1].cast<Points>(), V = r[2].cast<Points>(); if (s.size() == 3 && !(s.at(2) < 1e-12 * size)) return false;
-    n = V3(V.at(2, 0), V.at(2, 1), V.at(2, 2)); return true; }
+    // Plane of the least squares: the heights over the plane of the largest triangle at the centre, less their linear part. As much as the smallest singular value says, without numpy.
+    V3 c; for (auto &p : P) c += p; c = c / double(P.size()); V3 x, z; double far = 0; for (auto &p : P) if (const V3 d = p - c; dot(d, d) > far) far = dot(d, d), x = d; if (!(far > 0)) return false; x = unit(x); double wide = 0; for (auto &p : P) if (const V3 w = cross(x, p - c); dot(w, w) > wide) wide = dot(w, w), z = w;
+    if (!(wide > 1e-24 * size * size)) z = cross(x, std::fabs(x.x) < 0.6 ? V3(1, 0, 0) : V3(0, 1, 0)); z = unit(z); const V3 y = cross(z, x); double aa = 0, ab = 0, bb = 0, ah = 0, bh = 0; for (auto &p : P) { const V3 d = p - c; const double a = dot(d, x), b = dot(d, y), h = dot(d, z); aa += a * a; ab += a * b; bb += b * b; ah += a * h; bh += b * h; }
+    const double D = aa * bb - ab * ab; double a = 0, b = 0; if (D > 1e-24 * aa * aa) a = (ah * bb - bh * ab) / D, b = (bh * aa - ah * ab) / D; n = unit(z - x * a - y * b); double left = 0; for (auto &p : P) left += std::pow(dot(p - c, n), 2); return std::sqrt(left) < 1e-12 * size; }
   int spline(int p, const std::vector<double> &K, const std::vector<V3> &P, const std::vector<double> &w, const char *status, bool flat) {
     if (P.empty() || K.size() != P.size() + p + 1 || (!w.empty() && w.size() != P.size())) throw std::invalid_argument("IGES: numbers of knots, points and weights do not fit");
     V3 lo = P[0], hi = lo, n; for (auto &q : P) for (int k = 0; k < 3; k++) lo[k] = std::min(lo[k], q[k]), hi[k] = std::max(hi[k], q[k]); const double size = norm(hi - lo); bool plane = flat; if (flat) n = V3(0, 0, 1); else plane = planar(P, size, n);
@@ -88,7 +89,7 @@ struct IgesText {
 
   // global section, directory and parameter section with their numbers of lines
   py::tuple sections(const py::list &global) const {
-    std::string G, D, P; int p = 0, d = 1; const int g = lines(G, fields(global), 72, [&, k = 0]() mutable { G += 'G'; right(G, ++k, 7); G += '\n'; });
+    std::string G, D, P; { size_t n = 0; for (auto &e : ents) n += e.par.size(); P.reserve(24 * n + 80 * ents.size()); D.reserve(162 * ents.size() + 1); } int p = 0, d = 1; const int g = lines(G, fields(global), 72, [&, k = 0]() mutable { G += 'G'; right(G, ++k, 7); G += '\n'; });
     for (auto &e : ents) { const int first = p + 1; const Field type = (long long)e.t; const int n = lines(P, e.par, 64, [&] { right(P, d, 8); P += 'P'; right(P, ++p, 7); P += '\n'; }, &type);
       for (int k : {e.t, first, 0, 0, e.level, 0, e.m, 0}) right(D, k, 8); D += e.status + 'D'; right(D, d, 7); D += '\n';
       for (int k : {e.t, 0, e.color, n, e.form}) right(D, k, 8); D.append(16 + 8 - std::min<size_t>(8, e.label.size()), ' '); D += e.label; right(D, 0, 8); D += 'D'; right(D, d + 1, 7); D += '\n'; d += 2; }

@@ -72,13 +72,16 @@ struct Meet {
   Model &m; int id; const Edge &e; const Surf<double> &A, &B; double size; V2 g[2]; bool have = false; struct Tangent { V2 c; V3 Y, u, v; V2 at(const V3 &X) const { const V3 h = X - Y; const double uu = dot(u, u), uv = dot(u, v), vv = dot(v, v), p = dot(h, u), q = dot(h, v), z = uu * vv - uv * uv; return {c.u + (p * vv - q * uv) / z, c.v + (q * uu - p * uv) / z}; } } last[2]; bool known = false;      // last: tangent planes at the last point found
   Meet(Model &m_, int i) : m(m_), id(i), e(m_.E[i]), A(m_.ev().surf(e.s1)), B(m_.ev().surf(e.s2)), size(std::max({e.len, norm(m_.V[e.v0].x), norm(m_.V[e.v1].x)})) { for (auto *s : {&A, &B}) if (s->type != ST::Plane && s->type != ST::Nurbs) size = std::max(size, norm(s->o)); V3 n; double d; for (int i = 0; i < 2; i++) chart[i] = !upright(i ? B : A, e.poly[e.poly.size() / 2], n, d); }
   struct Feet { double t; V2 c[2]; }; std::vector<Feet> feet; double bend = 0; bool chart[2] = {true, true};      // places in both charts of points of the edge, by a parameter; bend: largest error after a step over the square of the one before; chart: false if the normal at a point needs no place
+  mutable int window = -1; mutable double over[6];      // over: weights of the polynomial through the places from this one on, without the factors that depend on t
   void keep(double t) {
+    window = -1;
     auto i = std::lower_bound(feet.begin(), feet.end(), t, [](const Feet &a, double b) { return a.t < b; }); if (i != feet.begin() && (i == feet.end() || t - (i - 1)->t < i->t - t)) --i; const Feet f{t, {g[0], g[1]}};      // i: the nearest one
     if (i != feet.end() && std::fabs(i->t - t) < 1e-3) *i = f; else feet.insert(i != feet.end() && i->t < t ? i + 1 : i, f); }      // a polynomial through two places side by side magnifies their errors
   // The places at t from six neighbours, by the polynomial through them. False if there are too few.
   bool foresee(double t, V2 *c) const {
     const int n = (int)feet.size(), w = 6; if (n < w) return false; const int i = int(std::lower_bound(feet.begin(), feet.end(), t, [](const Feet &a, double b) { return a.t < b; }) - feet.begin()), a = std::min(n - w, std::max(0, i - w / 2)); c[0] = c[1] = V2{0, 0};
-    for (int j = a; j < a + w; j++) { double l = 1, d = 1; for (int k = a; k < a + w; k++) if (k != j) l *= t - feet[k].t, d *= feet[j].t - feet[k].t; for (int q = 0; q < 2; q++) if (chart[q]) c[q] = c[q] + feet[j].c[q] * (l / d); }
+    const Feet *const F = &feet[a]; if (window != a) { window = a; for (int j = 0; j < w; j++) { double d = 1; for (int k = 0; k < w; k++) if (k != j) d *= F[j].t - F[k].t; over[j] = 1 / d; } }
+    double left[6], l = 1; for (int j = 0; j < w; j++) left[j] = l, l *= t - F[j].t; l = 1; for (int j = w; j-- > 0; l *= t - F[j].t) { const double g = left[j] * l * over[j]; for (int q = 0; q < 2; q++) if (chart[q]) c[q] = c[q] + F[j].c[q] * g; }
     return true; }
   V3 end(int k) const { return m.V[k ? e.v1 : e.v0].x; }
   // Newton iteration for the point and its places in both charts at once: each step meets the plane and two tangent planes and needs no projection. Planes and surfaces of revolution give the normal at X itself, without a place. False if it does not settle.
