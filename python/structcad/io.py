@@ -724,7 +724,7 @@ def _element_sets(mesh):
         own = [[start[t] + i for t, i in q["elements"].items()] for q in (mesh_sets(mesh)[f"part:{i}"] for i in range(len(mesh.shape.solids)))]
         out = {k: np.sort(np.concatenate(own[int(k[5:])])) for k in sets}
         for i, v in enumerate(mesh.shape.solids):                         # a tag of every face of a solid is a tag of the solid
-            for t in _names(set.intersection(*(set(f.tags) for f in v.faces))):
+            for t in sorted(_names(set.intersection(*(set(f.tags) for f in v.faces)))):
                 out.setdefault(t, []).extend(own[i])
         return {k: q if k in sets else np.sort(np.concatenate(q)) for k, q in out.items()}, n
     return {k: np.sort(np.concatenate([start[t] + i for t, i in s["elements"].items()])) for k, s in sets.items()}, n
@@ -777,7 +777,7 @@ def write_inp(mesh, path, types=None, sets=True):
             if len(n):
                 f.write(f"*NSET, NSET={name}\n")
                 f.writelines(", ".join(map(str, n[i:i + 12])) + "\n" for i in range(0, len(n), 12))
-        for name, n in _element_sets(mesh)[0].items() if sets else ():
+        for name, n in sorted(_element_sets(mesh)[0].items()) if sets else ():
             f.write(f"*ELSET, ELSET={name}\n")
             f.writelines(", ".join(map(str, n[i:i + 12] + 1)) + "\n" for i in range(0, len(n), 12))
 
