@@ -33,6 +33,7 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
 | Transformations | done | non-uniform scaling for planar and NURBS geometry |
 | Mass properties | done | **plus exact parameter derivatives** |
 | Point classification, bounding box | done | |
+| Curvature of edges | done | `Edge.curvature`, `curvature_at()`: from the curve or, on intersections, from both surfaces, refused where these are tangent; `curvature_expr_at()` with **exact derivatives** for lines, circles and whole splines |
 | Minimum distance between shapes | done | `distance()`, `distances()` (many points, signed), `interferes()`, `Model.clearance()`, `thickness()`: nearest points, all solutions, lower bound, **exact derivatives**. The bound is a strict proof for faces with exact second-derivative bounds; edges and offset NURBS faces use sampled bounds |
 | Shape healing | done | `check()`, `heal()`: sewing, vertices, tiny edges, slivers, orientation of closed shells, gaps closed by exact intersections; on request holes (plane or tangent patch), sides of open sheets, small features, faces that run through each other if exactly one closed part is left (`crossings()` gives the curves); cavities outside of their solid and outlines outside of their face are found; `info["changes"]` lists all. Missing: repair of wrong surfaces |
 | Defeaturing (OCCT: `BRepAlgoAPI_Defeaturing`) | done | `defeature()`: holes, pockets, bosses, blends and nets of blends, by selection or size, with derivatives. Refused: grooves around a shaft, neighbours that are splines and would have to be longer |
@@ -84,7 +85,7 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
 - layers of swept solids: number, ratio, given heights (plies), by solid; `swept_parts()` divides plates with bosses and pads, flanges, tees and brackets into parts for hexahedra, or cuts where told.
   Not: automatic cuts other than planes and cylinders of faces; side faces with more than four edges need a cut
 - rows of elements along edges and around holes (`rows`): number, first height, ratio; refused if they do not fit
-- sizes from the curvature stop at a tenth of `size` (less on small faces, not below 1/40) unless `min_size` is given, with a warning where elements turn by more than one radian
+- sizes from the curvature stop at a tenth of `size` (less on small faces, not below 1/40) unless `min_size` is given, with a warning where elements turn by more than one radian; an edge has at least one side for every 120 degrees at any size, and with `min_size` a warning tells triangles of sheets that stand square to their surface or are folded over
 - equal meshes on opposite faces (`periodic`), by a translation or a rotation: all element types; for sheets also edges
 - sheets, edges and vertices inside a solid are kept by tetrahedra; a sheet that ends inside a sweep or lies across it is refused for hexahedra
 - a ring of solids that are swept into each other all the way round is refused for one of them

@@ -6,6 +6,8 @@ from .api import Expr, _frame, _val, asin, atan2, cos, sin, sqrt
 
 # ISO 4156: angle and root (P flat, R fillet): over m, the major diameter of the hub less m z, that of the shaft, the minor one of the shaft (negative), form height and radius at the root
 ISO = {(30, "P"): (1.5, 1., 1.5, .6, .2), (30, "R"): (1.8, 1., 1.8, .6, .4), (37.5, "R"): (1.4, .9, 1.4, .55, .3), (45, "R"): (1.2, .8, 1.2, .5, .25)}
+# DIN 5480: sizes of the standard with an even number of teeth and more shift than others, up to 0.879 m: diameter, module, teeth (table of all sizes at files.engineering.com, "Internal and external spline teeth")
+SHIFTED = {(40, .6, 64), (47, .6, 76), (47, .75, 60), (50, .75, 64), (50, .8, 60), (55, .8, 66), (58, .8, 70), (78, 1.25, 60), (100, 1.5, 64), (110, 1.75, 60), (120, 1.75, 66)}
 DEGREE = 9
 
 
@@ -106,9 +108,10 @@ def involute_spline(m, size, center, normal, xdir, teeth, module, diameter, inte
     base = pitch * math.cos(alpha)
     if std == "DIN":
         x = (D / M - z - 1.1) / 2
-        if not -.05 - 1e-9 <= _val(x) <= .45 + 1e-9:
+        more = [k for d, q, k in SHIFTED if abs(d - _val(D)) < 1e-6 and abs(q - _val(M)) < 1e-6]
+        if not -.05 - 1e-9 <= _val(x) <= .45 + 1e-9 and z not in more:
             lo, hi = math.ceil(_val(D / M) - 2 - 1e-9), math.floor(_val(D / M) - 1 + 1e-9)
-            raise ValueError(f"involute_spline(): with the reference diameter {_val(D):.6g} and the module {_val(M):.6g} DIN 5480 has {lo}{f' or {hi}' if hi > lo else ''} teeth, not {z}: the profile shift would be {_val(x):.4g} times the module, outside of -0.05 to 0.45")
+            raise ValueError(f"involute_spline(): with the reference diameter {_val(D):.6g} and the module {_val(M):.6g} DIN 5480 has {' or '.join(map(str, sorted({*more, lo, max(lo, hi)})))} teeth, not {z}: the profile shift would be {_val(x):.4g} times the module, outside of -0.05 to 0.45")
         thick = M * (math.pi / 2 + 2 * x * math.tan(alpha))
         tip, root = (D / 2, D / 2 - M) if internal else (D / 2 - .1 * M, D / 2 - 1.1 * M)
         fillet = .16 * M

@@ -1300,7 +1300,8 @@ Parameters:
       Shapes of this model, at least one, or one list of them.
 Returns:
   Shape
-      All bodies of the shapes.
+      All bodies of the shapes. The weld seams of the shapes, ``info["welds"]``, are listed together. `fragment` joins shapes with each other, and not the parts of one collected
+      shape: give it the parts themselves.
 Raises:
   ValueError
       If there are no shapes.
@@ -1337,7 +1338,8 @@ Non-manifold union of many shapes.
 See `/guide/05_booleans`.
 Parameters:
   *shapes : Shape
-      Shapes of this model, at least one, or one list of them. Shapes whose bounding boxes are apart are joined together.
+      Shapes of this model, at least one, or one list of them. Shapes whose bounding boxes are apart are joined together. Every shape is taken as it is: parts that
+      `collect` has put into one shape get nothing in common with each other.
 Returns:
   Shape
       All pieces, with shared faces, edges and vertices.
@@ -3554,6 +3556,51 @@ Parameters:
 Returns:
   tuple of float
       Direction of length 1, from start to end.
+
+### Edge.curvature [attribute]
+Curvature at `midpoint`: one over the radius of the circle that fits best there, 0 on a line.
+Returns:
+  float
+      Curvature, 1/length.
+Examples:
+  >>> import structcad as sc
+  >>> [round(e.curvature, 12) for e in sc.Model().circle(4).edges]
+  [0.25, 0.25]
+
+### Edge.curvature_at(f)
+Curvature vector at a fraction of the parameter range.
+Parameters:
+  f : float
+      Fraction, 0 at the start and 1 at the end.
+Returns:
+  tuple of float
+      Vector square to the edge that points to the centre of the circle that fits best. Its length is the curvature, 1/length.
+Raises:
+  ValueError
+      On an intersection of two surfaces, where they have one tangent plane or one of them has no normal.
+Examples:
+  >>> import structcad as sc
+  >>> e = sc.Model().arc3((3, 0, 0), (0, 3, 0), (-3, 0, 0)).edges[0]
+  >>> [round(x, 9) + 0.0 for x in e.curvature_at(0.5)]
+  [0.0, -0.333333333, 0.0]
+
+### Edge.curvature_expr_at(f)
+Curvature at a fraction of the parameter range, as an expression with derivatives.
+Parameters:
+  f : float
+      Fraction, 0 at the start and 1 at the end.
+Returns:
+  Expr or float
+      Curvature, 1/length; 0.0 on a line.
+Raises:
+  ValueError
+      If the edge is not a line, a circle or a whole spline: on other curves the place itself moves along the edge with the parameters.
+Examples:
+  >>> import structcad as sc
+  >>> m = sc.Model(r=4.0)
+  >>> k = m.circle(m["r"]).edges[0].curvature_expr_at(0.3)
+  >>> round(float(k), 12), round(float(m.line((0, 0, 0), (k, 0, 0)).measure()["d_measure"][0]), 9)
+  (0.25, -0.0625)
 
 ### Edge.faces [attribute]
 Faces of the shape that meet at the edge.

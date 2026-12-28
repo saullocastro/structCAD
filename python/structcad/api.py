@@ -132,6 +132,23 @@ def _listed(shape, sel, kind):
     return sel
 
 
+def _touching_again(run):
+    """For an operation that changes solids one by one: a line along which two of them only touch, and which it has made shorter on one, is made a common edge of both again."""
+    @_functools.wraps(run)
+    def op(self, s, *args, **kw):
+        r = run(self, s, *args, **kw)
+        if s._b.n_solids < 2 or not (old := set(self._m.thin_contacts(s._b)[0])):
+            return r
+        b, *info = r if isinstance(r, tuple) else (r,)
+        now, length = set(self._m.thin_contacts(b)[0]), lambda e: sum(self._m.edge_info(i)["length"] for i in e)
+        q = Shape(self, b)
+        if old <= now or length(now - old) >= length(old - now) * (1 - 1e-9) or len(q.solids) < 2 or b.free_faces or b.free_edges:
+            return r
+        b = self._m.boolean_many(q.solids[0]._b, [p._b for p in q.solids[1:]], 3)
+        return (b, *info) if info else b
+    return op
+
+
 def _shapes(what, *parts):
     """Refuse operands that are no shapes, before their parts are looked at."""
     for s in parts:
@@ -472,6 +489,120 @@ class Edge(_Entity):
         t = self.model._m.edge_tangent(self.index, f)
         n = _math.hypot(*t)
         return tuple(x / n for x in t) if n > 0 else tuple(t)
+
+    @property
+    def curvature(self):
+        """Curvature at :attr:`midpoint`: one over the radius of the circle that fits best there, 0 on a line.
+
+        Returns
+        -------
+        float
+            Curvature, 1/length.
+
+        See Also
+        --------
+        Edge.curvature_at : The vector, at any point.
+        Edge.curvature_expr_at : With derivatives.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> [round(e.curvature, 12) for e in sc.Model().circle(4).edges]
+        [0.25, 0.25]
+        """
+        return _math.hypot(*self.curvature_at(0.5))
+
+    def curvature_at(self, f):
+        r"""Curvature vector at a fraction of the parameter range.
+
+        Parameters
+        ----------
+        f : float
+            Fraction, 0 at the start and 1 at the end.
+
+        Returns
+        -------
+        tuple of float
+            Vector square to the edge that points to the centre of the circle that fits best. Its length is the curvature, 1/length.
+
+        Raises
+        ------
+        ValueError
+            On an intersection of two surfaces, where they have one tangent plane or one of them has no normal.
+
+        See Also
+        --------
+        Edge.point_at, Edge.tangent_at
+
+        Notes
+        -----
+        With the first two derivatives of the curve and the unit vector :math:`t` along it the vector is :math:`k = (x'' - t\,(t \cdot x'')) / |x'|^2`. An intersection of two surfaces has
+        no curve of its own: there :math:`k` is the vector square to :math:`t` with the components :math:`k \cdot n_i = \kappa_i` along both normals, where :math:`\kappa_i` is the normal
+        curvature of the surface :math:`i` in the direction :math:`t`, a quotient of its fundamental forms. Both are exact. At a joint of a spline the value is that of the side towards the end.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> e = sc.Model().arc3((3, 0, 0), (0, 3, 0), (-3, 0, 0)).edges[0]
+        >>> [round(x, 9) + 0.0 for x in e.curvature_at(0.5)]
+        [0.0, -0.333333333, 0.0]
+        """
+        return self.model._m.edge_curvature(self.index, f)
+
+    def curvature_expr_at(self, f):
+        """Curvature at a fraction of the parameter range, as an expression with derivatives.
+
+        Parameters
+        ----------
+        f : float
+            Fraction, 0 at the start and 1 at the end.
+
+        Returns
+        -------
+        Expr or float
+            Curvature, 1/length; 0.0 on a line.
+
+        Raises
+        ------
+        ValueError
+            If the edge is not a line, a circle or a whole spline: on other curves the place itself moves along the edge with the parameters.
+
+        See Also
+        --------
+        Edge.curvature_at : Numbers for every edge.
+        Edge.expr_at : The point.
+
+        Notes
+        -----
+        On an interpolating spline whose points move, the place keeps its fraction between two of these points, as in :meth:`expr_at`.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(r=4.0)
+        >>> k = m.circle(m["r"]).edges[0].curvature_expr_at(0.3)
+        >>> round(float(k), 12), round(float(m.line((0, 0, 0), (k, 0, 0)).measure()["d_measure"][0]), 9)
+        (0.25, -0.0625)
+        """
+        if self.type == "line":
+            return 0.0
+        k = self.model._m.edge_curvature_expr(self.index, f)
+        if k is not None:
+            return sqrt(_dot(k, k))
+        from .features import circle
+        try:
+            r = circle(self)[1]
+            # the edge may be a circle at the present values only: then circles through other points of it change differently
+            x = [self.expr_at(q) for q in (0.1, 0.4, 0.8)]
+            a, b = _vsub(x[1], x[0]), _vsub(x[2], x[0])
+            n = _cross(a, b)
+            c = _cross(tuple(_dot(a, a) * v - _dot(b, b) * u for u, v in zip(a, b)), n)
+            d = self.model.line((0, 0, 0), (1 + (sqrt(_dot(c, c)) / (2 * _dot(n, n)) - r) / _val(r), 0, 0)).measure()["d_measure"]
+            if max(map(abs, d), default=0) > 1e-7 * max(1, *map(abs, self.model.line((0, 0, 0), (r / _val(r), 0, 0)).measure()["d_measure"])):
+                raise ValueError
+            return 1 / r
+        except ValueError:
+            raise ValueError(f"curvature_expr_at(): the edge at {tuple(round(x, 6) for x in self.midpoint)} is no line, circle or whole spline: its curvature has no derivative here, curvature_at() gives the number") from None
 
     @property
     def faces(self):
@@ -1209,7 +1340,8 @@ class Shape:
         *Tolerance.* Let :math:`d` be the diagonal of the bounding box of the operands and :math:`\tau = 10^{-7} d`. Entities closer than
         :math:`\tau` coincide, and so do two faces that are nowhere farther apart than :math:`2 \tau` where they overlap. A sliver between two
         surfaces thinner than about :math:`20 \tau` can be left out. The answer is then that for touching surfaces, and its volume is off by no more
-        than the gap times the area of the smaller operand. All other results are exact up to rounding: the tolerance decides whether things meet and not where.
+        than the gap times the area of the smaller operand. All other results are exact up to rounding: the tolerance decides whether things meet and not where. A warning gives this
+        bound for unions of shapes that overlap, or miss each other, by about the tolerance.
 
         *Several solids.* A shape made by :meth:`fragment` has solids that share faces. They stay separate, with their shared faces. Where `o` overlaps them, the
         material stays with the solid that is there. What `o` adds outside of them falls into connected parts, and each part joins the solid that it shares a piece of
@@ -3219,7 +3351,7 @@ class Shape:
         -----
         The depth is the middle of the range of the table, less half the clearance, and the width the middle of its range; edges are sharp. The ring sizes are the same in three tables: Apple Rubber,
         GT Weed and Global O-Ring. The radial grooves are those of the manual of ERIKS (tables AS.C1 and AS.C2, at o-ring.info); KasperCalc has the same values for faces, Canyon Components
-        for cylinders and the sections up to 0.139 inch; for the two larger ones the depths agree with those of Apple Rubber, and the widths have this one source.
+        for cylinders and the sections up to 0.139 inch; for the two larger ones the depths agree with those of Apple Rubber, and the widths with those in the catalogue of GT Weed.
         The stretch was compared with the grooves of Apple Rubber for 207 rings. ISO 3601 has the same rings in its series of inches, and other tolerances. For high pressure, movement or uncommon
         materials take the sizes from the maker of the ring and use :meth:`ring_groove`.
 
@@ -3278,7 +3410,7 @@ class Shape:
             g = r (1 + \sin 8°) + \frac{t_2 - r (1 - \cos 8°)}{\tan 8°} ,
 
         which gives the values of the published table for all twelve sizes to its last digit, 0.05 mm. Sizes: zencnc.com (all), dswerk.de (:math:`r, t_1, f`) and cad-markt.de (:math:`t_2`), which agree; the
-        15 degrees are given by the first one only. The size follows the diameter at a :meth:`rebuild`; the derivative is that at a constant size.
+        15 degrees are given by the first one and by a manual of Heidenhain for its controls (manualsdir.com), which has the same widths, depths and 8 degrees. The size follows the diameter at a :meth:`rebuild`; the derivative is that at a constant size.
 
         Examples
         --------
@@ -3326,7 +3458,7 @@ class Shape:
         -----
         With the pilot :math:`d`, the outer diameter :math:`D` of the cone and the depth :math:`t` of form A, the hole is a cone of the depth :math:`(D - d) \sqrt{3} / 2` and a cylinder down to :math:`t`,
         the least depth, with a flat bottom. Form B lies deeper by the height of its chamfer, :math:`(D_3 - D) / (2 \sqrt{3})`. The flank of form R is an arc with the largest radius of the
-        table between the ends of that of form A. Sizes: IS 2473:1975, open at https://law.resource.org, and cad-markt.de for A and B, fasten.it (DIN 333) for the radii of R. Where the first one
+        table between the ends of that of form A. Sizes: IS 2473:1975, open at https://law.resource.org, and cad-markt.de for A and B, fasten.it (DIN 333) and the open sample of ISO 2541:1972 at iteh.ai for the radii of R. Where the first one
         gives two different last digits of a depth, that of the second one is used.
 
         Examples
@@ -6459,12 +6591,13 @@ class Model:
             \\theta(r) = \\frac{s}{m z} + \\mathrm{inv}\\,\\alpha - \\mathrm{inv}\\,\\arccos\\frac{r_b}{r} , \\qquad \\mathrm{inv}\\,x = \\tan x - x .
 
         DIN 5480 has :math:`\\alpha = 30°` and reaches the reference diameter :math:`d_B` by the shift :math:`x m = (d_B - m z - 1.1 m) / 2`, so :math:`s = m (\\pi / 2 + 2 x \\tan\\alpha)`. Shaft: from
-        :math:`d_B - 2.2 m` to :math:`d_B - 0.2 m`; hub: from :math:`d_B - 2 m` to :math:`d_B`; fillets of :math:`0.16 m`. ISO 4156 has no shift. The diameters are the nominal ones of its class H/h, and the
+        :math:`d_B - 2.2 m` to :math:`d_B - 0.2 m`; hub: from :math:`d_B - 2 m` to :math:`d_B`; fillets of :math:`0.16 m`. The root is that of a broach, :math:`0.55 m`
+        below the pitch line; a hob leaves :math:`0.6 m`, a shaft :math:`0.1 m` smaller there. The shift is -0.05 to 0.45, and up to 0.88 for eleven sizes of the standard, as W50x0.8x60. ISO 4156 has no shift. The diameters are the nominal ones of its class H/h, and the
         minor diameter of the hub is the form diameter of the shaft and :math:`0.2 m`. The fillets are arcs, as those of the basic rack, not the curve that a hob leaves. Each flank is one polynomial of
         degree 9 in the angle of roll, within :math:`10^{-9} r_b` of the involute. Below the base circle it goes on as a line to the axis.
 
-        Proportions of DIN 5480: manuals of eAssistant (chapter 16) and HEXAGON (info letter 187); the diameters agree with those in the catalogue of Maedler. ISO 4156: roymech.co.uk, and the open sample of
-        ISO 4156-1:2021 at iteh.ai for the major diameters. Tolerances, fits and tip chamfers are not included.
+        Proportions of DIN 5480: manuals of eAssistant (chapter 16) and HEXAGON (info letter 187); the diameters agree with those in the catalogue of Maedler. All 697 sizes of an open table of the series (files.engineering.com) can be made, with its reference diameters less the parts of the module given above.
+        ISO 4156: roymech.co.uk, and the open samples at iteh.ai: ISO 4156-1:2021 for the major diameters, ISO 4156:1981 for the minor ones, the form heights and the radii at the root. Tolerances, fits and tip chamfers are not included.
 
         Examples
         --------
@@ -7864,7 +7997,8 @@ class Model:
         Returns
         -------
         Shape
-            All bodies of the shapes.
+            All bodies of the shapes. The weld seams of the shapes, ``info["welds"]``, are listed together. :meth:`fragment` joins shapes with each other, and not the parts of one collected
+            shape: give it the parts themselves.
 
         Raises
         ------
@@ -7935,7 +8069,8 @@ class Model:
         Parameters
         ----------
         *shapes : Shape
-            Shapes of this model, at least one, or one list of them. Shapes whose bounding boxes are apart are joined together.
+            Shapes of this model, at least one, or one list of them. Shapes whose bounding boxes are apart are joined together. Every shape is taken as it is: parts that
+            :meth:`collect` has put into one shape get nothing in common with each other.
 
         Returns
         -------
@@ -8255,7 +8390,8 @@ class Model:
         b = shapes[0]._b
         for s in shapes[1:]:
             b = b.merged(s._b)
-        return b
+        welds = [w for s in shapes for w in s.info.get("welds", ())]
+        return (b, {"welds": welds}) if welds else b
 
     def _heal_(self, s, tol, holes, orient, small, trim):
         from . import near, reshape
@@ -8513,6 +8649,7 @@ class Model:
         g = [k * x for x in d]
         return self._m.fillet(s._b, edges, r1 - (g[0] * p[0] + g[1] * p[1] + g[2] * p[2]), g, False, every, [], [], False, joints)
 
+    @_touching_again
     def _chamfer_(self, s, edges, d, d2, angle, on, min_angle=None, chain_angle=None):
         joints = chain_angle or 0.0
         if isinstance(d, dict):
@@ -8632,6 +8769,7 @@ class Model:
             f.tag("#cut")
         return s.cut(t)._b
 
+    @_touching_again
     def _draft_(self, s, angle, faces, o, n, d, other=None):
         if isinstance(o, str) or callable(o):
             sel = [Face(self, i) for i in self._faces(s, o)]

@@ -19,6 +19,10 @@ void second(const Surf<double> &S, const V2 &c, V3 D[6]) {
   if (S.type == ST::Nurbs && !S.hasoff) { V3 A[3][3]; S.derivs(c.u, c.v, 2, A); D[0] = A[0][0]; D[1] = A[1][0]; D[2] = A[0][1]; D[3] = A[2][0]; D[4] = A[1][1]; D[5] = A[0][2]; return; }
   JJ u, v; u.v = Jet<double, 2>(c.u, 0); u.d[0] = Jet<double, 2>(1.0); v.v = Jet<double, 2>(c.v, 1); v.d[1] = Jet<double, 2>(1.0); const auto r = S.eval<JJ>(u, v);
   auto at = [&](int i, int j) { return V3(r.x.d[i].d[j], r.y.d[i].d[j], r.z.d[i].d[j]); }; D[0] = V3(r.x.v.v, r.y.v.v, r.z.v.v); D[1] = V3(r.x.d[0].v, r.y.d[0].v, r.z.d[0].v); D[2] = V3(r.x.d[1].v, r.y.d[1].v, r.z.d[1].v); D[3] = at(0, 0); D[4] = at(0, 1); D[5] = at(1, 1); }
+// curvature vector of a path from its first two derivatives
+template <class V> V bend(const V &a, const V &b) { const auto q = dot(a, a); return (b - a * (dot(a, b) / q)) * (decltype(q)(1.0) / q); }
+template <class P> void second(const Curve<P> &c, double t, Vec3<P> &a, Vec3<P> &b) {
+  using J = Jet<Jet<P, 1>, 1>; J x; x.v = Jet<P, 1>(P(t), 0); x.d[0] = Jet<P, 1>(1.0); const auto r = c.template eval<J>(x); a = {r.x.v.d[0], r.y.v.d[0], r.z.v.d[0]}; b = {r.x.d[0].d[0], r.y.d[0].d[0], r.z.d[0].d[0]}; }
 double box_gap(const BBox &a, const BBox &b) { double s = 0; for (int k = 0; k < 3; k++) { const double g = std::max({0.0, a.lo[k] - b.hi[k], b.lo[k] - a.hi[k]}); s += g * g; } return std::sqrt(s); }
 
 // ------------------------------------------------------------------------------------------------ points, segments and triangles
@@ -468,6 +472,19 @@ struct Neighbours {
     return from >= 0 && rest(f, s, h); }
 };
 
+// Curvature vector of an edge, from its curve, or from the normal curvatures of the two surfaces that it lies on: the vector is square to the edge and has these components along the normals
+V3 edge_curvature(const Model &m, int e, double f) {
+  const Edge &q = m.E.at(e); const Curve<double> *c = q.curve >= 0 ? &m.ev().curve(q.curve) : q.fit.get(); if (c) { const double t = q.curve >= 0 ? q.t0 + (q.t1 - q.t0) * f : c->t0 + (c->t1 - c->t0) * f; if (c->type == CT::Line) return V3(); V3 a, b; second(*c, t, a, b); if (!(norm(a) > 0)) throw std::invalid_argument("curvature: the curve stands still at " + where(m.epoint(e, f))); return bend(a, b); }
+  const V3 X = m.epoint(e, f), t = unit(m.etangent(e, f)); V3 n[2]; double k[2]; const int s[2] = {q.s1, q.s2};
+  for (int i = 0; i < 2; i++) { const auto &S = m.ev().surf(s[i]); const V2 c = project(S, X); V3 D[6]; second(S, c, D); n[i] = cross(D[1], D[2]); const double g = norm(n[i]); if (!(g > 1e-12 * norm(D[1]) * norm(D[2])) || !(g > 0)) throw std::invalid_argument("curvature: a face has no normal at " + where(X)); n[i] = n[i] * (1 / g);
+    const double E = dot(D[1], D[1]), F = dot(D[1], D[2]), G = dot(D[2], D[2]), x = dot(t, D[1]), y = dot(t, D[2]), w = E * G - F * F, u = (G * x - F * y) / w, v = (E * y - F * x) / w; k[i] = u * u * dot(D[3], n[i]) + 2 * u * v * dot(D[4], n[i]) + v * v * dot(D[5], n[i]); }
+  const double z = dot(n[0], n[1]), w = dot(cross(n[0], n[1]), cross(n[0], n[1])); if (!(w > 1e-10)) throw std::invalid_argument("curvature: the faces at the edge have one tangent plane at " + where(X) + ", and their curvatures alone do not tell that of the edge");
+  return n[0] * ((k[0] - z * k[1]) / w) + n[1] * ((k[1] - z * k[0]) / w); }
+// The same as expressions, at a fixed parameter of the curve. false where that is not the place that follows the edge: without a curve of its own, and on a part of a curve whose curvature changes along it
+bool edge_curvature(const Model &m, int e, double f, E3 &k) {
+  const Edge &q = m.E.at(e); if (q.curve < 0) return false; const Curve<Expr> &c = m.curves[q.curve]; if (c.type == CT::Line) { k = E3(); return true; }
+  if (c.type == CT::Ellipse ? !(c.a.i == c.b.i && c.a.c == c.b.c) : std::min(q.t0, q.t1) != c.k->front() || std::max(q.t0, q.t1) != c.k->back()) return false;
+  E3 a, b; second(c, q.t0 + (q.t1 - q.t0) * f, a, b); k = bend(a, b); return true; }
 double surfaces_apart(const Surf<double> &A, const Surf<double> &B, double size) { return apart(A, B, size); }
 // A plane between two sets of points, and between everything between them: the nearest points of their convex hulls (Gilbert, Johnson, Keerthi). The largest gap found between two parallel
 // planes is a proof by itself, however far the search came; it stops at enough, or when no plane is left.

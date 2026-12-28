@@ -244,6 +244,9 @@ C = {
     "inplace-shared": (lambda m: m.box(m["a"], 1, 1).fragment(m.box(1, 1, 1, origin=(m["a"], 0, 0))).fillet(m["r"], lambda e: near(e.midpoint[1], 0) and near(e.midpoint[2], 1)), dict(a=1.2, r=.1)),
     # solids that share faces stay separate; the choice of parts by material
     "contact-pipe": (lambda m: m.fragment(m.cylinder(m["r"], m["L"], origin=(m["x"], .5, m["r"]), axis=(0, 1, 0)).sheet("side"), m.rect(4, 4)), dict(r=.5, L=3., x=2.)),
+    "contact-then-chamfer": (lambda m: m.box(4, 4, m["h"], origin=(0, 0, -m["h"])).fragment(m.cylinder(m["r"], 3, origin=(2, .5, m["r"]), axis=(0, 1, 0))).chamfer(m["c"], lambda e: near(e.midpoint[0], 4) and near(e.midpoint[2], 0)), dict(r=.5, h=1., c=.3)),
+    "contact-then-cut": (lambda m: (m.box(4, 4, 1, origin=(0, 0, -1)).fragment(m.cylinder(m["r"], 3, origin=(2, .5, m["r"]), axis=(0, 1, 0))) - m.cylinder(m["q"], 3, origin=(m["x"], 2, -2))), dict(r=.5, q=.4, x=3.2)),
+    "butt-weld-V": (lambda m: m.collect(m.box(40, 60, 10), m.box(40, 60, 10, origin=(40 + m["b"], 0, 0))).butt_weld(lambda e: near(e.midpoint[0], 40) and near(e.midpoint[2], 10), "V", gap=m["b"], angle=m["w"]), dict(b=2., w=1.)),
     "contact-two-rods": (lambda m: m.fragment(m.cylinder(m["a"], 3), m.cylinder(m["b"], 2, origin=((m["a"] + m["b"]) * sc.cos(m["t"]), (m["a"] + m["b"]) * sc.sin(m["t"]), .5))), dict(a=1., b=.6, t=.4)),
     "contact-ball": (lambda m: m.fragment(m.sphere(m["r"], center=(m["x"], 2, m["r"])), m.box(4, 4, 1, origin=(0, 0, -1))), dict(r=.7, x=2.)),
     "assembly-cut": (lambda m: m.box(4, 4, m["h"]).fragment(m.cylinder(1, 1, origin=(2, 2, m["h"]))) - m.cylinder(m["r"], 5, origin=(m["x"], 2, -1)), dict(h=1., r=.3, x=2.1)),

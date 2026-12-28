@@ -63,10 +63,10 @@ Body only(const std::vector<int> &f) { Body b; b.faces = f; return b; }
 }  // namespace
 
 // Pieces of the fragment of a and t, whose faces also share the lines and points where they only touch. said: what was not joined, or only within the tolerance.
-Body mk_fragment(Model &m, const Body &a, const std::vector<Body> &t, std::vector<int> *groups, std::vector<std::string> &said) {
+Body mk_fragment(Model &m, const Body &a, const std::vector<Body> &t, std::vector<int> *groups, std::vector<std::string> &said, Origins *origins) {
   // flat faces alone never touch along a line within both
   const auto flat = [&](const Body &b) { auto plane = [&](int f) { return m.surfs[m.F[f].surf].type == ST::Plane; }; for (auto &s : b.solids) for (auto &h : s.shells) for (auto &u : h) if (!plane(u.f)) return false; return std::all_of(b.faces.begin(), b.faces.end(), plane); };
-  if (flat(a) && std::all_of(t.begin(), t.end(), flat)) return mk_boolean_near(m, a, t, BoolOp::Fragment, groups);
+  if (flat(a) && std::all_of(t.begin(), t.end(), flat)) return mk_boolean_near(m, a, t, BoolOp::Fragment, groups, true, origins);
   struct Item { int f, body; }; std::vector<Item> F; std::vector<BBox> box; std::vector<Body> B{a}; B.insert(B.end(), t.begin(), t.end()); BBox all;
   for (size_t i = 0; i < B.size(); i++) { std::vector<int> f, e, v; collect(m, B[i], f, e, v); for (int q : f) F.push_back({q, (int)i}), box.push_back(m.fbox(q)), all.add(box.back()); }
   const double D = m.bbox(a).diag() > 0 || !F.empty() ? all.diag() : 0, tol = m.tol * D, near = 100 * tol; double far = 0; for (int k = 0; k < 3; k++) far = std::max({far, std::fabs(all.lo[k]), std::fabs(all.hi[k])}); const double noise = 1e-12 * D + 1e-15 * far; for (auto &b : box) b.grow(near);
@@ -97,7 +97,7 @@ Body mk_fragment(Model &m, const Body &a, const std::vector<Body> &t, std::vecto
     catch (const std::runtime_error &x) { said.push_back("shapes " + std::to_string(p.i) + " and " + std::to_string(p.j) + " touch at " + where(X) + rest + " (" + x.what() + ")"); } }
   for (size_t i = 0; i < B.size(); i++) if (!marks[i].empty()) { Origins o; Body r = mk_boolean_many(m, B[i], marks[i], BoolOp::Fragment, nullptr, &o); std::vector<std::pair<int, size_t>> order; for (size_t k = 0; k < r.solids.size(); k++) order.push_back({o.of[k].empty() ? 0 : o.of[k][0], k}); std::sort(order.begin(), order.end());      // the solids stay in their order
       Body n = r; n.solids.clear(); for (auto &q : order) n.solids.push_back(r.solids[q.second]); B[i] = n; }
-  K.l.clear(); Body R = mk_boolean_near(m, B[0], {B.begin() + 1, B.end()}, BoolOp::Fragment, groups);
+  K.l.clear(); Body R = mk_boolean_near(m, B[0], {B.begin() + 1, B.end()}, BoolOp::Fragment, groups, true, origins);
   // A common point can be a corner of one of the shapes, as on the seam of a torus. It is kept as a point of the result too, which tells that the faces have to stay together there.
   std::vector<int> fs, es, vs; collect(m, R, fs, es, vs); for (auto &p : P) if (p.w.kind == Way<double>::Point && !p.wire.empty()) for (int v : vs) if (norm(m.V[v].x - p.w.o) <= 10 * tol) { if (std::find(R.verts.begin(), R.verts.end(), v) == R.verts.end()) R.verts.push_back(v); break; }
   // what the Boolean itself saw: other surfaces that touch, where the result has nothing in common

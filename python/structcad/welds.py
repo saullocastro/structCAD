@@ -435,6 +435,7 @@ class Butt:
             r2 = Run(far).r
             s = 1 if _val(r2) > _val(run.r) else -1
             T, t = (r2 - run.r) * s, tuple(s * c for c in _unit(_vsub(p, run.c)))
+        near = math.inf                                                       # a short part can have the end of another one behind it: the nearest end is meant
         for j, b in enumerate(parts):
             if j == i:
                 continue
@@ -443,14 +444,15 @@ class Butt:
                     continue
                 k = _num(_outward(b, g))
                 G = _dot(_vsub(g.edges[0].expr_at(0), p), n)
-                if np.linalg.norm(k + N) > 1e-9 or not -tol < _val(G) < 2 * _val(T):
+                if np.linalg.norm(k + N) > 1e-9 or not -tol < _val(G) < min(2 * _val(T), near):
                     continue
                 mids = np.array([h.midpoint for h in g.edges])
                 if all(np.linalg.norm(mids - (np.array(h.midpoint) + _val(G) * N), axis=1).min() < tol for h in f.edges):
                     self.ok, self.i, self.j, self.e, self.f, self.n, self.t, self.T, self.gap, self.run = True, i, j, e, f, n, t, T, G if _val(G) > tol else 0.0, run
-                    return True
+                    near = _val(G)
+                    continue
                 self.why = "the end faces of the two parts are not equal; cut the thicker or longer one to the size of the other first"
-        return False
+        return self.ok
 
     @staticmethod
     def _across(f, run, tol):

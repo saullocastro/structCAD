@@ -88,6 +88,9 @@ Topology of the mesh is frozen; node positions are a differentiable map X(p):
 * solid node: X = X_0 + harmonic extension of the boundary displacement.
 dX/dp is the exact derivative of this map, so it can be checked by finite differences of `mesh.morph(p)`.
 Forward (dX/dp) and adjoint (dJ/dX -> dJ/dp) products are both provided.
+*Sides of a curved edge* (`Mesher::bends`, audit6). A face is divided inside of the straight sides of its edges. A half circle on one side is its diameter, and nodes of the face beside a rim smaller than `min_size` lay beyond
+the rim. So an edge has a side for every 120 degrees at least. Triangles of sheets are compared with the normals of the chart before they get their nodes, which costs less than can be measured; those of tetrahedra need no such look, as the
+volume of each is known.
 
 ### Sizes from the curvature, quadrilaterals and equal sides (`src/mesh.cpp`)
 * `least(f)` limits the size that follows from the curvature, not the one that the user gives. The limit depends on the area of the face, because a tenth of the size alone
@@ -1126,6 +1129,11 @@ It is worked out only where something was taken for the same, so other cuts cost
 - *Tags.* Two edges on one place become one piece, which has the tags of both. If that piece is an edge of an operand, a copy takes its place, because the operand and its other uses keep their tags.
 - *Parts of one operand that touch* share no vertex on an edge that passes through the contact. If this vertex lies on the other operand, the edge is divided there at the start; before, the crossing got a second vertex on the
   same place. And where the curves on a face kiss, an edge that was whole until then is replaced by its pieces; before, the outline held both. Both ended in "inconsistent loops in face splitting".
+- *Lines of contact last* (audit6, December 2026). `mk_seamless` and `mk_unify` ask `Lines` first: the faces on both sides of such a line are one surface, but if they became one face the line would lie inside of it, and
+  the two solids would no longer share it. The question is transitive, as three faces in a row can be joined pairwise. Chamfer and draft make the plate anew without the line; `_touching_again` runs the fragment once more, only
+  if the operand had a line and the result has none.
+- *Gaps below the tolerance.* An edge of the contact that has no faces of its own is compared with the faces within the tolerance, not within the rounding; before, the two end points alone became common.
+- *Bound of a fuse.* The volume that is lost is at most the merged distance times the smaller area. It is told only from 1e-9 of the volume on, and where the overlap is less than ten times this volume.
 
 ## Details by name (`details.py`)
 - *Tables* hold only numbers that two open sources give; the docstrings name them. Two of them could be tested against themselves: the height g of an undercut F follows from its radius, its depth in the shoulder and 8 degrees
