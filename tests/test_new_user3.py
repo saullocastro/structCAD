@@ -1,6 +1,7 @@
 """Whole tasks of a new user: what went wrong in them. Each test names its task."""
 import math
 import os
+import warnings
 
 import numpy as np
 import pytest
@@ -40,9 +41,12 @@ def test_hexahedra_along_a_path_of_several_pieces():
     s = m.sweep(m.rect(20, 20, center=(0, 20, 20), normal=(1, 0, 0)) - m.disk(m["r"], (0, 20, 20), (1, 0, 0)), path)
     with pytest.raises(ValueError, match="swept_parts"):
         s.mesh(5, element="hex")
-    p = swept_parts(s)
+    with warnings.catch_warnings():                                                      # "only touch" is said of the common edges of the pieces, which are joined
+        warnings.simplefilter("error")
+        p = swept_parts(s)
     assert p.volume == pytest.approx((400 - 25 * pi) * L, rel=1e-12) and p.measure()["d_measure"][0] == pytest.approx(-10 * pi * L, rel=1e-10)
     M = p.mesh(5, element="hex")
+    assert len(np.unique(M.nodes.round(7), axis=0)) == len(M.nodes)                       # no node twice where the pieces meet
     assert list(M.cells) == ["hex8"] and M.n_inverted == 0 and M.measure() == pytest.approx(p.volume, rel=0.02)
     c = M.cells["hex8"]                                                                  # one mesh: the pieces share the nodes of their sections
     side = np.sort(c[:, [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]].reshape(-1, 4), axis=1)

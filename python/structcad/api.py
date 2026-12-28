@@ -13,6 +13,7 @@ import functools as _functools
 import math as _math
 import operator as _operator
 import types as _types
+import warnings as _warnings
 import numpy as _np
 from . import _core
 from .arguments import warn as _warn
@@ -8754,6 +8755,29 @@ class Model:
         k = max(range(len(V)), key=lambda i: _dot(far[i], far[i]))
         o, a, b = (at[i][0].expr_at(at[i][1]) for i in (0, j, k))
         return self.cylinder(size, size, origin=o, axis=_cross(_vsub(a, o), _vsub(b, o)))._b
+
+    def _halves_(self, s, a, b):
+        """The two parts a and b of a divided shape s with their common faces (mesh.swept_parts).
+
+        Where the surfaces beside the cut are tangent, `fragment` can take the common edge for a mere contact and say that nothing is joined there. The parts are joined completely
+        if their common faces have the area of the cut, and this is not said then.
+        """
+        with _warnings.catch_warnings(record=True) as said:
+            _warnings.simplefilter("always")
+            r = self.fragment(a, b)
+        if said:
+            def areas(q):
+                count, own = {}, 0.0
+                for f in (f for v in q.solids for f in v.faces):
+                    count[f.index] = count.get(f.index, 0) + 1
+                    own += f.area
+                return own, sum(f.area for f in {f.index: f for v in q.solids for f in v.faces}.values() if count[f.index] == 2)
+            (As, Is), (Aa, _), (Ab, _), (Ar, Ir) = (areas(q) for q in (s, a, b, r))
+            joined = abs(Ar - Aa - Ab) < 1e-9 * Ar and abs(Ir - Is - (Aa + Ab - As) / 2) < 1e-9 * Ar
+            for w in said:
+                if not (joined and "two faces only touch" in str(w.message)):
+                    _warn(str(w.message))
+        return r._b
 
     def _section_(self, s, p, n):
         t, k = self._plane(s, p, n, "section")

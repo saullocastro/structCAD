@@ -191,7 +191,7 @@ def swept_parts(shape, cuts=None):
             raise ValueError(f"swept_parts: the cut {what} failed: {e}") from None
         if not len(a.solids) or not len(b.solids):
             raise ValueError(f"swept_parts: the cut {what} does not divide the shape")
-        return a.fragment(b)
+        return m._new("_halves", s, a, b)
 
     def behind(s, f):
         F = [g.index for g in s.faces]
