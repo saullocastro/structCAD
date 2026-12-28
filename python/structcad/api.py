@@ -6779,14 +6779,15 @@ class Model:
         Parameters
         ----------
         boundary : Shape
-            Closed wire, planar or not. It may have corners, but none that turns inwards, and at most 16 of them with `continuity` 0,
-            10 with 1 and 8 with 2.
+            Closed wire, planar or not. It may have corners, but none that turns inwards, and at most 128 of them, or 8 with
+            `continuity` 2.
         support : Shape, optional
             Sheet or solid whose faces the patch continues. Its edges must be those of the wire: take the wire from `Shape.outline`.
         continuity : int, optional
             0: the edges only; 1: tangent to the faces of `support`; 2: with their curvature too. Default: 1 with `support`, else 0.
         points : sequence of points, optional
-            Up to 20 points inside the boundary that the surface has to pass through (length).
+            Up to 20 points inside the boundary that the surface has to pass through (length); for at most 11 corners, or 10 with
+            `continuity` 1.
 
         Returns
         -------
@@ -6823,7 +6824,8 @@ class Model:
         along their common edges as smoothly as :math:`F`.
 
         The curves along the edges are interpolated with degree 9 to about 1e-11 of the size. The conditions are met along the
-        whole boundary, up to that error, if the data at the corners agree. They cannot at a corner where the neighbours have
+        whole boundary, up to that error, if the data at the corners agree. With more than 11 corners (10 with `continuity` 1)
+        :math:`F` only comes close to them, and terms along the lines between the faces keep the patch tangent there; its curvature then jumps a little. They cannot at a corner where the neighbours have
         different normals or a different twist; the achieved errors tell. `continuity` 2 is approximate near corners.
 
         Edges enter by their arc length and the matrices depend on the number of edges and corners only. The control points are

@@ -638,7 +638,10 @@ Files: `approx.cpp` (conics, helix, least squares), `arclen.cpp`, `network.cpp` 
 - **Approximation.** Parameters, knots and normal equations are expressions of the points; only the number of control points is a discrete choice.
 - **Filling.** N faces meet at an inner point. A polynomial of degree 8 to 15 (more with more corners) with least bending energy gives the shape; Hermite functions correct it
   to the boundary values. Its matrices depend on the number of edges and corners only, never on current coordinates. The domain is a regular polygon
-  with one side per boundary part between corners. The collapsed side of a face is v = 0, because `props.cpp` cannot differentiate the area with it at u0.
+  with one side per boundary part between corners. F takes values and tangents at k corners on the unit circle exactly, 2 k conditions for the 2 n + 1 freedoms that a polynomial of degree n has there: 12 corners
+  were singular with degree 11. With more than 11 corners (10 with tangent planes), and if a patch of fewer folds, F of degree 8 only follows the boundary closely (`mend`). Then C - F has a kink at each corner. The correction gets
+  one gradient on both sides of the line to the corner, which keeps the faces tangent to 1e-9, but not of equal curvature. It vanishes with r^4 to r^8, because it swings from corner to corner. A rational map
+  along each side gives the two sides at a corner one speed; without it sides of different length folded the patch. 1008 outlines with 3 to 64 sides (straight, arcs, uneven; sphere, cylinder, spline surface) are all filled. The collapsed side of a face is v = 0, because `props.cpp` cannot differentiate the area with it at u0.
 - **Wire offsets.** The moved edges and the joints are one closed chain. Its number of turns around the places on its left changes by one at each crossing, and
   the border between one and zero is the result, so no distances are compared. Splines are cut where the radius of curvature equals the distance; the
   parts between that run backwards count for the chain but are never part of the result. Open wires are closed by the wire itself. Crossings are vertices on

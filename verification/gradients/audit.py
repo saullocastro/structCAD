@@ -215,6 +215,7 @@ C = {
     "boolean-half-cone": (lambda m: m.cone(m["r"], 0, m["h"]) - m.box(4, 4, 4, origin=(0, -2, -1)), dict(r=1., h=2.)),
     "boolean-cone-tip": (lambda m: m.cone(m["r"], 0, 2) - m.box(4, 4, 4, origin=(-2, m["y"], -1)), dict(r=1., y=-.128)),
     "scale-mirror": (lambda m: (m.box(1, 2, 1) - m.cylinder(.3, 2, origin=(.5, 1, -.5))).scale(m["s"]).mirror((1, m["n"], 0)).rotate(m["n"], (1, 1, 0)), dict(s=1.3, n=.2)),
+    "fill-many": (lambda m: (m.sphere(1).sheet() - m.face(m.polyline([(m["r"] * np.cos(i / 7 * np.pi), (m["r"] if i % 2 else .5) * np.sin(i / 7 * np.pi), 0) for i in range(14)], closed=True)).extrude(3)).fill_hole(continuity=1), dict(r=.5)),
     "fillet-exact": (lambda m: m.box(4, m["b"], 1).fillet(m["r"]), dict(b=3., r=.2)),
     # blends made in place: concave corners, mitres with oblique angles, an end face that is normal to the edge only now, rims with seams, a conical hole
     "inplace-pocket": (lambda m: (m.box(4, m["b"], 1) - m.box(2, m["b"] - 1.2, 1, origin=(1, m["p"], .4))).fillet(m["r"], lambda e: .9 < e.midpoint[0] < 3.1 and .39 < e.midpoint[2] < .9 and .4 < e.midpoint[1] < 2.6), dict(b=3., p=.5, r=.1)),
