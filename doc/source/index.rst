@@ -24,15 +24,15 @@ and distance with respect to every parameter.
     X = mesh.morph(r=11.0)            # moved nodes, same connectivity
     big = part.rebuild(r=20.0)        # the same recipe, new topology
 
-What it does better
+What it is made for
 -------------------
 
 - **Derivatives without a step size**, through Booleans, fillets, lofts and intersections, also as adjoint products with a cost that does not grow with the number of
-  parameters (:doc:`guide/09_gradients`). OpenCASCADE has none.
+  parameters (:doc:`guide/09_gradients`). OpenCASCADE itself gives no derivatives.
 - **Geometry and mesh from one source.** Tags become sets of nodes, stiffened panels get common nodes, and solids, mid-surfaces and sections come from the same parameters
   (:doc:`structural`).
 - **Checked results.** Volumes, derivatives and meshes are compared with formulas and with other programs, and the references are checked as well (:doc:`guide/11_verification`).
-- **Speed.** Of 171 operations that OpenCASCADE does too, structCAD is faster in more than nine tenths (:doc:`guide/speed_opencascade`).
+- **Speed.** In 160 of 171 test cases that both solve correctly structCAD is faster than OpenCASCADE, in 2 slower (:doc:`guide/speed_opencascade`, which says how the cases were chosen).
 
 What it does not do
 -------------------

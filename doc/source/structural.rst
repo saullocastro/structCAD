@@ -139,6 +139,12 @@ Stringers that follow a skin
 of the line on the skin, moved by the height in this plane and normal to the chord of the line. On a strongly curved skin the height normal to the skin is therefore smaller towards the ends. For a height that changes along the span, give a solid instead of a number. Ribs, spars, skins and stringers
 have common edges, and a mesh joins them without further work. Holes in the ribs for the stringers are not made.
 
+Sections and plies of the bays
+------------------------------
+
+Tag the faces of a bay, ``wing.tag("bay2", lambda f: ...)``: an Abaqus file then has the set of its elements, and a Nastran file its property number (:doc:`guide/07_import_export`).
+:func:`structcad.structural.material_directions` gives the axes to which the angles of the plies refer. Limit it to the skin with ``on="skin"`` if the direction is that of the span, which is normal to the ribs.
+
 Loads that keep the equilibrium
 -------------------------------
 

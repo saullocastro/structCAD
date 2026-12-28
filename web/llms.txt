@@ -157,7 +157,8 @@ mesh.show(field=X[:, 2], name="height")             # also displacements=U, fiel
 
 - `sizes={"hole": 1.5}` gives a tag its own size. Curved faces get smaller elements by themselves (`angle=0.35` rad for each); small fillets then make most of the mesh: `min_size=2` limits this.
 - `mesh.quality()` gives, for each type of element, the number of `inverted` elements and the extreme angles; `mesh.measure()` the volume of the elements.
-- `mesh.export("part.inp")` for Abaqus, `.bdf` for Nastran, `.vtk`, `.msh`.
+- `mesh.export("part.inp")` for Abaqus, `.bdf` for Nastran, `.vtk`, `.msh`. Every tag is a node set in `.inp`, and an element set too if it is on faces of a sheet or on a whole solid; `mesh.export("p.bdf", pid={"skin": 1, "web": 2})`.
+- If `element="hex"` is refused: `from structcad.mesh import swept_parts` and mesh `swept_parts(part)`.
 
 ## Assemblies and files
 

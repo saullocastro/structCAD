@@ -53,7 +53,7 @@ Dimensions
 :meth:`~structcad.drawing.View.linear`, :meth:`~structcad.drawing.View.radius`, :meth:`~structcad.drawing.View.diameter` and :meth:`~structcad.drawing.View.angle` give one dimension.
 :meth:`~structcad.drawing.View.chain`, :meth:`~structcad.drawing.View.baseline` and :meth:`~structcad.drawing.View.ordinate` give a row: from point to point, from a common origin with one line each, and
 with values at the extension lines. :meth:`~structcad.drawing.View.holes` writes one callout for each kind of hole, with the number of equal ones, and :meth:`~structcad.drawing.View.chamfer` measures a chamfer.
-``holes(skip="bore")`` leaves holes out, by a tag, a rule or a list.
+``holes(skip="bore")`` leaves holes out, by a tag, a rule or a list. The holes of a blank from :meth:`~structcad.Shape.unfold` get callouts too.
 A thread is a note on a hole, ``hole(h, thread="M10")``: the model has the plain cylinder. Cylinders that :meth:`~structcad.Shape.thread` has marked need no note: the callout of the hole finds the name,
 :meth:`~structcad.drawing.View.thread` writes that of a shaft with its length, and a view along the axis shows the thin circle. Bend lines of a blank from :meth:`~structcad.Shape.unfold` are thin lines in the layer ``BEND``.
 
@@ -83,7 +83,7 @@ Limits
 ------
 
 * Sections are plane. Stepped and aligned sections are not available.
-* Threads are notes; they have no thin circle.
-* Welds are annotations: no bead is added to the model.
+* A thread seen from the side is a note without thin lines along the shaft; only a view along its axis draws the thin circle.
+* A weld symbol is an annotation and adds no bead. To have both, make the seam with :meth:`~structcad.Shape.fillet_weld`, whose ``info["welds"]`` holds the arguments of the symbol (:doc:`welds`).
 * Views, dimensions and symbols are chosen by you. There is no automatic dimensioning of a whole part.
 * A crowded view can still have a leader that crosses a line; the place with the smallest cost is taken. Use ``at``, a detail or a second sheet.

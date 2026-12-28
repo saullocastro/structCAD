@@ -718,8 +718,15 @@ def _element_sets(mesh):
         n += len(c)
     dim = 3 if mesh.solid_cells else 2 if mesh.surface_cells else 1
     sets = {k: s for k, s in mesh_sets(mesh).items() if s["dim"] == dim and _names([k])}
-    if dim == 3 and len(sets) == 1:                                       # one solid: E_<TYPE> says the same
-        sets = {}
+    if dim == 3:
+        if len(sets) == 1:                                                # one solid: E_<TYPE> says the same
+            sets = {}
+        own = [[start[t] + i for t, i in q["elements"].items()] for q in (mesh_sets(mesh)[f"part:{i}"] for i in range(len(mesh.shape.solids)))]
+        out = {k: np.sort(np.concatenate(own[int(k[5:])])) for k in sets}
+        for i, v in enumerate(mesh.shape.solids):                         # a tag of every face of a solid is a tag of the solid
+            for t in _names(set.intersection(*(set(f.tags) for f in v.faces))):
+                out.setdefault(t, []).extend(own[i])
+        return {k: q if k in sets else np.sort(np.concatenate(q)) for k, q in out.items()}, n
     return {k: np.sort(np.concatenate([start[t] + i for t, i in s["elements"].items()])) for k, s in sets.items()}, n
 
 
@@ -727,8 +734,8 @@ def write_inp(mesh, path, types=None, sets=True):
     """Write a mesh as input of Abaqus.
 
     Every tag gives a node set with its name, and every type of element an element set ``E_<TYPE>``. All nodes are in the set
-    ``NALL``. The tags of the faces of a sheet, and of the edges of a wire, give element sets too, with the same name, for the sections. Several solids have the element sets
-    ``part:0``, ``part:1``, ... in the order of ``shape.solids``.
+    ``NALL``. The tags of the faces of a sheet, and of the edges of a wire, give element sets too, with the same name, for the sections. So does a tag that all faces of a
+    solid have, as from ``solid.tag("core")`` before a fragment. Several solids also have the element sets ``part:0``, ``part:1``, ... in the order of ``shape.solids``.
 
     Parameters
     ----------
@@ -785,7 +792,8 @@ def write_bdf(mesh, path, pid=1):
     path : str or path-like
         File.
     pid : int or dict, optional
-        Property number of all elements, 1 by default, or ``{tag: number}`` for the faces of a sheet and the edges of a wire, ``{"part:0": number}`` for solids. The first tag of the dict
+        Property number of all elements, 1 by default, or ``{tag: number}`` with the names of the element sets of :func:`write_inp`: tags of the faces of a sheet, of
+        the edges of a wire or of whole solids, or ``"part:0"`` for a solid by its place. The first tag of the dict
         that an element has counts. The properties themselves are not written.
 
     Raises
@@ -812,7 +820,7 @@ def write_bdf(mesh, path, pid=1):
     >>> tee = m.rect(4, 2).tag("skin").fragment(m.rect(4, 1, origin=(0, 1, 0), normal=(0, -1, 0)).tag("web"))
     >>> with tempfile.TemporaryDirectory() as d:
     ...     path = os.path.join(d, "tee.bdf")
-    ...     tee.mesh(1.0, element="quad").export(path, pid={"skin": 1, "web": 2})
+    ...     _ = tee.mesh(1.0, element="quad").export(path, pid={"skin": 1, "web": 2})
     ...     with open(path) as f:
     ...         rows = [line.split() for line in f if line.startswith("CQUAD4")]
     >>> [sum(r[2] == k for r in rows) for k in ("1", "2")]

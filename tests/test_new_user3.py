@@ -1,11 +1,9 @@
-"""What whole tasks of a new user found (docs/DESIGN.md has no section for it: each test names its task)."""
+"""Whole tasks of a new user: what went wrong in them. Each test names its task."""
 import math
 import os
 
 import numpy as np
 import pytest
-import sys
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "python"))
 import structcad as sc
 from structcad.mesh import swept_parts
 
@@ -94,6 +92,13 @@ def test_element_sets_and_properties_by_tag(tmp_path):
     P = read_sets(path, "ELSET")
     z = two.nodes[two.cells["hex8"]].mean(1)[:, 2]
     assert P["part:0"] == [int(i) + 1 for i in np.flatnonzero(z < 2)] and P["part:1"] == [int(i) + 1 for i in np.flatnonzero(z > 2)]
+    mix = m.fragment(m.box(4, 4, 2).tag("foot"), m.box(4, 4, 1, origin=(0, 0, 2)).tag("post")).mesh(1.5, order=2)    # tagged as a whole before they are joined
+    mix.export(path)
+    mix.export(bdf, pid={"foot": 3, "post": 4})
+    P = read_sets(path, "ELSET")
+    with open(bdf) as f:
+        pid = [int(r[16:24]) for r in f if r.startswith("CTETRA")]
+    assert P["foot"] == P["part:0"] == [i + 1 for i, k in enumerate(pid) if k == 3] and P["post"] == P["part:1"] == [i + 1 for i, k in enumerate(pid) if k == 4]
     m.polyline([(0, 0, 0), (9, 0, 0)]).tag("beam").mesh(3).export(path)
     assert read_sets(path, "ELSET")["beam"] == [1, 2, 3]
 

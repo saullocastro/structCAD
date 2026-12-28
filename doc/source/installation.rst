@@ -35,7 +35,10 @@ on Windows, ClangCL. In the folder of the source code::
     python -m pytest tests
 
 Another compiler than the default one is chosen with ``CXX=g++-12 python -m pip install .``. On Windows set ``CMAKE_GENERATOR_TOOLSET=ClangCL`` first.
-On a Linux that is too old for the ready-made files of NumPy, ``pip`` starts to build NumPy as well; install it with conda before that.
+The kernel takes about ten minutes of processor time to compile, and ``pip`` shows nothing meanwhile.
+On a Linux that is too old for the ready-made files of the newest NumPy (glibc before 2.28) ``pip`` starts to compile NumPy as well. This keeps it to the last versions with such files::
+
+    python -m pip install --only-binary=numpy,scipy ".[test]"
 
 Python in the folder ``python/`` of the source code finds the package there and not the installed one. It has no kernel until ``jobs/dev_build.sh`` has built one in place, which is
 the way for those who change the code. Start Python in another folder otherwise.

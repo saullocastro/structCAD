@@ -47,6 +47,9 @@ git clone https://github.com/saullocastro/structCAD && cd structCAD
 python -m pip install ".[test]"
 python -m pytest tests
 ```
+The kernel takes about ten minutes of processor time to compile, and `pip` shows nothing meanwhile. On a Linux older than NumPy's ready-made files (glibc before 2.28) add `--only-binary=numpy,scipy`: `pip` then takes the
+last versions that have them, instead of compiling the newest NumPy.
+
 Development build in place: `CXX=g++ PYTHON=python jobs/dev_build.sh` (needs pybind11); all checks: `PYTHON=python jobs/run_tests.sh`, whose comparison with
 OpenCASCADE also needs the environments named in `jobs/check_occ.sh`. The files `jobs/*.sub` belong to the queue of the author's cluster. How a release is made: `docs/RELEASE.md`.
 

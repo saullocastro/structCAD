@@ -126,7 +126,8 @@ volume of each is known.
 * **Pyramids** (`pyramids` in `src/mesh.cpp`) are made before the tetrahedra, which see only their four sides. Heights follow the angle between neighbouring faces of the solid; if the tetrahedra fail, all heights are halved, twice or three
   times, before the size is reduced. Tips are frozen in the repair of curved elements. Proof: patch tests in `tests/test_mesh_pyramids.py`, to 1e-10 for constant strain and for quadratic solutions.
 * **Parts to sweep** (`mesh.swept_parts`): cuts with whole planes and cylinders of faces, greedy by the number of faces on solids that cannot be swept. The tool is a recorded operation (`_behind_`)
-  that measures its face, so derivatives and `rebuild` hold; if the number of faces changes, it refuses.
+  that measures its face, so derivatives and `rebuild` hold; if the number of faces changes, it refuses. Where these cuts gain nothing, planes through smooth edges that lie together across the solid are tried (`_across_`):
+  there one piece of a swept bar goes over into the next.
 * **Quadratic elements next to curved surfaces** (`src/curved.cpp`). The linear mesh is good; bending its surface edges can flatten or invert elements. With straight inner edges and the bend
   `b_ij` of the mid-side node off the chord, the derivatives at the barycentric point L are the edges of the straight tetrahedron `x_i + 4 sum_j L_j b_ij`. The measure is the smallest sine of a
   dihedral angle in these tetrahedra at the ten nodes and the centre; elements below sin 18 degrees are treated by removal of edges and faces, motion of inner nodes and new inner nodes. The surface, sheets
