@@ -100,7 +100,7 @@ half = part & m.box(L / 2, B, H)
 moved = part.translate(0, 0, 10).rotate(sc.rad(90), axis=(1, 0, 0))
 ```
 
-- `+` or `fuse`, `-` or `cut`, `&` or `common`, `|` or `fragment` (cuts at common faces and keeps all pieces, for meshes with common nodes).
+- `+` or `fuse`, `-` or `cut`, `&` or `common`, `|` or `fragment` (cuts at common faces and keeps all pieces, for meshes with common nodes; a sheet does not divide a solid in two, a box does).
 - `fillet(radius, edges)`, `chamfer(length, edges)`, `draft(angle, faces, neutral_plane)` (a face, `"zmin"`, whose outline stays, or `(point, normal)`), `shell(thickness, open)`, `offset(distance)`, `thicken(thickness)` (of sheets), `rib(profile, thickness, direction)`, `groove(profile, width, depth)`.
 - `edges` is a tag, a rule `lambda e: ...`, a list, or left out for all sharp edges. A tag selects the edges that have it and those around faces that have it: `part.fillet(2, "zmax")`; two tags select the edges between them: `"zmax & ymax"`. In a rule, `e.tags` has only names given to edges, not those of its faces. Tags and rules skip seams and smooth edges by themselves. `faces` and `open` work in the same way with `lambda f: ...`.
 - `hole(radius, origin, axis=(0, 0, -1), depth=None, counterbore=(radius, depth), countersink=(radius, angle))`; without `depth` it goes through. With `diameter=` the first numbers of `counterbore` and `countersink` are diameters too.

@@ -1485,6 +1485,7 @@ class Shape:
         """Non-manifold union; also ``a | b``.
 
         All pieces are kept and share faces, edges and vertices. A mesh of the result is conforming across the pieces.
+        A sheet inside a solid gives it nodes, but does not divide it into two solids, also where it goes all the way through: cut with a box, ``(s & half) | (s - half)``.
 
         See :doc:`/guide/05_booleans`.
 
