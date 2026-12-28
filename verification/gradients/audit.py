@@ -780,6 +780,13 @@ def flat_topped_gusset(m):
     return s.rib(m.polyline([(15, 0, m["h"]), (m["a"], 0, m["h"]), (100, 0, 50), (100, 0, 30)]), m["t"], (-1, 0, 0))
 
 
+def bent_path_in_two_pieces(m):
+    """A line of the length L and an eighth of a circle of the radius R that goes on from it."""
+    L, R = m["L"], m["R"]
+    at = lambda a: (L + R * sin(a), 0, R - R * cos(a))
+    return m.wire(m.line((0, 0, 0), (L, 0, 0)), m.arc3((L, 0, 0), at(pi / 8), at(pi / 4)))
+
+
 C.update({k: (f, p) for k, f, p in (("lever-foot", lever_foot, dict(R=20., L=170., t=12., f=3.)), ("rib-flat-top", flat_topped_gusset, dict(h=180., a=45., t=12.)))})
 
 # steps relative to the parameters, 4e-3 unless given: the blend is accurate to 1e-9 of the size of the solid, which
@@ -829,6 +836,7 @@ C.update({
     "mesh-layers": (lambda m: Elements((m.rect(3, m["b"]) - m.disk(m["r"], (1.5, 1, 0))).extrude(m["h"]), lambda s: s.mesh(.4, element="hex", layers={0: (3, 1.5)})), dict(b=2., r=.4, h=.6)),
     "mesh-pyramids": (lambda m: Elements(m.fragment([m.polygon([(0, 0, 0), (m["a"], 0, 0), (2, 1.5, 0), (0, 1, 0)]).extrude(z).translate(0, 0, o) for z, o in ((m["t"], 0), (1, m["t"]))]), lambda s: s.mesh(.4, element={0: "hex", 1: "tet"})), dict(a=2., t=.5)),
     "swept-parts-flange": (lambda m: swept_parts(m.cylinder(1, 1.5) + m.cylinder(m["R"], m["t"]) - m.cylinder(m["r"], 1.5)), dict(R=2., r=.6, t=.3)),
+    "swept-parts-path": (lambda m: swept_parts(m.sweep(m.rect(2, 2, center=(0, 0, 0), normal=(1, 0, 0)) - m.disk(m["r"], (0, 0, 0), (1, 0, 0)), bent_path_in_two_pieces(m))), dict(r=.5, L=4., R=5.)),
     "swept-parts-tee": (lambda m: swept_parts(m.box(4, 2, m["t"]) + m.box(4, m["w"], 1.5, origin=(0, .85, 0))), dict(t=.3, w=.3)),
 })
 

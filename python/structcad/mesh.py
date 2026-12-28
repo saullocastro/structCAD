@@ -519,6 +519,8 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     >>> print(list(mesh.cells), round(mesh.measure(), 9))
     ['hex8'] 2.0
     """
+    if not (shape.solids or shape.faces or shape.edges or shape.vertices):
+        raise ValueError("mesh: the shape is empty; a cut may have taken everything away, or the parts of a common volume do not meet")
     from .api import Edge, Face, Vertex
     mixed = element if hasattr(element, "items") else {}
     if mixed:

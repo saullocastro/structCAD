@@ -135,3 +135,11 @@ def test_callouts_of_a_blank():
     split = ring.fragment(m.line((3, -19, 0), (3, -5, 0)), m.line((3, 5, 0), (3, 19, 0)))       # bend lines that end at the hole
     for s in (ring, split):
         assert [q.text for q in sc.Drawing(s).view("top").holes()] == ["\xd810"]
+
+
+def test_empty_shape_has_no_mesh():
+    """Family of parts from a table: a bore wider than the part left nothing, and the mesh had no nodes, without a word."""
+    m = sc.Model(d=2.0)
+    s = m.cylinder(diameter=4, height=1) - m.cylinder(diameter=m["d"], height=1)
+    with pytest.raises(ValueError, match="empty"):
+        s.rebuild(d=5.0).mesh(1)
