@@ -936,6 +936,11 @@ The topic "Typical blends, shells and offsets" takes the slower requests of `ver
 
 Corner patches are still slower than in OCCT where three radii meet or the floor of a pocket has a larger radius than its corners.
 
+`survey.py --old OLD` asks the other question: did anything get slower that nobody looked at? Some 280 ordinary parts and calls (`survey_parts.py`), each at two or three sizes, go through the whole
+interface; `--missing` lists methods without a case. Every run is a fork of a process that holds the prepared parts, so it starts from nothing and its peak memory is its own. Processor time on one thread
+is compared, the versions take turns, and whatever exceeds the limit is measured again before it is reported. The results are compared too: a call can be quick because it is wrong. Without `--old` it
+prints the growth with the size and the slowest calls. A new method gets a case there.
+
 ### Primitives and large models
 
 - **Primitives** (`mk_box`, `mk_frustum`, `mk_torus` in `src/build.cpp`) are made at once: which edges bound a face and which side is outside is known. Outlines in the charts follow when something asks for
@@ -1133,3 +1138,18 @@ It is worked out only where something was taken for the same, so other cuts cost
   would be poor there. The factors are constant: the control points depend on module, diameter and clearance as the points do.
 - A fillet circle of the radius q has its centre on the involute parallel to the flank, which is the same involute begun q / r_b farther round the base circle. At the root it touches the flank q before its own length of roll,
   at the tip q after it. If that is below the base circle, it touches the line to the axis. No equation has to be solved.
+
+## What the survey of speed found (`props.cpp`, `distance.cpp`, `topo.cpp`, `mesh.cpp`, `offset.cpp`)
+- *Measures with many parameters* (`Moving` in `props.cpp`). Derivatives go through the integrals in blocks of 8 parameters. A block only integrates the faces and outlines that depend on it; the others have zero derivatives.
+- *The nearest point of a long edge* (`Edge::nearest`). A tree over the polyline, made at the first question and kept with the edge, gives the same place as the search of all its points.
+- *Bounds of swept sections* (`rings` in `distance.cpp`). A tube along a helix is a product: its points are S = sum A_k(u) C_k(v) with the few functions C_k of the section. Bounds of the second derivatives
+  of A_k and C_k add up to much closer bounds than those of the control net, so a coil needs fewer triangles. Pieces are divided until their deviation is small against the *width* of the faces, not only
+  against the part: a wire is thousands of times thinner than its coil is long.
+- *Limits of a search count from the size.* The search of `contact` may go through every piece of both parts before its limit starts. That of `crossings` looks, when its limit is reached, once more at 2000 candidates
+  spread over all of them; before, it had only seen one end of two long faces. Both limits stay what they were for small parts. A search that ends at a limit is no proof that nothing is there.
+- *A plane and a torus.* The bound of their distance had left out the radius of the tube: a ring through a plate did not interfere. It is now the distance of the plane from the centre less both radii in its direction.
+- *Sizes across thin parts* (`across` in `mesh.cpp`). The nearest walls are asked first, and every node of the tree knows the smallest size below it: what cannot make the size smaller is left out. The nodes stay the same.
+- *A sheet that comes back to its own end* (`mk_thicken`). Only triangles that the wall can reach are asked.
+- *Ends of long faces* (`own` in `face_int`). An edge at the far end of a blend starts its integrals at the knot before it, and a rectangle makes up for it. The rectangle has two rows for every knot
+  along v; where the edge has no more, as the tip of a wing, it is left out.
+- *Seeds of offset surfaces* are evaluated by the patches, as the search that follows; blends make hundreds of offset surfaces.

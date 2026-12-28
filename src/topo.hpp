@@ -11,7 +11,9 @@ struct Edge {
   int v0 = -1, v1 = -1, curve = -1; double t0 = 0, t1 = 1;   // explicit curve, or
   int s1 = -1, s2 = -1;                                      // intersection of two surfaces
   std::shared_ptr<const Curve<double>> fit;                  // the same curve in closed form (line, circle) at the current parameters, over t0..t1 of the curve
-  std::vector<V3> poly; std::vector<double> pf; double sag = 0, len = 0; BBox box; std::vector<std::string> tags; };
+  std::vector<V3> poly; std::vector<double> pf; double sag = 0, len = 0; BBox box; std::vector<std::string> tags;
+  struct Near { BoxTree t; const V3 *of = nullptr; size_t n = 0; V3 at[3]; }; mutable std::shared_ptr<const Near> near;      // boxes of eight pieces of a long polyline each, made when asked for
+  size_t nearest(const V3 &X, double &r2, double &w) const; };      // the piece of the polyline that is nearest to X, the first of several; squared distance and fraction of the piece
 struct HE { int e; bool rev; };
 struct Face { int surf = -1; std::vector<std::vector<HE>> loops; std::vector<std::string> tags; };   // loops keep the face on the left in the chart
 struct FaceUse { int f; int sign; };                         // sign +1: outward normal = chart normal

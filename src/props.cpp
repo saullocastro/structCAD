@@ -121,8 +121,11 @@ template <class P> void face_int(Cache<P> &C, Eval<P> &E, int f, int sign, int d
   std::map<std::pair<double, double>, std::vector<AlongU>> known_u;      // basis values at the Gauss nodes of the panels between knots
   // A long blend has hundreds of panels along u and short ends: every point of the far end would integrate over all of them. Such an edge gets a start of its own, the knot before it, and the rectangle
   // between the two starts is added once, over the way of the edge along v: the integral along v = const from one start to the other depends on v only.
-  std::map<int, double> own; if (fixed && brk.size() > 64) for (auto &l : loops) for (auto &h : l) { const double ur = start[&l - &loops[0]]; double lo = 1e300, hi = -1e300; for (auto &q : m.epoly_uv(si, h.e, false)) lo = std::min(lo, q.u), hi = std::max(hi, q.u); const auto at = [&](double u) { return (long)(std::upper_bound(brk.begin(), brk.end(), u) - brk.begin()); };
-    const long i = at(ur), a = at(lo) - 2, b = at(hi) + 1; if (hi - lo > 0.5 * (brk.back() - brk.front())) continue; if (a > i + 32) own[h.e] = brk[(size_t)a]; else if (b < i - 32 && b >= 0) own[h.e] = brk[(size_t)b]; }
+  const std::vector<double> kv = fixed ? rough(*S0.kv, S0.pv, 99) : std::vector<double>();
+  std::map<int, double> own; if (fixed && brk.size() > 64) for (auto &l : loops) for (auto &h : l) { const double ur = start[&l - &loops[0]]; V2 lo{1e300, 1e300}, hi{-1e300, -1e300}; for (auto &q : m.epoly_uv(si, h.e, false)) lo = {std::min(lo.u, q.u), std::min(lo.v, q.v)}, hi = {std::max(hi.u, q.u), std::max(hi.v, q.v)}; const auto at = [&](double u) { return (long)(std::upper_bound(brk.begin(), brk.end(), u) - brk.begin()); };
+    const long i = at(ur), a = at(lo.u) - 2, b = at(hi.u) + 1; if (hi.u - lo.u > 0.5 * (brk.back() - brk.front())) continue;
+    size_t rows = 1; for (double k : kv) rows += k > lo.v && k < hi.v; if (nodes(C, E, h.e, fine, si).pn.size() <= 2 * fine * rows) continue;      // the rectangle has two rows of points for every knot along v: at the tip of a wing more than its outline has
+    if (a > i + 32) own[h.e] = brk[(size_t)a]; else if (b < i - 32 && b >= 0) own[h.e] = brk[(size_t)b]; }
   for (auto &l : loops) for (auto &h : l) { const auto mine = own.find(h.e); const double ur = mine == own.end() ? start[&l - &loops[0]] : mine->second; const Nodes<P> &nd = nodes(C, E, h.e, fine, si); const auto &pn = nd.pn; V2 g0; double fm = 0.5; { int n = (int)m.E[h.e].poly.size(); const auto &p = m.E[h.e].poly; if (n > 2) fm = m.E[h.e].pf[n / 2]; g0 = project(S0, !C.common ? E.b0().edge(h.e, fm) : n > 2 ? p[n / 2] : (p[0] + p[1]) * 0.5); }
     // chart coordinates from the middle outwards, each guided by its neighbour: an edge can go more than half around
     const int np = (int)pn.size() - 1; int km = 0; while (km + 1 < np && pn[km + 1] <= fm) km++;
@@ -138,7 +141,7 @@ template <class P> void face_int(Cache<P> &C, Eval<P> &E, int f, int sign, int d
         std::unique_ptr<Row<P>> row; if (fixed) row.reset(new Row<P>(S, val(v[i]), S.hasoff ? 2 : 1));
         std::vector<P> b{P(ur)}; double ue = val(u[i]); if (level) b.clear(); else if (!brk.empty()) { if (ue > ur) { for (double z : brk) if (z > ur + 1e-12 && z < ue - 1e-12) b.push_back(P(z)); } else for (size_t z = brk.size(); z-- > 0;) if (brk[z] < ur - 1e-12 && brk[z] > ue + 1e-12) b.push_back(P(brk[z])); } else if (!plane) { const int n = S0.type == ST::Sphere ? 2 * fineu : fineu * std::max(1, (int)std::ceil(std::fabs(ue - ur) / 1.3)); for (int z = 1; z < n; z++) b.push_back(P(ur) + (u[i] - P(ur)) * P(double(z) / n)); } b.push_back(u[i]);
         for (size_t s = 0; s + 1 < b.size(); s++) { P L = b[s + 1] - b[s]; if (plane) { for (double x : {0.5 - 0.5 / std::sqrt(3.), 0.5 + 0.5 / std::sqrt(3.)}) { integrand(b[s] + L * P(x), v[i], q); P w = L * P(0.5); for (int c = 0; c < 10; c++) I[c] += q[c] * w; } continue; }      /* a cubic along the line */
-          if (fixed) { const bool keep = s + 2 < b.size(); std::vector<AlongU> here; auto &B = keep ? known_u[{val(b[s]), val(b[s + 1])}] : here; if (B.empty()) for (int j = 0; j < NG; j++) B.emplace_back(S0, val(b[s]) + val(L) * G.x[j]);
+          if (fixed) { const bool keep = s + 2 < b.size(); std::vector<AlongU> here; auto &B = keep ? known_u[{val(b[s]), val(b[s + 1])}] : here; if (B.empty()) B.reserve(NG); if (B.empty()) for (int j = 0; j < NG; j++) B.emplace_back(S0, val(b[s]) + val(L) * G.x[j]);
             for (int j = 0; j < NG; j++) { Vec3<P> A[3][3], X, Su, Sv; row->derivs(B[j], A); S.lift(A, X, Su, Sv);
               moments(X, cross(Su, Sv), q); if (est) es[0][j] = val(q[0]), es[1][j] = val(q[4]) + val(q[5]) + val(q[6]); const P w = L * P(G.w[j]); for (int c = 0; c < 10; c++) I[c] += q[c] * w; }
             if (est) along_u(val(b[s]), val(b[s + 1]), std::fabs(val(L) * val(dv)) * G.w[i] * std::max(G.tail(es[0]) * size, G.tail(es[1]) * along)); continue; }
@@ -202,25 +205,50 @@ const Model::Integral &known(const Model &m, int i, int dim, double L, const V3 
     r.fine = converge([&](const std::array<int, 2> &k, double *o) { face_int(C, E, i, 1, dim, O, o, k[0], k[1], nullptr, &r.ub); }, L, dim, nd, 1e-11, R, {1, 1}, E.surf(m.F[i].surf).spine.empty() ? 1e-10 : 3e-9); }      // the chart of a folded pipe is singular at the tips of the fold: its outline is known less well there
   r.q.fill(0); if (dim == 1) edge_int(C, E, i, O, r.q.data(), r.fine[0]); else face_int(C, E, i, 1, dim, O, r.q.data(), r.fine[0], r.fine[1], nullptr, &r.ub);
   return K[i] = r; }
+// Which blocks of parameters a face or an edge depends on: one bit for each block, from the expressions of its surface, curves and vertices. With more than 64 blocks some share a bit
+struct Blocks {
+  const Model &m; std::vector<uint64_t> node; std::unordered_map<int, uint64_t> s, c, e, f;
+  Blocks(const Model &m_) : m(m_), node(m_.g.n.size(), 0) {
+    const Graph &g = m.g; for (size_t k = 0; k < g.params.size(); k++) node[g.params[k]] |= uint64_t(1) << (k / NP % 64);
+    for (size_t i = 0; i < node.size(); i++) { const auto &q = g.n[i]; if (q.op == Op::Sum) g.terms(q, [&](int j, double) { node[i] |= node[j]; }); else if (q.op == Op::VCoord) node[i] |= vertex(q.a); else if (q.op == Op::ECoord) node[i] |= edge(q.a); else if (q.op != Op::Const && q.op != Op::Param) { if (q.a >= 0) node[i] |= node[q.a]; if (q.b >= 0) node[i] |= node[q.b]; } } }
+  struct Read { const std::vector<uint64_t> &node; uint64_t &r; double operator()(const Expr &e) const { if (e.g) r |= node[e.i]; return e.c; } V3 operator()(const E3 &e) const { return {(*this)(e.x), (*this)(e.y), (*this)(e.z)}; } };
+  uint64_t surf(int i) { const auto q = s.emplace(i, 0); if (q.second) m.surfs[i].map(Read{node, q.first->second}); return q.first->second; }
+  uint64_t curve(int i) { const auto q = c.emplace(i, 0); if (q.second) m.curves[i].map(Read{node, q.first->second}); return q.first->second; }
+  uint64_t edge(int i) { const auto it = e.find(i); if (it != e.end()) return it->second; const Edge &q = m.E[i]; uint64_t r = q.curve >= 0 ? curve(q.curve) : surf(q.s1) | surf(q.s2);
+    for (int v : {q.v0, q.v1}) if (v >= 0) r |= vertex(v); return e[i] = r; }
+  uint64_t vertex(int v) { const Vertex &x = m.V[v]; uint64_t r = 0; if (x.pt >= 0) Read{node, r}(m.points[x.pt]); for (int k : x.curves) r |= curve(k); for (int k : x.surfs) r |= surf(k); return r; }
+  uint64_t face(int i) { const auto it = f.find(i); if (it != f.end()) return it->second; uint64_t r = surf(m.F[i].surf); for (auto &l : m.F[i].loops) for (auto &h : l) r |= edge(h.e); return f[i] = r; }
+};
+// What moves with one block of parameters. On a surface that stays only the outlines that move give a derivative.
+struct Moving {
+  Blocks &b; uint64_t bit; bool operator()(int i, int dim) { return ((dim == 1 ? b.edge(i) : b.face(i)) & bit) != 0; }
+  std::vector<const std::vector<HE> *> loops(int f) { std::vector<const std::vector<HE> *> r; const Face &F = b.m.F[f]; const bool all = b.surf(F.surf) & bit; for (auto &l : F.loops) if (all || std::any_of(l.begin(), l.end(), [&](const HE &h) { return b.edge(h.e) & bit; })) r.push_back(&l); return r; }
+};
+// Integral of a face of which only some outlines move: value from the plain numbers, derivative from these outlines
+template <class P> void face_part(Cache<P> &C, Eval<P> &E, int f, int sign, int dim, const V3 &O, P *out, const Model::Integral &k, const std::vector<const std::vector<HE> *> &loops) {
+  if (loops.size() == E.m.F[f].loops.size()) { face_int(C, E, f, sign, dim, O, out, k.fine[0], k.fine[1], nullptr, &k.ub); return; }
+  std::array<P, 10> t; t.fill(P(0.0)); for (auto *l : loops) face_int(C, E, f, sign, dim, O, t.data(), k.fine[0], k.fine[1], nullptr, &k.ub, nullptr, l); for (int c = 0; c < 10; c++) out[c] += t[c] + P(sign * k.q[c] - val(t[c])); }
 // Many faces on several threads. An evaluation remembers where it searched last, so its results depend in the last digit on what was asked before: the work is divided into the same
 // blocks for any number of threads, each block starts with an evaluation of its own, and the sums are added in the order of the blocks.
 template <class P> struct Own { Eval<double> base; Eval<P> E; Own(Eval<P> &from) : base(from.m, {}, nullptr, Eval<double>::Needed()), E(from.m, from.x.lazy->pv, &base, typename Eval<P>::Needed()) { base.x.lazy.reset(); static_cast<std::vector<double> &>(base.x) = from.b0().x; base.now = true; } };
-template <class P> void in_blocks(Eval<P> &E, const std::vector<std::pair<int, int>> &faces, int dim, double L, const V3 &O, Cache<double> &C0, P *q) {
-  const Model &m = E.m; std::vector<const Model::Integral *> k; Cache<P> common; std::vector<std::pair<const std::array<int, 3>, Nodes<P>> *> todo; std::vector<size_t> from{0}; size_t n = 0;
+template <class P> void in_blocks(Eval<P> &E, const std::vector<std::pair<int, int>> &faces, int dim, double L, const V3 &O, Cache<double> &C0, P *q, Moving *moves) {
+  const Model &m = E.m; std::vector<const Model::Integral *> k; std::vector<std::vector<const std::vector<HE> *>> part; Cache<P> common; std::vector<std::pair<const std::array<int, 3>, Nodes<P>> *> todo; std::vector<size_t> from{0}; size_t n = 0;
   for (size_t i = 0; i < faces.size(); i++) { const Face &f = m.F[faces[i].first]; k.push_back(&known(m, faces[i].first, dim, L, O, C0)); m.fbox(faces[i].first);      // everything that the model keeps is there before the threads start
-    for (auto &l : f.loops) for (auto &h : l) { m.epoly_uv(f.surf, h.e); if (m.E[h.e].curve < 0) for (int s : {m.E[h.e].s1, m.E[h.e].s2}) if (m.surfs[s].type == ST::Nurbs) panels(m, h.e); if (m.surfs[f.surf].type == ST::Nurbs) nodes(C0, E.b0(), h.e, k[i]->fine[0], f.surf); const auto r = common.insert({{h.e, k[i]->fine[0], -1}, Nodes<P>()}); if (r.second) todo.push_back(&*r.first); n++; } if (n >= 512) n = 0, from.push_back(i + 1); }
+    if (moves) part.push_back(moves->loops(faces[i].first)); else { part.emplace_back(); for (auto &l : f.loops) part[i].push_back(&l); }
+    for (auto *l : part[i]) for (auto &h : *l) { m.epoly_uv(f.surf, h.e); if (m.E[h.e].curve < 0) for (int s : {m.E[h.e].s1, m.E[h.e].s2}) if (m.surfs[s].type == ST::Nurbs) panels(m, h.e); if (m.surfs[f.surf].type == ST::Nurbs) nodes(C0, E.b0(), h.e, k[i]->fine[0], f.surf); const auto r = common.insert({{h.e, k[i]->fine[0], -1}, Nodes<P>()}); if (r.second) todo.push_back(&*r.first); n++; } if (n >= 512) n = 0, from.push_back(i + 1); }
   if (from.back() != faces.size()) from.push_back(faces.size()); m.ev(); const size_t step = 512;
   parallel((todo.size() + step - 1) / step, [&](size_t b) { Own<P> o(E); Cache<P> C; for (size_t i = b * step; i < std::min(todo.size(), (b + 1) * step); i++) todo[i]->second = nodes(C, o.E, todo[i]->first[0], todo[i]->first[1]); });
   std::vector<std::array<P, 10>> sum(from.size() - 1);
-  parallel(sum.size(), [&](size_t b) { Own<P> o(E); Cache<P> C; C.common = &common; std::array<P, 10> r; r.fill(P(0.0)); for (size_t i = from[b]; i < from[b + 1]; i++) face_int(C, o.E, faces[i].first, faces[i].second, dim, O, r.data(), k[i]->fine[0], k[i]->fine[1], nullptr, &k[i]->ub); sum[b] = r; });
+  parallel(sum.size(), [&](size_t b) { Own<P> o(E); Cache<P> C; C.common = &common; std::array<P, 10> r; r.fill(P(0.0)); for (size_t i = from[b]; i < from[b + 1]; i++) face_part(C, o.E, faces[i].first, faces[i].second, dim, O, r.data(), *k[i], part[i]); sum[b] = r; });
   for (auto &r : sum) for (int c = 0; c < 10; c++) q[c] += r[c]; }
-template <class P> std::array<P, 10> all(Eval<P> &E, const Body &b, int dim, const V3 &A) {
+// moves: tells which faces (edges, if dim is 1) depend on the parameters of E; the others are constants
+template <class P> std::array<P, 10> all(Eval<P> &E, const Body &b, int dim, const V3 &A, Moving *moves = nullptr) {
   std::array<P, 10> q; q.fill(P(0.0)); std::vector<int> f, e, v; collect(E.m, b, f, e, v); const Model &m = E.m; const BBox box = m.bbox(b); const double L = box.diag(); const V3 O = near_point(box), T = O - A; static thread_local Cache<double> C0; C0.clear(); Cache<P> C;
-  auto add = [&](int i, int sign) { const auto &k = known(m, i, dim, L, O, C0); if constexpr (std::is_same<P, double>::value) { for (int c = 0; c < 10; c++) q[c] += sign * k.q[c]; } else if (dim == 1) edge_int(C, E, i, O, q.data(), k.fine[0]); else face_int(C, E, i, sign, dim, O, q.data(), k.fine[0], k.fine[1], nullptr, &k.ub); };
-  std::vector<std::pair<int, int>> many; if (!std::is_same<P, double>::value && f.size() > 128) { if (dim == 2) for (int i : f) many.push_back({i, 1}); if (dim == 3) for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) many.push_back({u.f, u.sign}); }
-  if (many.size() > 128) { if constexpr (!std::is_same<P, double>::value) in_blocks(E, many, dim, L, O, C0, q.data()); }
-  else if (dim == 3) { for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) add(u.f, u.sign); }
-  else for (int i : dim == 2 ? f : e) add(i, 1);
+  auto add = [&](int i, int sign) { const auto &k = known(m, i, dim, L, O, C0); if (std::is_same<P, double>::value || (moves && !(*moves)(i, dim))) { for (int c = 0; c < 10; c++) q[c] += P(sign * k.q[c]); } else if (dim == 1) edge_int(C, E, i, O, q.data(), k.fine[0]); else if (moves) face_part(C, E, i, sign, dim, O, q.data(), k, moves->loops(i)); else face_int(C, E, i, sign, dim, O, q.data(), k.fine[0], k.fine[1], nullptr, &k.ub); };
+  std::vector<std::pair<int, int>> use, many; if (dim == 3) { for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) use.push_back({u.f, u.sign}); } else for (int i : dim == 2 ? f : e) use.push_back({i, 1});
+  if (!std::is_same<P, double>::value && dim > 1 && f.size() > 128) for (auto &u : use) if (!moves || (*moves)(u.first, dim)) many.push_back(u);
+  if (many.size() > 128) { if constexpr (!std::is_same<P, double>::value) { in_blocks(E, many, dim, L, O, C0, q.data(), moves); if (moves) for (auto &u : use) if (!(*moves)(u.first, dim)) add(u.first, u.second); } }
+  else for (auto &u : use) add(u.first, u.second);
   if constexpr (std::is_same<P, double>::value) if (dim == 3) {      // the triangulated faces enclose the same volume up to their distance from the surfaces
     double w = 0, room = 0; if (b.solids.empty()) return q; const V3 Q = m.E[m.F[b.solids[0].shells[0][0].f].loops[0][0].e].poly[0]; for (auto &s : b.solids) for (auto &sh : s.shells) for (auto &u : sh) { double A = 0; w += u.sign * m.cone6(u.f, Q, &A) / 6; double sag = m.fdev(u.f); for (auto &l : m.F[u.f].loops) for (auto &h : l) sag = std::max(sag, m.E[h.e].sag); room += 1.5 * A * (sag + m.tol * L); }      /* vertices can be beside a face by the tolerance */
     if (!(std::fabs(w - q[0]) <= room + 1e-6 * std::fabs(w) + 1e-9 * L * L * L)) throw std::runtime_error("the volume integral (" + std::to_string(q[0]) + ") disagrees with the triangulated faces (" + std::to_string(w) + "): a face is not described consistently"); }
@@ -230,7 +258,9 @@ template <class P> std::array<P, 10> all(Eval<P> &E, const Body &b, int dim, con
 }  // namespace
 Props props(Model &m, const Body &b, int dim, const V3 &about, bool derivatives) {
   Props R; auto a = all<double>(m.ev(), b, dim, about); R.v.assign(a.begin(), a.end()); auto p0 = m.pvals(); int np = (int)p0.size(); R.d.assign(10, std::vector<double>(np, 0)); if (!derivatives) return R;
-  for (int c = 0; c < np; c += NP) { std::vector<D8> pv(p0.begin(), p0.end()); for (int k = c; k < std::min(np, c + NP); k++) pv[k].d[k - c] = 1; Eval<D8> E(m, pv, &m.ev(), Eval<D8>::Needed()); auto q = all<D8>(E, b, dim, about); for (int i = 0; i < 10; i++) for (int k = c; k < std::min(np, c + NP); k++) R.d[i][k] = q[i].d[k - c]; }
+  std::unique_ptr<Blocks> B; if (np > NP) B.reset(new Blocks(m));
+  for (int c = 0; c < np; c += NP) {
+    std::vector<D8> pv(p0.begin(), p0.end()); for (int k = c; k < std::min(np, c + NP); k++) pv[k].d[k - c] = 1; Eval<D8> E(m, pv, &m.ev(), Eval<D8>::Needed()); std::unique_ptr<Moving> M; if (B) M.reset(new Moving{*B, uint64_t(1) << (c / NP % 64)}); auto q = all<D8>(E, b, dim, about, M.get()); for (int i = 0; i < 10; i++) for (int k = c; k < std::min(np, c + NP); k++) R.d[i][k] = q[i].d[k - c]; }
   return R; }
 double shell_volume(Model &m, const std::vector<FaceUse> &sh) { double v = 0; Cache<double> C; BBox b; for (auto &u : sh) b.add(m.fbox(u.f)); const V3 O = near_point(b); for (auto &u : sh) v += u.sign * known(m, u.f, 3, b.diag(), O, C).q[0]; return v; }      // kept for the measures that follow
 }  // namespace sc

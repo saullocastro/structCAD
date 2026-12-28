@@ -362,23 +362,35 @@ bool Model::untangle(int f) const {
     size_t now = 0; for (auto &c : cut) now += c.second.size(); if (round && now > 200 && now > last) return false; last = now;      // edges that lie on each other: every division makes more crossings
     if (bad) return false; if (cut.empty()) return true; for (auto &c : cut) if (E[c.first].poly.size() > 5000) return false; refine(cut); }
   return false; }
+size_t Edge::nearest(const V3 &X, double &r2, double &w) const {
+  r2 = 1e300; w = 0; size_t at = 0; const size_t n = poly.size() - 1; const auto look = [&](size_t a, size_t b) { for (size_t k = a; k < b; k++) { const V3 o = poly[k], d = poly[k + 1] - o; const double v = std::min(1.0, std::max(0.0, dot(X - o, d) / dot(d, d))); const V3 q = o + d * v - X; const double r = dot(q, q); if (r < r2 || (r == r2 && k < at)) r2 = r, at = k, w = v; } };
+  if (n < 64) { look(0, n); return at; }
+  std::shared_ptr<const Near> T = std::atomic_load(&near); const auto same = [&](const V3 &a, const V3 &b) { return a.x == b.x && a.y == b.y && a.z == b.z; };      // several threads may ask; a copy of the edge can have got other points
+  if (!T || T->n != n || T->of != poly.data() || !same(T->at[0], poly[0]) || !same(T->at[1], poly[n / 2]) || !same(T->at[2], poly[n])) {
+    std::vector<BBox> b((n + 7) / 8); for (size_t k = 0; k < n; k++) b[k / 8].add(poly[k]), b[k / 8].add(poly[k + 1]); auto N = std::make_shared<Near>(); N->t = BoxTree(std::move(b)); N->of = poly.data(); N->n = n; N->at[0] = poly[0]; N->at[1] = poly[n / 2]; N->at[2] = poly[n]; T = N; std::atomic_store(&near, T); }
+  const auto away = [&](const BBox &b) { double s = 0; for (int c = 0; c < 3; c++) { const double d = std::max({0.0, b.lo[c] - X[c], X[c] - b.hi[c]}); s += d * d; } return s * (1 - 1e-9); };
+  const auto &N = T->t.n; std::pair<double, int> st[128]; int k = 0; st[k++] = {away(N[0].box), 0};
+  while (k) { const auto q = st[--k]; if (q.first > r2) continue; const auto &p = N[q.second]; if (p.kid < 0) { for (int i = p.lo; i < p.hi; i++) { const size_t g = 8 * (size_t)T->t.item[i]; if (away(T->t.b[T->t.item[i]]) <= r2) look(g, std::min(n, g + 8)); } continue; }
+    const double a = away(N[p.kid].box), b = away(N[p.kid + 1].box); st[k++] = a < b ? std::make_pair(b, p.kid + 1) : std::make_pair(a, p.kid); st[k++] = a < b ? std::make_pair(a, p.kid) : std::make_pair(b, p.kid + 1); }      // the nearer one first
+  return at; }
+// The piece of the polyline with the fraction f, a point between two pieces belongs to the first
+static size_t piece_of(const std::vector<double> &pf, double f) { return size_t(std::lower_bound(pf.begin() + 1, pf.end() - 1, f) - pf.begin()) - 1; }
 double Model::eproject(int i, const V3 &X, double &f, double far) const {
   const Edge &e = E[i]; double best = 1e300; f = 0;
   if (e.curve >= 0) { const Curve<double> &c = ev().curve(e.curve); if (c.type == CT::Ellipse && c.a == c.b && std::fabs(e.t1 - e.t0) < 2 * PI) { const double g = 0.5 * (e.t0 + e.t1); f = std::min(1.0, std::max(0.0, (project(c, X, &g) - e.t0) / (e.t1 - e.t0))); return norm(c.eval<double>(e.t0 + (e.t1 - e.t0) * f) - X); } }
-  for (size_t k = 0; k + 1 < e.poly.size(); k++) { V3 a = e.poly[k], d = e.poly[k + 1] - a; double w = std::min(1.0, std::max(0.0, dot(X - a, d) / dot(d, d))); V3 q = a + d * w - X; double r = dot(q, q);
-    if (r < best) { best = r; f = e.pf[k] + w * (e.pf[k + 1] - e.pf[k]); } }
+  if (e.poly.size() > 1) { double w; const size_t k = e.nearest(X, best, w); f = e.pf[k] + w * (e.pf[k + 1] - e.pf[k]); }
   if ((e.poly.size() == 2 && e.sag == 0) || std::sqrt(best) > far + 3 * e.sag + 1e-9 * e.len) return std::sqrt(best);
   if (e.curve >= 0) { const Curve<double> &c = ev().curve(e.curve); double g = e.t0 + (e.t1 - e.t0) * f, t = project(c, X, &g); f = std::min(1.0, std::max(0.0, (t - e.t0) / (e.t1 - e.t0))); return norm(c.eval<double>(e.t0 + (e.t1 - e.t0) * f) - X); }
   if (e.fit) { const Curve<double> &c = *e.fit; const double g = c.t0 + (c.t1 - c.t0) * f; f = std::min(1.0, std::max(0.0, (project(c, X, &g) - c.t0) / (c.t1 - c.t0))); return norm(epoint(i, f) - X); }
   // Points on the edge first, which are most: the direction is taken from the polyline and its speed corrected by the last step (secant), without exact tangents.
-  const double start = f; { V3 X0, t; guide(e, f, X0, t); double sp = 0, f0 = f, r0 = 0; { size_t k = 0; while (k + 2 < e.pf.size() && e.pf[k + 1] < f) k++; sp = dot(e.poly[k + 1] - e.poly[k], t) / (e.pf[k + 1] - e.pf[k]); } double g = f; bool on = false;
+  const double start = f; { V3 X0, t; guide(e, f, X0, t); double sp = 0, f0 = f, r0 = 0; { const size_t k = piece_of(e.pf, f); sp = dot(e.poly[k + 1] - e.poly[k], t) / (e.pf[k + 1] - e.pf[k]); } double g = f; bool on = false;
     for (int it = 0; it < 8 && std::fabs(sp) > 0; it++) { const V3 D = X - epoint(i, g); const double r = dot(D, t); if (it && std::fabs(g - f0) > 1e-9 && std::fabs(r - r0) > 0) { const double z = (r0 - r) / (g - f0); if (z / sp > 0.5 && z / sp < 2) sp = z; }
       f0 = g; r0 = r; const double n = std::min(1.0, std::max(0.0, g + r / sp)); const bool stop = std::fabs(n - g) < 1e-13; if (norm(D) < 1e-12 * e.len || (stop && norm(D) < 1e-9 * e.len)) { on = true; g = stop ? n : g; break; } if (stop) break; g = n; }
     f = std::min(1.0, std::max(0.0, g)); if (on) return norm(epoint(i, f) - X); }
   // Other points: root of the slope of the distance by secants, kept between the ends of the neighbouring pieces of the polyline. A plain step along the tangent would
   // diverge for points farther away than the radius of curvature.
   auto slope = [&](double g) { const V3 t = etangent(i, g); return dot(X - epoint(i, g), t) / dot(t, t); };      // > 0: the nearest point lies ahead
-  size_t k = 0; const size_t n = e.pf.size(); while (k + 2 < n && e.pf[k + 1] < start) k++;
+  const size_t n = e.pf.size(), k = piece_of(e.pf, start);
   double lo = e.pf[k ? k - 1 : 0], hi = e.pf[std::min(n - 1, k + 2)], x = std::min(hi, std::max(lo, f)), y = slope(x), xo = x, yo = y; bool sl = false, sh = false;      // sl, sh: the slope at this end is known to point inwards
   for (int it = 0; it < 80 && y != 0; it++) {
     if (y > 0) { if (x >= hi && !sh) { if (hi >= 1) break; hi = std::min(1.0, hi + (hi - lo)); } lo = x; sl = true; } else { if (x <= lo && !sl) { if (lo <= 0) break; lo = std::max(0.0, lo - (hi - lo)); } hi = x; sh = true; }

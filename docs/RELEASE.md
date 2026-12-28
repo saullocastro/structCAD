@@ -9,7 +9,8 @@ For the maintainer. structCAD is released first, structiga after it, because str
 3. **GitHub:** *Settings > Pages*: branch `gh-pages`, folder `/ (root)`.
 
 ## Every release
-1. `master` is green in *Actions* (tests, doc), and the section `## Unreleased` of `CHANGELOG.md` says what a user gets.
+1. `master` is green in *Actions* (tests, doc), and the section `## Unreleased` of `CHANGELOG.md` says what a user gets. Compare the speed with the last release, 3 minutes with 6 processes:
+   `python verification/speed/survey.py --old OLD`, where OLD is a clone of that version with its built library. It must end with exit code 0; what is slower or has other results is explained or repaired first.
 2. In a clean clone of `master`, one command for the version, the change log, `CITATION.cff`, two commits and the tag. Nothing is pushed:
    ```
    git checkout master && git pull

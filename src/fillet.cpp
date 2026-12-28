@@ -22,9 +22,10 @@ constexpr int DEG = 9;                                      // along the edge
 // normal of an analytic surface, away from its axis or centre; also valid for points near the surface
 inline V3 chart_normal(const Surf<double> &s, const V3 &X) { V2 c = project(s, X); return s.normal(c.u, c.v); }
 // at the foot of X: found on the offset surface through X, because the derivative of a foot point is exact only for points on the surface
-inline E3 chart_normal(const Surf<Expr> &s, const E3 &X) {
-  auto num = [](const Surf<Expr> &f) { return f.map([](const auto &x) { return val(x); }); }; const Surf<double> s0 = num(s); const V2 c = project(s0, val(X)); const double d = dot(val(X) - s0.eval<double>(c.u, c.v), s0.normal(c.u, c.v));
-  Surf<Expr> t = s; t.off = s.hasoff ? s.off + Expr(d) : Expr(d); t.hasoff = true; t.grid.reset(); Expr u, v; Proj<Expr>::uv(t, num(t), X, &c, u, v); return s.normal(u, v); }
+// known: the surface at the current parameters, if the model has it already: with its seeds and Bezier patches, which would be made again for every point
+inline E3 chart_normal(const Surf<Expr> &s, const E3 &X, const Surf<double> *known = nullptr) {
+  std::unique_ptr<Surf<double>> own; if (!known) own.reset(new Surf<double>(s.map([](const auto &x) { return val(x); }))); const Surf<double> &s0 = known ? *known : *own; const V2 c = project(s0, val(X)); const double d = dot(val(X) - s0.eval<double>(c.u, c.v), s0.normal(c.u, c.v));
+  Surf<Expr> t = s; t.off = s.hasoff ? s.off + Expr(d) : Expr(d); t.hasoff = true; t.grid.reset(); Surf<double> t0 = s0; t0.off = val(t.off); t0.hasoff = true; t0.grid.reset(); Expr u, v; Proj<Expr>::uv(t, t0, X, &c, u, v); return s.normal(u, v); }
 template <class T> Vec3<T> away(const Surf<T> &s, const Vec3<T> &X) {
   if (s.type == ST::Nurbs) return chart_normal(s, X);       // its chart normal
   Vec3<T> q = X - s.o; auto radial = [&] { return unit(q - s.ez * dot(q, s.ez)); };
@@ -445,7 +446,7 @@ struct Filleter {
     if (!reach(o, val(cut.d))) return false; if (!cut.angle) return reach(p, val(cut.other));
     const double al = val(cut.other); const V3 n = outward(g[o], T[o]), w = into(o, n, t) * -std::cos(al) + unit(n - t * dot(n, t)) * (q * std::sin(al)), k = cross(w, t), a = into(p, outward(st.f[p], G), t); const double x = dot(k, T[o] - G) / dot(k, a); if (!(x > 0 && x < L)) fail("the chamfer line at this angle does not reach the other face");
     T[p] = G + a * x; return solve({surf(g[p]), plane_at(T[o], w, t)}, T[p], &G, &t); }
-  E3 outer(int f, const E3 &X) { const double s = side(f, val(X)); const Surf<Expr> S0 = m.surfs[sid(f)]; return away(S0, X) * Expr(s); }
+  E3 outer(int f, const E3 &X) { const double s = side(f, val(X)); const Surf<Expr> S0 = m.surfs[sid(f)]; return (S0.type == ST::Nurbs ? chart_normal(S0, X, &m.ev().surf(sid(f))) : away(S0, X)) * Expr(s); }
   E3 tangent(const Step &st, const E3 &G, const V3 &d) { const E3 t = unit(cross(outer(st.f[0], G), outer(st.f[1], G))); return dot(val(t), d) < 0 ? -t : t; }      // of the edge, from its two faces
   // the same with expressions; T0: the points as numbers
   void contacts(const Step &st, const int *g, const E3 &G, const E3 &t, const V3 *T0, E3 *T) {
