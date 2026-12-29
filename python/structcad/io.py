@@ -404,6 +404,12 @@ def _face_uses(shape):
     return r + [(f, 1) for f in shape._b.free_faces]
 
 
+def _far(X):
+    """Are the points so far from the origin, a hundred times their extent, that numbers of 32 bits or 9 digits hold their shape badly?"""
+    lo, hi = X.min(0), X.max(0)
+    return max(np.abs(lo).max(), np.abs(hi).max()) > 100 * np.linalg.norm(hi - lo)
+
+
 def write_stl(shape, path, binary=True, size=None, angle=0.2, deflection=None):
     """Write a triangulated surface in the STL format.
 
@@ -426,6 +432,11 @@ def write_stl(shape, path, binary=True, size=None, angle=0.2, deflection=None):
     ------
     ValueError
         For an assembly, a shape without faces, or if `size` and `deflection` are both given.
+
+    Warns
+    -----
+    UserWarning
+        If the shape is so far from the origin that single precision turns or flattens triangles.
 
     See Also
     --------
@@ -457,13 +468,20 @@ def write_stl(shape, path, binary=True, size=None, angle=0.2, deflection=None):
     if binary:
         a = np.zeros(len(t), dtype=[("n", "<f4", 3), ("p", "<f4", (3, 3)), ("a", "<u2")])
         a["n"], a["p"] = n, P
+        if _far(X):
+            Q = a["p"].astype(float)
+            q = np.cross(Q[:, 1] - Q[:, 0], Q[:, 2] - Q[:, 0])
+            if bad := int(((q * n).sum(1) <= 0.9 * np.linalg.norm(q, axis=1)).sum()):
+                _warn(f"STL: the shape is so far from the origin, up to {np.abs(X).max():.6g}, that {bad} of {len(t)} triangles are turned or flattened by the single precision of the binary format; "
+                      "move it closer to the origin or use binary=False")
         with open(path, "wb") as f:
             f.write(b"structCAD".ljust(80) + np.uint32(len(t)).tobytes() + a.tobytes())
     else:
+        row = "vertex %.15g %.15g %.15g\n" if _far(X) else "vertex %.9g %.9g %.9g\n"
         with open(path, "w") as f:
             f.write("solid structCAD\n")
             for q, p in zip(n, P):
-                f.write("facet normal %.9g %.9g %.9g\nouter loop\n" % tuple(q) + "".join("vertex %.9g %.9g %.9g\n" % tuple(v) for v in p) + "endloop\nendfacet\n")
+                f.write("facet normal %.9g %.9g %.9g\nouter loop\n" % tuple(q) + "".join(row % tuple(v) for v in p) + "endloop\nendfacet\n")
             f.write("endsolid structCAD\n")
 
 

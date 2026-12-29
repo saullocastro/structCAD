@@ -104,3 +104,33 @@ def test_fields_of_vtk(tmp_path):
     for bad in (np.zeros((n, 6)), np.zeros((n, 2)), np.zeros(n + 3)):
         with pytest.raises(ValueError, match="point_data"):
             M.export(tmp_path / "a.vtk", point_data={"s": bad})
+
+
+def test_triangles_far_from_the_origin(tmp_path):
+    """32-bit numbers turned 164 triangles of a spring in a glTF file, and flattened thousands in an STL file, without a word."""
+    import json
+    m = sc.Model()
+    s = m.sweep(m.disk(.3, (3, 0, 0), normal=(0, 1, 0)), m.helix(3, 2, 3)).translate((1e6, -3e5, 2e6))
+    s.export(tmp_path / "a.glb")
+    b = open(tmp_path / "a.glb", "rb").read()
+    n = int.from_bytes(b[12:16], "little")
+    G, D = json.loads(b[20:20 + n]), b[28 + n:]
+    p = G["meshes"][0]["primitives"][0]
+
+    def get(i, t, k):
+        a = G["accessors"][i]
+        return np.frombuffer(D, t, a["count"] * k, G["bufferViews"][a["bufferView"]]["byteOffset"]).reshape(-1, k)
+    X, N, tri = get(p["attributes"]["POSITION"], "<f4", 3).astype(float), get(p["attributes"]["NORMAL"], "<f4", 3), get(p["indices"], "<u4", 3)
+    q = np.cross(X[tri[:, 1]] - X[tri[:, 0]], X[tri[:, 2]] - X[tri[:, 0]])
+    assert ((q * N[tri[:, 0]]).sum(1) > 0).all()
+    M = [np.reshape(k.get("matrix", np.eye(4).ravel()), (4, 4)).T for k in G["nodes"]]
+    Y = X @ (M[0] @ M[1])[:3, :3].T + (M[0] @ M[1])[:3, 3]
+    lo, hi = np.array(s.bbox) / 1e3
+    assert np.allclose(Y.min(0), (lo[0], lo[2], -hi[1]), atol=2e-5, rtol=0) and np.allclose(Y.max(0), (hi[0], hi[2], -lo[1]), atol=2e-5, rtol=0)
+    with pytest.warns(UserWarning, match="single precision"):
+        s.export(tmp_path / "a.stl")
+    s.export(tmp_path / "b.stl", binary=False)
+    V = np.array([r.split()[1:] for r in open(tmp_path / "b.stl") if r.startswith("vertex")], float).reshape(-1, 3, 3)
+    n = np.array([r.split()[2:] for r in open(tmp_path / "b.stl") if r.startswith("facet")], float)
+    q = np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0])
+    assert ((q * n).sum(1) > .99 * np.linalg.norm(q, axis=1)).all()

@@ -4,7 +4,7 @@ import json
 import os
 import re
 import numpy as np
-from .io import Assembly, _face_uses, _names, color_of, parse_color
+from .io import Assembly, _far, _face_uses, _names, color_of, parse_color
 from .tess import tessellate
 
 _GREY = (0.72, 0.74, 0.77)
@@ -110,11 +110,12 @@ def write_gltf(shape, path, deflection=None, angle=0.35, colors=None, color=_GRE
     def mesh(s, title):
         if id(s) not in done:
             F, prims = tessellate(s, deflection, angle), []
+            shift = F.nodes.mean(0) if _far(F.nodes) else np.zeros(3)                      # far away 32 bits would not hold the shape: the matrix of the node, a text, brings it there
             for rgb, ks in _groups(s, colors, parse_color(color)).items():
                 P, N, I, n, t, info = [], [], [], 0, 0, []
                 for k in ks:
                     f, tri, v, nor = F.faces[k]
-                    P.append(F.nodes[v])
+                    P.append(F.nodes[v] - shift)
                     N.append(nor)
                     I.append(tri + n)
                     info.append([f, t, len(tri), _names(s.model._m.face_info(f)["tags"])])
@@ -123,10 +124,10 @@ def write_gltf(shape, path, deflection=None, angle=0.35, colors=None, color=_GRE
                 prims.append(dict(attributes=at, indices=store(np.concatenate(I).astype("<u4").ravel(), 34963, "SCALAR"), material=material(rgb, bool(s._b.free_faces)), extras=dict(faces=info)))
             if edges and F.edges:
                 u, i = np.unique(np.concatenate([np.c_[c[:-1], c[1:]].ravel() for c in F.edges.values()]), return_inverse=True)
-                prims.append(dict(attributes=dict(POSITION=store(F.nodes[u].astype("<f4"), 34962, "VEC3", True)), indices=store(i.astype("<u4").ravel(), 34963, "SCALAR"),
+                prims.append(dict(attributes=dict(POSITION=store((F.nodes[u] - shift).astype("<f4"), 34962, "VEC3", True)), indices=store(i.astype("<u4").ravel(), 34963, "SCALAR"),
                                   material=material((0.1, 0.1, 0.1), False, True), mode=1))
             G["meshes"].append(dict(name=title, primitives=prims))
-            done[id(s)] = len(G["meshes"]) - 1
+            done[id(s)] = len(G["meshes"]) - 1, shift
         return done[id(s)]
 
     def node(**k):
@@ -136,8 +137,12 @@ def write_gltf(shape, path, deflection=None, angle=0.35, colors=None, color=_GRE
     def tree(parts):
         r = []
         for q, n, M in parts:
+            if not isinstance(q, Assembly):
+                k, shift = mesh(q, n)
+                M = np.array(M, float)
+                M[:3, 3] += M[:3, :3] @ shift
             p = None if np.array_equal(M, np.eye(4)) else M.T.ravel().tolist()
-            r.append(node(name=n, matrix=p, children=tree(q.parts)) if isinstance(q, Assembly) else node(name=n, matrix=p, mesh=mesh(q, n)))
+            r.append(node(name=n, matrix=p, children=tree(q.parts)) if isinstance(q, Assembly) else node(name=n, matrix=p, mesh=k))
         return r
     k = _METRE[units]
     R = np.diag([k, k, k, 1.0]) if up == "z" else np.array([[k, 0, 0, 0], [0, 0, k, 0], [0, -k, 0, 0], [0, 0, 0, 1.0]])
@@ -205,7 +210,9 @@ def write_obj(shape, path, deflection=None, angle=0.35, colors=None, color=_GREY
         for s, title, M in _placed(shape, name):
             F = seen[id(s)] = seen.get(id(s)) or tessellate(s, deflection, angle)
             f.write(f"o {_word(title)}\n")
-            f.writelines("v %.9g %.9g %.9g\n" % tuple(x) for x in F.nodes @ M[:3, :3].T + M[:3, 3])
+            X = F.nodes @ M[:3, :3].T + M[:3, 3]
+            row = "v %.15g %.15g %.15g\n" if _far(X) else "v %.9g %.9g %.9g\n"
+            f.writelines(row % tuple(x) for x in X)
             for rgb, ks in _groups(s, colors, parse_color(color)).items():
                 f.write(f"usemtl {mats.setdefault(rgb, f'color{len(mats)}')}\n")
                 for k in ks:
@@ -262,6 +269,7 @@ def write_vrml(shape, path, deflection=None, angle=0.35, colors=None, color=_GRE
 
     def body(s):
         F, out = tessellate(s, deflection, angle), []
+        number = "%.15g %.15g %.15g" if _far(F.nodes) else "%.9g %.9g %.9g"
         for rgb, ks in _groups(s, colors, parse_color(color)).items():
             v, i = np.unique(np.concatenate([F.faces[k][2] for k in ks]), return_inverse=True)
             tri, nor, nn = [], [], 0
@@ -272,14 +280,14 @@ def write_vrml(shape, path, deflection=None, angle=0.35, colors=None, color=_GRE
                 nn += n
             tri = np.concatenate(tri)
             out.append("Shape {\nappearance Appearance { material Material { diffuseColor %.6g %.6g %.6g } }\ngeometry IndexedFaceSet {\n" % rgb
-                       + f"solid {'FALSE' if s._b.free_faces else 'TRUE'}\ncoord Coordinate {{ point [\n{rows(F.nodes[v], '%.9g %.9g %.9g')} ] }}\n"
+                       + f"solid {'FALSE' if s._b.free_faces else 'TRUE'}\ncoord Coordinate {{ point [\n{rows(F.nodes[v], number)} ] }}\n"
                        f"normal Normal {{ vector [\n{rows(np.concatenate(nor), '%.6f %.6f %.6f')} ] }}\n"
                        f"coordIndex [\n{rows(tri[:, :3], '%d,%d,%d,-1')} ]\nnormalIndex [\n{rows(tri[:, 3:], '%d,%d,%d,-1')} ]\n}} }}\n")
         if edges and F.edges:
             u, i = np.unique(np.concatenate(list(F.edges.values())), return_inverse=True)
             cut = np.split(i.ravel(), np.cumsum([len(c) for c in F.edges.values()])[:-1])
             out.append("Shape {\nappearance Appearance { material Material { emissiveColor 0.1 0.1 0.1 } }\ngeometry IndexedLineSet {\n"
-                       f"coord Coordinate {{ point [\n{rows(F.nodes[u], '%.9g %.9g %.9g')} ] }}\ncoordIndex [\n" + ",\n".join(",".join(map(str, c)) + ",-1" for c in cut) + " ]\n} }\n")
+                       f"coord Coordinate {{ point [\n{rows(F.nodes[u], number)} ] }}\ncoordIndex [\n" + ",\n".join(",".join(map(str, c)) + ",-1" for c in cut) + " ]\n} }\n")
         return "".join(out)
 
     def group(q, title):
