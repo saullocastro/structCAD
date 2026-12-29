@@ -121,7 +121,13 @@ struct SecondBound {
       default: break; }
     auto range = [](const std::vector<double> &K, int n, double lo, double hi, int &a, int &b) { a = std::min(n - 1, std::max(0, int(std::upper_bound(K.begin(), K.end(), lo) - K.begin()) - 1)); b = std::max(a, std::min(n - 1, int(std::lower_bound(K.begin(), K.end(), hi) - K.begin()) - 1)); };
     int a0, a1, b0, b1; range(U, nu, lu, hu, a0, a1); range(W, nv, lv, hv, b0, b1); Span m; for (int a = a0; a <= a1; a++) for (int b = b0; b <= b1; b++) { const Span &q = sp[a * nv + b]; m.uu = std::max(m.uu, q.uu); m.uv = std::max(m.uv, q.uv); m.vv = std::max(m.vv, q.vv); }
-    double r = (m.uu * du * du + 2 * m.uv * du * dv + m.vv * dv * dv) / 8; for (int a = a0 + 1; a <= a1; a++) r += 0.25 * cu[a] * du; for (int b = b0 + 1; b <= b1; b++) r += 0.25 * cv[b] * dv; return r; }
+    // Large second derivatives in a short part of the range, as at the end of a pipe along a sharp bend, count less. Taylor's formula from a place to the three corners gives the error as an integral of them;
+    // in one direction their weight is at most that of a chord, (x - l) (h - x) / (h - l)
+    auto chord = [](double l, double h, double a, double b) { a = std::max(a, l) - l; b = std::min(b, h) - l; return h > l && b > a ? ((h - l) * (b * b - a * a) / 2 - (b * b * b - a * a * a) / 3) / (h - l) : 0.0; };
+    double iu = 0, iw = 0, jv = 0, jw = 0; for (int a = a0; a <= a1; a++) { double x = 0, y = 0; for (int b = b0; b <= b1; b++) x = std::max(x, sp[a * nv + b].uu), y = std::max(y, sp[a * nv + b].uv); iu += x * chord(lu, hu, U[a], U[a + 1]); iw += y * std::max(0.0, std::min(hu, U[a + 1]) - std::max(lu, U[a])); }
+    for (int b = b0; b <= b1; b++) { double x = 0, y = 0; for (int a = a0; a <= a1; a++) x = std::max(x, sp[a * nv + b].vv), y = std::max(y, sp[a * nv + b].uv); jv += x * chord(lv, hv, W[b], W[b + 1]); jw += y * std::max(0.0, std::min(hv, W[b + 1]) - std::max(lv, W[b])); }
+    double r = std::min(m.uu * du * du / 8, iu) + std::min(m.uv * du * dv / 4, 2 * std::min(iw * dv, jw * du)) + std::min(m.vv * dv * dv / 8, jv);
+    auto kink = [](double l, double h, double x) { return h > l ? std::max(0.0, x - l) * std::max(0.0, h - x) / (h - l) : 0.0; }; for (int a = a0 + 1; a <= a1; a++) r += cu[a] * kink(lu, hu, U[a]); for (int b = b0 + 1; b <= b1; b++) r += cv[b] * kink(lv, hv, W[b]); return r; }
 };
 
 // ------------------------------------------------------------------------------------------------ the shape and its pieces
@@ -612,11 +618,16 @@ std::vector<Meeting> crossings(Near &whole, double tol, int face, const std::set
   return R; }
 
 // ------------------------------------------------------------------------------------------------ points and rays
+// A search that takes long, as from the centre of a ball, ends with a coarse tolerance. So that it cannot end at a place that is only near by, the exact feet on all faces and edges are asked first
+void Near::sure(const V3 &x, const Foot &y, Pair &best) const {
+  BBox X; X.add(x); auto take = [&](const Foot &a) { if (!(norm(a.x - x) < best.d)) return; const Pair p = local(*this, *this, a, y); if (p.d < best.d) best = p; };
+  for (int f : fs) { const auto &S = m.ev().surf(m.F[f].surf); if (box_gap(m.fbox(f), X) - 3 * m.fdev(f) >= best.d || apart(S, x) >= best.d) continue; Foot a; a.kind = 2; a.id = f; a.uv = project(S, x); a.x = S.eval<double>(a.uv.u, a.uv.v); if (on(a)) take(a); }
+  for (int e : es) { BBox b = m.E[e].box; b.grow(m.E[e].sag); if (box_gap(b, X) >= best.d) continue; Foot a; a.kind = 1; a.id = e; m.eproject(e, x, a.f); a.x = m.epoint(e, a.f); settle(a); take(a); } }
 Pair Near::nearest(const V3 &x, double limit, double *low) {
   if (tree.b.empty()) grow(); if (low) *low = limit; Pair best; Foot y; y.x = x; BBox X; X.add(x); double s = scale; for (int k = 0; k < 3; k++) s = std::max(s, std::fabs(x[k])); double tol = 1e-10 * s; struct Q { double lb; int i; bool leaf; double w[3]; bool operator<(const Q &o) const { return lb > o.lb; } }; std::priority_queue<Q> q; std::vector<double> whole(fs.size(), -1); auto left = [&]() { return std::min(best.d, limit); };
   auto add = [&](int i, double lb) { Q z; z.i = i; z.leaf = true; const Piece &p = c[i]; on_simplex(p.n(), x, p.x, z.w); V3 r = -x; for (int k = 0; k < p.n(); k++) r += p.x[k] * z.w[k]; z.lb = std::max(lb, norm(r) - p.dev); if (z.lb >= left()) return; if (p.kind == 2) { double &w = whole[p.slot]; if (w < 0) w = apart(m.ev().surf(m.F[p.id].surf), x) - 1e-14 * s; z.lb = std::max(z.lb, w); } if (z.lb < left()) q.push(z); };
   auto node = [&](int i, double lb) { Q z; z.i = i; z.leaf = false; z.lb = std::max(lb, box_gap(tree.n[i].box, X)); if (z.lb < left()) q.push(z); }; node(0, 0);
-  for (int count = 1; !q.empty(); count++) { const Q z = q.top(); if (low) *low = std::min(z.lb, left()); if (z.lb >= left() - tol) break; q.pop(); if (count % 500 == 0) tol *= 10; if (count > 4000) break; if (!z.leaf) { const auto &t = tree.n[z.i]; if (t.kid >= 0) { node(t.kid, z.lb); node(t.kid + 1, z.lb); } else for (int k = t.lo; k < t.hi; k++) add(tree.item[k], z.lb); continue; }
+  for (int count = 1; !q.empty(); count++) { const Q z = q.top(); if (low) *low = std::min(z.lb, left()); if (z.lb >= left() - tol) break; q.pop(); if (count == 500) sure(x, y, best); if (count % 500 == 0) tol *= 10; if (count > 4000) break; if (!z.leaf) { const auto &t = tree.n[z.i]; if (t.kid >= 0) { node(t.kid, z.lb); node(t.kid + 1, z.lb); } else for (int k = t.lo; k < t.hi; k++) add(tree.item[k], z.lb); continue; }
     const Foot a = foot(z.i, z.w); const bool last = c[z.i].dev <= 0.1 * tol; if (last || norm(a.x - x) < left()) { const Pair p = local(*this, *this, a, y); if (p.d < best.d) best = p; } if (!last) { const int k = split(z.i); add(k, z.lb); add(k + 1, z.lb); } }
   if (low && q.empty()) *low = left(); return best; }
 // The foot on a whole surface is the solution if it lies inside the face and no other surface or box of a face comes closer; else the pieces are needed.

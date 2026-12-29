@@ -408,6 +408,8 @@ A closed spline is the periodic cubic one (`Across` in `src/interp.hpp`, the cyc
 edges, each interpolated between them, which is the same curve with simple knots. Until December 2026 the slopes there were central differences: a jump of curvature, and 5e-4 of the volume
 of a cam. If the joints of two sections lie at different shares of the length, the loft has a small corner there, and no fillet
 crosses it. `align_joints` divides the parts of the other sections at the share of the first one.
+The weights of an arc have a slope at its ends and quarters, with opposite signs on the two sides, which made a corner of up to 7 degrees when blended with other weights. `level` multiplies coordinates
+and weights by one polynomial (1, 1 + s / 2, 1 in Bernstein form): the same curve with the same parameter, whose weights have no slope at the knots.
 
 Angles of circle points are measured from their stored value (`angle_on`), not by a bare atan2: a half circle lies on its cut, where building
 and evaluating could take different branches and give wrong derivatives.
@@ -431,6 +433,8 @@ A NURBS face keeps its control points and gets a distance: S + d n, evaluated ex
   samples are compared with the expressions, because a mismatch gives a correct-looking shape with wrong derivatives.
 - **Shells with openings** are assembled directly: every opening becomes rings between its loops and the moved loops. Booleans are used only
   if openings are curved or touch each other.
+- **Spheres in STEP** (`ball_frame`). Readers fit a curve in the chart of the sphere to edges that are neither parallels nor meridians (OCCT: 1e-5 of the radius, 4e-7 of the volume of a vessel head). The axis written is the one for which the longest part
+  of the outline is one of the two, and the seam lies on the outline.
 - **Export.** STEP readers cannot offset surfaces with repeated knots reliably, so offsets are written as B-splines of degree 7 (1e-9 of the
   size); for the edges see *Edges in files*.
 
@@ -456,6 +460,8 @@ that face each other are neighbours, so an edge of k faces needs no special case
   `verification/offsets/rule.py` checks random parts with the equations of their primitives only; `rule_occ.py` gives the refused ones to OCCT.
 - **Side of a point** (`Near`, `distances()`). The normal of the nearest face tells the side only if the way to the foot follows it. A foot on the border of a face, within the tolerance, can belong to its neighbour: then `Inside` decides.
   A folded pipe stands still along itself at the tips of its folds, so its normal is not Su x Sv there, which rounding would choose, but the direction away from the centre line (`Surf::away`).
+- **Bounds of the search for the nearest place** (`SecondBound`). The distance between a piece of a face and its triangle is bounded by the second derivatives times Green's function of the triangle, and by the angle across a crease of the net. A pipe with a sharp
+  bend was farther from its triangles than the bound before said, and `distances` left out the nearest face. The normal at a vertex tells the side only if the faces keep their normals beside it (`Inside::classify`): a ring through its own axis does not; there a ray decides.
 - **Points inside a solid.** `Model::classify` can be wrong between a coarse and a fine face, so `clear` uses the nearest point (`Near`) instead.
 - **From the moved surfaces only** (`Arranged` in `src/arrange.inl`, the last way, sharp joints). `Cells` needs a closed cell for every face, edge and corner before it can intersect anything; most refused requests break several.
   Here every moved surface becomes a sheet larger than a box around the part. The sides of the box are sheets too, so no curve ends inside of a piece within it. At a smooth edge the moved surfaces touch and do not divide each
@@ -484,6 +490,9 @@ that face each other are neighbours, so an edge of k faces needs no special case
   by cuts a joint off (three moved planes meet so at the corner of a skew edge, and the direct way always does it). Where a joint ends without a surface there, the whole cell or nothing of it belongs to the body (`undivided`). A body that disagrees
   is given up and the next way tried. Four places on every piece missed some wrong bodies, 30 more spread over its area found all that `rule.py` knows. Twelve missed one. The search tree of the part is built once for all places (`side`).
   The direct way, which keeps all neighbours, is not judged, apart from pipes that miss their neighbours (`on_faces`, at no cost). Nor is a shell made from it whose openings are cut afterwards.
+- **The other way round** (`complete`). A piece that is missing has no face of its own: the hollow of a boss, closed at its foot, only left a disc of 12 in a flat face of 681, between the places that `honest` asks. So 16 places at the distance from every
+  moved face of the part, and a little more, must not be covered unless something else covers them. The opposite mistake has faces of its own. Costs 2 % of an offset.
+- **Places behind all faces of an edge** (`bounds`). When a body is judged, a place that lies behind all faces that meet at an edge or a corner is in no joint of it, whatever is nearest: without this the corner of a pocket was filled.
 - **What the direct way checks** (`meets_itself`, `crossed`). A moved body with all its old neighbours can only be wrong if its border meets itself. Chords and triangles see that down to their own error, 0.02 for a hole of radius 3; a contact of 0.001 to 0.006 went through
   in 73 of 450 cases. So the comparison is widened by this error: where two chords of one outline, or triangles of two faces, come closer, the exact curves and faces decide. That happens for less than one pair of faces in an offset, and all of it costs about 1 % of the time.
   Faces with a common corner are always close there and are compared by their triangles alone: an overlap below their error shows only if the outlines meet too. As a cross-check, `holds` was asked about 326 direct results: it accepted 322, and the other 4, trials for the largest thickness of one shell, are right by `rule.py`.
@@ -639,7 +648,10 @@ Files: `approx.cpp` (conics, helix, least squares), `arclen.cpp`, `network.cpp` 
 - **Approximation.** Parameters, knots and normal equations are expressions of the points; only the number of control points is a discrete choice.
 - **Filling.** N faces meet at an inner point. A polynomial of degree 8 to 15 (more with more corners) with least bending energy gives the shape; Hermite functions correct it
   to the boundary values. Its matrices depend on the number of edges and corners only, never on current coordinates. The domain is a regular polygon
-  with one side per boundary part between corners. The collapsed side of a face is v = 0, because `props.cpp` cannot differentiate the area with it at u0.
+  with one side per boundary part between corners. F takes values and tangents at k corners on the unit circle exactly, 2 k conditions for the 2 n + 1 freedoms that a polynomial of degree n has there: 12 corners
+  were singular with degree 11. With more than 11 corners (10 with tangent planes), and if a patch of fewer folds, F of degree 8 only follows the boundary closely (`mend`). Then C - F has a kink at each corner. The correction gets
+  one gradient on both sides of the line to the corner, which keeps the faces tangent to 1e-9, but not of equal curvature. It vanishes with r^4 to r^8, because it swings from corner to corner. A rational map
+  along each side gives the two sides at a corner one speed; without it sides of different length folded the patch. 1008 outlines with 3 to 64 sides (straight, arcs, uneven; sphere, cylinder, spline surface) are all filled. The collapsed side of a face is v = 0, because `props.cpp` cannot differentiate the area with it at u0.
 - **Wire offsets.** The moved edges and the joints are one closed chain. Its number of turns around the places on its left changes by one at each crossing, and
   the border between one and zero is the result, so no distances are compared. Splines are cut where the radius of curvature equals the distance; the
   parts between that run backwards count for the chain but are never part of the result. Open wires are closed by the wire itself. Crossings are vertices on

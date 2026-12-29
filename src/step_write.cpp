@@ -1,4 +1,5 @@
 // Text of a STEP file: the entities so far, and the faces of a shape with all that they are made of. Products, colours and assemblies are added by io.py.
+#include <algorithm>
 #include <deque>
 #include <pybind11/stl.h>
 #include "exchange.hpp"
@@ -58,12 +59,33 @@ struct StepPart {                                            // faces of one sha
   StepText &s; Model &m; EdgeReport &rep; std::unordered_map<int, int> vert, edge;
   int V(int v) { auto it = vert.find(v); if (it != vert.end()) return it->second; std::string t = "VERTEX_POINT('v" + std::to_string(v) + "',"; s.ref(t, s.pt(m.V[v].x)); t += ')'; return vert[v] = s.add(std::move(t), true); }
   int E(int e) {
-    auto it = edge.find(e); if (it != edge.end()) return it->second; const OutCurve q = edge_curve(m, e); const Curve<double> &c = q.c; const Edge &d = m.E[e]; rep.add(e, q, d.len); int id; bool same = true;
+    auto it = edge.find(e); if (it != edge.end()) return it->second; const OutCurve &q = curve(e); const Curve<double> &c = q.c; const Edge &d = m.E[e]; rep.add(e, q, d.len); int id; bool same = true;
     if (c.type == CT::Line) { const V3 a = m.V[d.v0].x, b = m.V[d.v1].x; std::string t = "LINE('',", v = "VECTOR('',"; s.ref(t, s.pt(a)); s.ref(v, s.dir(b - a)); v += ",1.)"; t += ','; s.ref(t, s.add(std::move(v))); t += ')'; id = s.add(std::move(t)); }
     else { same = c.t1 > c.t0; if (c.type == CT::Nurbs) id = s.spline(c); else if (c.a == c.b) id = s.on_axis("CIRCLE", s.axis(c.o, cross(c.ex, c.ey), c.ex), {c.a}); else { const bool turn = c.b > c.a; const V3 x = turn ? c.ey : c.ex, y = turn ? V3(-c.ex.x, -c.ex.y, -c.ex.z) : c.ey; id = s.on_axis("ELLIPSE", s.axis(c.o, cross(x, y), x), {std::max(c.a, c.b), std::min(c.a, c.b)}); } }
     std::string t = "EDGE_CURVE('e" + std::to_string(e) + "',"; const int a = V(d.v0), b = V(d.v1); s.ref(t, a); t += ','; s.ref(t, b); t += ','; s.ref(t, id); t += same ? ",.T.)" : ",.F.)"; return edge[e] = s.add(std::move(t), true); }
+  std::unordered_map<int, OutCurve> curves; const OutCurve &curve(int e) { auto it = curves.find(e); return it != curves.end() ? it->second : curves.emplace(e, edge_curve(m, e)).first->second; }
+  // Axis and zero direction of a sphere in the file. Any do in theory, but a reader fits a curve in the chart of the sphere to every edge that is neither a parallel nor a meridian, and divides edges that cross the
+  // seam (OCCT with an error of 1e-5 of the radius). So the axis that makes the longest part of the outline parallels and meridians, not running over a pole, and a seam along the first edge beside a gap, or through a vertex if the face goes all round.
+  void ball_frame(Surf<double> &s, int f) {
+    std::vector<int> on; for (auto &l : m.F[f].loops) for (auto &h : l) if (std::find(on.begin(), on.end(), h.e) == on.end()) on.push_back(h.e);
+    struct Ring { const Curve<double> *c; V3 n; double len; bool great; }; std::vector<Ring> ring;
+    for (int e : on) { const auto &c = curve(e).c; if (c.type == CT::Ellipse && c.a == c.b) ring.push_back({&c, unit(cross(c.ex, c.ey)), m.E[e].len, norm(c.o - s.o) < 1e-9 * s.a}); }
+    std::vector<V3> way{s.ez}; for (auto &r : ring) way.push_back(r.n);
+    for (size_t i = 0; i < std::min<size_t>(ring.size(), 8); i++) for (size_t j = 0; j < i; j++) if (ring[i].great && ring[j].great) if (const V3 d = cross(ring[i].n, ring[j].n); norm(d) > 1e-3) way.push_back(unit(d));
+    auto over = [&](const Curve<double> &c, const V3 &d) { const double a = std::min(c.t0, c.t1), b = std::max(c.t0, c.t1), t = std::atan2(dot(d, c.ey), dot(d, c.ex)), w = t - a - 2 * PI * std::floor((t - a) / (2 * PI)); return w > 1e-7 && w < b - a - 1e-7 && w < 2 * PI - 1e-7; };
+    double most = -1; V3 z = s.ez;
+    for (auto &d : way) { double sum = 0; for (auto &r : ring) if (norm(cross(r.n, d)) < 1e-9 || (r.great && std::fabs(dot(r.n, d)) < 1e-9 && !over(*r.c, d) && !over(*r.c, d * -1.0))) sum += r.len; if (sum > most * (1 + 1e-9) + 1e-12 * s.a) most = sum, z = d; }
+    V3 x = std::fabs(dot(s.ex, z)) < .9 ? s.ex : s.ey; x = unit(x - z * dot(x, z)); const V3 y = cross(z, x); std::vector<std::pair<double, double>> part;      // azimuths that the edges cover
+    auto turn = [&](const V3 &p, double &a) { const V3 r = p - s.o; const double u = dot(r, x), v = dot(r, y); if (std::hypot(u, v) < 1e-6 * s.a) return false; a = std::atan2(v, u); return true; };
+    double first = 0; bool have = false;
+    for (int e : on) { const auto &c = curve(e).c; double last = 0, lo = 0, hi = 0, w; bool run = false; for (int i = 0; i <= 64; i++) if (turn(c.eval(c.t0 + (c.t1 - c.t0) * i / 64), w)) { if (!run) run = true, last = lo = hi = w; else last += std::remainder(w - last, 2 * PI), lo = std::min(lo, last), hi = std::max(hi, last); }
+      if (run) part.push_back({lo, hi}); if (!have) have = turn(m.V[m.E[e].v0].x, first); }
+    std::vector<std::pair<double, double>> flat; for (auto &q : part) { const double k = 2 * PI * std::floor((q.first + PI) / (2 * PI)); flat.push_back({q.first - k, q.second - k}); flat.push_back({q.first - k + 2 * PI, q.second - k + 2 * PI}); }
+    std::sort(flat.begin(), flat.end()); double gap = 1e-3, at = first, end = flat.empty() ? 0 : flat[0].second; for (auto &q : flat) { if (q.first - end > gap) gap = q.first - end, at = q.first; end = std::max(end, q.second); }
+    if (!have && at == first) at = 0;
+    s.ez = z; s.ex = x * std::cos(at) + y * std::sin(at); s.ey = cross(s.ez, s.ex); }
   int F(int f, int sign) {
-    const Spot p = inner_point(m, f); V3 z; const int g = s.surface(surface_out(m, f), p.x, p.n, z); std::string B; int k = 0;
+    const Spot p = inner_point(m, f); V3 z; Surf<double> S = surface_out(m, f); if (S.type == ST::Sphere) ball_frame(S, f); const int g = s.surface(S, p.x, p.n, z); std::string B; int k = 0;
     for (auto &loop : m.F[f].loops) { std::string l = "EDGE_LOOP('',"; const int n = (int)loop.size(); StepText::seq(l, n, [&](int i) { const HE h = loop[sign > 0 ? i : n - 1 - i]; std::string o = "ORIENTED_EDGE('',*,*,"; s.ref(o, E(h.e)); o += h.rev == (sign > 0) ? ",.F.)" : ",.T.)"; s.ref(l, s.add(std::move(o))); }); l += ')';
       std::string b = k ? "FACE_BOUND(''," : "FACE_OUTER_BOUND('',"; s.ref(b, s.add(std::move(l))); b += ",.T.)"; if (k++) B += ','; s.ref(B, s.add(std::move(b))); }
     std::string name; for (auto &t : m.F[f].tags) if (!dressing(t)) { if (!name.empty()) name += ','; name += t; }
@@ -75,7 +97,7 @@ void bind_step_write(py::module_ &mod) {
   py::class_<StepText>(mod, "StepText").def(py::init<>()).def("add", [name](StepText &s, std::string t, bool fresh) { return name(s.add(std::move(t), fresh)); }, py::arg("text"), py::arg("fresh") = false)
     .def("axis", [name](StepText &s, const std::array<double, 3> &o, const std::array<double, 3> &z, const std::array<double, 3> &x) { auto v = [](const std::array<double, 3> &a) { return V3(a[0], a[1], a[2]); }; return name(s.axis(v(o), v(z), v(x))); })
     .def("text", [](const StepText &s) { std::string r; size_t n = 0; for (auto &l : s.lines) n += l.size() + 12; r.reserve(n); int k = 0; for (auto &l : s.lines) { StepText::ref(r, ++k); r += '='; r += l; r += ";\n"; } return r; });
-  py::class_<StepPart>(mod, "StepPart").def(py::init([](StepText &s, Model &m, EdgeReport &r) { return StepPart{s, m, r, {}, {}}; }), py::keep_alive<1, 2>(), py::keep_alive<1, 3>(), py::keep_alive<1, 4>())
+  py::class_<StepPart>(mod, "StepPart").def(py::init([](StepText &s, Model &m, EdgeReport &r) { return StepPart{s, m, r, {}, {}, {}}; }), py::keep_alive<1, 2>(), py::keep_alive<1, 3>(), py::keep_alive<1, 4>())
     .def("faces", [name](StepPart &p, const std::vector<std::pair<int, int>> &uses) { std::vector<std::string> r; for (auto &u : uses) { p.m.F.at(u.first); r.push_back(name(p.F(u.first, u.second))); } return r; });
   mod.def("step_string", step_string); mod.def("step_triple", &StepText::triple_text); mod.def("step_number", [](double x) { std::string s; number(s, x, 'E', false); return s; });
 }

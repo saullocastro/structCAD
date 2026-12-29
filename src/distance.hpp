@@ -33,7 +33,7 @@ class Near {
   bool knife(int f) const;                                   // the solid runs out to nothing at an edge of the face: next to it the nearer of two faces does not tell the side
   int inside(const V3 &x, double tol) const;                 // 1 in, 0 on, -1 out of the solids; which of them: at
   mutable int at = -1;
-  Pair nearest(const V3 &x, double limit = 1e300, double *low = nullptr);      // of a given point: b.x = x; low: proven lower bound
+  void sure(const V3 &x, const Foot &y, Pair &best) const; Pair nearest(const V3 &x, double limit = 1e300, double *low = nullptr);      // of a given point: b.x = x; low: proven lower bound
   Pair closest_to(const V3 &x);                              // the same for a few points: from whole faces first
   double ray(const V3 &x, const V3 &d, double tmin, Foot &q);// parameter of the first point of the boundary with t > tmin along x + t d
   double curvature(const Foot &q, const V3 &n) const;        // largest normal curvature towards the unit normal n

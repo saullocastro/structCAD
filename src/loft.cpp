@@ -72,13 +72,27 @@ static void divide_at(NC (&c)[2], const Expr &at, const Expr &to) {      // from
   if (moving) { r.cp.insert(r.cp.end(), b.cp.begin() + 1, b.cp.end()); for (auto &y : a.T) r.T.push_back(y * t); r.T.back() = t; for (size_t i = 1; i < b.T.size(); i++) r.T.push_back(t + b.T[i] * u); r.T.back() = one; r.k.assign(r.p + 1, 0.0); for (size_t i = 1; i + 1 < r.T.size(); i++) r.k.insert(r.k.end(), r.p, r.T[i].c); }
   else { r.cp.pop_back(); r.cp.insert(r.cp.end(), b.cp.begin() + 1, b.cp.end()); for (size_t i = 0; i + 2 < a.k.size(); i++) r.k.push_back(a.k[i] * t.c); for (size_t i = b.p + 1; i + b.p + 1 < b.k.size(); i++) r.k.push_back(t.c + b.k[i] * u.c); }      // equal derivatives: the double knot is enough
   r.k.insert(r.k.end(), r.p + 1, 1.0); c[0] = w ? r : cut[0]; c[1] = w ? cut[1] : r; }
-static void align_joints(Model &m, std::vector<Ring *> &R) {
+// The weights of an arc have a slope at its ends and at every quarter, of opposite sign on the two sides. Blended with a section of other weights this gives a corner in the surface, though both sections are smooth. The
+// same curve with the same parameter, coordinates and weights multiplied by a polynomial that is one at the ends of every span, has weights without slope there.
+static NC level(NC c) {
+  if (c.w.empty()) return c; to_bezier(c); const int p = c.p, ns = ((int)c.cp.size() - 1) / p; auto choose = [](int n, int k) { double v = 1; for (int i = 1; i <= k; i++) v = v * (n - k + i) / i; return v; }; bool even = true; std::vector<std::array<Expr, 2>> a;
+  for (int s = 0; s < ns; s++) { const Expr *w = &c.w[s * p]; const Expr x = Expr((double)p) * (w[1] / w[0] - Expr(1.0)), y = Expr((double)p) * (Expr(1.0) - w[p - 1] / w[p]); if (x.c > 2.9 || y.c < -2.9) return c; a.push_back({-x, -y}); even = even && p == 2 && w[0].isconst() && w[2].isconst() && w[0].c == w[2].c && x.c < 1.9; }      // else the factor would not stay positive
+  const int q = even ? 2 : 3; NC r = c; r.p = p + q; r.cp = {c.cp[0]}; r.w = {c.w[0]}; r.k.assign(r.p + 1, 0.0); std::vector<double> br; for (double k : c.k) if (br.empty() || k != br.back()) br.push_back(k);
+  for (int s = 0; s < ns; s++) { const Expr z = Expr(1.0) / Expr((double)q); const std::vector<Expr> f = even ? std::vector<Expr>{Expr(1.0), Expr(1.0) + a[s][0] * z, Expr(1.0)} : std::vector<Expr>{Expr(1.0), Expr(1.0) + a[s][0] * z, Expr(1.0) - a[s][1] * z, Expr(1.0)};
+    for (int k = 1; k <= p + q; k++) { if (k == p + q) { r.cp.push_back(c.cp[(s + 1) * p]); r.w.push_back(c.w[(s + 1) * p]); break; } E3 x(0, 0, 0); Expr w(0.0); for (int i = std::max(0, k - q); i <= std::min(p, k); i++) { const Expr g = c.w[s * p + i] * f[k - i] * Expr(choose(p, i) * choose(q, k - i) / choose(p + q, k)); x = x + c.cp[s * p + i] * g; w = w + g; } r.cp.push_back(x / w); r.w.push_back(w); }
+    if (s + 1 < ns) for (int k = 0; k < r.p; k++) r.k.push_back(br[s + 1]); }
+  r.k.insert(r.k.end(), r.p + 1, 1.0); return r; }
+static void level_weights(Model &m, std::vector<Ring *> &R) {      // of closed sections of two parts with smooth joints, unless all have the same weights
+  for (int k = 0; k < 2; k++) { bool same = true; std::vector<Expr> d; const NC &a = R[0]->c[k]; for (auto *r : R) { const NC &b = r->c[k]; same = same && a.p == b.p && a.k == b.k && a.w.size() == b.w.size() && a.T.empty() && b.T.empty(); for (size_t i = 0; same && i < a.w.size(); i++) d.push_back(a.w[i] - b.w[i]); }
+    if (!same || !vanishes(m, d, 1)) for (auto *r : R) r->c[k] = level(r->c[k]); } }
+static bool align_joints(Model &m, std::vector<Ring *> &R) {
   std::vector<Expr> at(R.size()); std::vector<char> round(R.size(), 0); Expr to; bool have = false;
-  for (size_t i = 0; i < R.size(); i++) { const Ring &r = *R[i]; if (!r.closed || r.n() != 2) return; const NC c[2] = {r.c[0], r.c[1]}; if (!share(c, at[i])) return; round[i] = !c[0].w.empty() || !c[1].w.empty() || c[0].p != c[1].p; }
-  for (size_t i = 0; i < R.size(); i++) if (round[i]) { if (have && (std::fabs(at[i].c - to.c) > 1e-9 || !vanishes(m, {at[i] - to}, 1))) return; to = at[i]; have = true; }      // conics stay as they are
-  if (!have) to = at[0]; std::vector<Expr> off; for (auto &a : at) off.push_back(a - to); if (vanishes(m, off, 1)) return;
+  for (size_t i = 0; i < R.size(); i++) { const Ring &r = *R[i]; if (!r.closed || r.n() != 2) return false; const NC c[2] = {r.c[0], r.c[1]}; if (!share(c, at[i])) return false; round[i] = !c[0].w.empty() || !c[1].w.empty() || c[0].p != c[1].p; }
+  for (size_t i = 0; i < R.size(); i++) if (round[i]) { if (have && (std::fabs(at[i].c - to.c) > 1e-9 || !vanishes(m, {at[i] - to}, 1))) return false; to = at[i]; have = true; }      // conics stay as they are
+  if (!have) to = at[0]; std::vector<Expr> off; for (auto &a : at) off.push_back(a - to); if (vanishes(m, off, 1)) return true;
   for (size_t i = 0; i < R.size(); i++) if (!round[i] && !vanishes(m, {off[i]}, 1)) { Ring &r = *R[i]; NC c[2] = {r.c[0], r.c[1]}; divide_at(c, at[i], to); const int v[2] = {r.v[0], m.add_vertex(c[0].cp.back())};
-      for (int k = 0; k < 2; k++) { const auto tags = m.E[r.e[k].e].tags; const int e = m.add_edge(nc_curve(m, c[k]), v[k], v[1 - k], 0, 1); m.E[e].tags = tags; r.e[k] = {e, false}; r.c[k] = c[k]; r.v[k] = v[k]; } if (r.v.size() > 2) r.v[2] = v[0]; } }
+      for (int k = 0; k < 2; k++) { const auto tags = m.E[r.e[k].e].tags; const int e = m.add_edge(nc_curve(m, c[k]), v[k], v[1 - k], 0, 1); m.E[e].tags = tags; r.e[k] = {e, false}; r.c[k] = c[k]; r.v[k] = v[k]; } if (r.v.size() > 2) r.v[2] = v[0]; }
+  return true; }      // false: the joints are not smooth
 void match(Model &m, std::vector<Section> &S, bool cyclic) {
   const int ns = (int)S.size(); int ref = -1; for (int i = 0; i < ns; i++) { if (S[i].point) { if (cyclic || (i && i + 1 < ns)) throw std::invalid_argument("only the first and the last section of an open loft can be a point"); } else if (ref < 0) ref = i; } if (ref < 0) throw std::invalid_argument("a loft needs at least one section that is not a point");
   auto line = [&](int i) { return !cyclic && (i == 0 || i == ns - 1) && !S[i].point && S[i].r.size() == 1 && !S[i].r[0].closed; }; if (line(ref) && ns > ref + 1) for (int i = ref + 1; i < ns; i++) if (!S[i].point && S[i].r[0].closed) { ref = i; break; }
@@ -97,7 +111,7 @@ void match(Model &m, std::vector<Section> &S, bool cyclic) {
       for (size_t k = 0; k < full.size(); k++) { Ring &R = S[full[k]].r[l], q; q.closed = R.closed; for (int i = 0; i < R.n(); i++) { const HE h = R.e[i]; const Expr &a = F[k][i], &b = F[k][i + 1]; std::vector<Expr> f; for (auto &x : U) if (x.c > a.c + 1e-7 && x.c < b.c - 1e-7) f.push_back((x - a) / (b - a)); q.v.push_back(R.v[i]); if (f.empty()) { q.e.push_back(h); q.c.push_back(piece(m, h)); continue; }
           if (h.rev) { std::reverse(f.begin(), f.end()); for (auto &x : f) x = Expr(1.0) - x; } auto p = cut_edge(m, h.e, f); if (h.rev) std::reverse(p.begin(), p.end()); for (size_t j = 0; j < p.size(); j++) { if (j) q.v.push_back(h.rev ? m.E[p[j].first].v1 : m.E[p[j].first].v0); if (h.rev) nc_reverse(p[j].second); q.e.push_back({p[j].first, h.rev}); q.c.push_back(p[j].second); } }
         if (!R.closed) q.v.push_back(R.v.back()); R = q; } }
-    else { std::vector<Ring *> R; for (int i : full) { R.push_back(&S[i].r[l]); for (auto &h : S[i].r[l].e) S[i].r[l].c.push_back(piece(m, h)); } align_joints(m, R); } }
+    else { std::vector<Ring *> R; for (int i : full) { R.push_back(&S[i].r[l]); for (auto &h : S[i].r[l].e) S[i].r[l].c.push_back(piece(m, h)); } if (align_joints(m, R)) level_weights(m, R); } }
   for (int i = 0; i < ns; i++) { if (std::count(full.begin(), full.end(), i)) continue; const Ring &R = S[i ? full.back() : full[0]].r[0]; Ring q; if (S[i].point) { q.closed = R.closed; q.e.assign(R.n(), {-1, false}); q.v.assign(R.v.size(), S[i].r[0].v[0]); } else q = onto_line(m, R, S[i].r[0]);
     for (int j = 0; j < q.n(); j++) if (q.e[j].e >= 0) q.c.push_back(piece(m, q.e[j])); else { const E3 p = m.vexpr(q.v0(j)); q.c.push_back(NC{1, {0, 0, 1, 1}, {p, p}, {}, {}}); } S[i].r[0] = q; } }
 int cap(Model &m, const Section &s, const char *what) {
