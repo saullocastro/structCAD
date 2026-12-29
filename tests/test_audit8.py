@@ -119,3 +119,24 @@ def test_sweep_refuses_a_section_that_lies_along_the_path():
     with pytest.raises(ValueError): m.sweep(m.disk(.1), paths[2])
     bar = m.sweep(m.disk(.1, normal=(0, 1, 0)), paths[1])      # turned across: Pappus
     assert bar.volume == pytest.approx(pi * .01 * 3, rel=1e-9) and not bar.check()
+
+
+@pytest.mark.parametrize("name", ["hole", "cylinder", "cone", "tip", "cut ball"])
+def test_triangles_of_one_band_and_flat_ends_with_a_tolerance(name):
+    # with a tolerance the hole was a sphere through its two rims, a cylinder became a whole ball, and a ball lost its flat end: volumes wrong by 1 to 70 % without a word
+    m = sc.Model()
+    s = {"hole": lambda: m.box(10, 8, 3) - m.cylinder(2, 3, origin=(5, 4, 0)), "cylinder": lambda: m.cylinder(2, 3), "cone": lambda: m.cone(2, 1.4, .8), "tip": lambda: m.cone(3, 0, .9),
+         "cut ball": lambda: m.sphere(3) - m.box(8, 8, 8, origin=(-4, -4, 1.8))}[name]()
+    F = sc.tess.tessellate(s, 1e9, .15)
+    T, L = np.concatenate([v[t] for _, t, v, _ in F.faces]), np.linalg.norm(np.ptp(F.nodes, axis=0))
+    kinds = sorted({f.type for f in s.faces})
+    for noise in (0, 1e-4):
+        X = F.nodes + np.random.default_rng(1).normal(size=F.nodes.shape) * noise * L
+        with warnings.catch_warnings(record=True) as said:
+            warnings.simplefilter("always")
+            q = sc.Model().from_triangles(X, T, tol=max(1e-4, 4.5 * noise) * L)
+        if name == "tip" and noise:                         # one ring and a point: noise leaves the tilt to the directions of the facets, which is said
+            assert said and q.volume == pytest.approx(s.volume, rel=.02)
+            continue
+        assert sorted({f.type for f in q.faces}) == kinds, noise
+        assert q.volume == pytest.approx(s.volume, rel=max(1e-6, 60 * noise))
