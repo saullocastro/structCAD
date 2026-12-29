@@ -38,6 +38,8 @@ SIDES = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [
 MODEL = {
     "param": (lambda s: dict(name="q", value=1.0), dict(name="name", value="number")),
     "at": (lambda s: dict(a=2.0), dict(a="number")),
+    "gradient": (lambda s: dict(x=s.m["a"]), dict(x="number")),
+    "sensitivity": (lambda s: dict(x=s.m["a"], name="a"), dict(x="number", name="name")),
     "point": (lambda s: dict(p=(0, 0, 0)), dict(p="point")),
     "line": (lambda s: dict(a=(0, 0, 0), b=(1, 0, 0)), dict(a="point", b="point")),
     "polyline": (lambda s: dict(points=P4), dict(points=("point", 2))),

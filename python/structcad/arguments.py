@@ -301,7 +301,7 @@ blend = either(lambda x, what: _blend(x, what), positive)                       
 
 # argument: check. An argument whose default is None may be None. "*" stands for all the items of *args.
 MODEL = dict(
-    param=dict(name=tag, value=number), read_step=dict(path=path, units=tag), read_iges=dict(path=path, units=tag), read_stl=dict(path=path), read_obj=dict(path=path), read_gltf=dict(path=path, units=tag), point=dict(p=point), line=dict(a=point, b=point), polyline=dict(points=points(2), closed=flag), polygon=dict(points=points(3)),
+    param=dict(name=tag, value=number), gradient={}, sensitivity={}, read_step=dict(path=path, units=tag), read_iges=dict(path=path, units=tag), read_stl=dict(path=path), read_obj=dict(path=path), read_gltf=dict(path=path, units=tag), point=dict(p=point), line=dict(a=point, b=point), polyline=dict(points=points(2), closed=flag), polygon=dict(points=points(3)),
     circle=dict(center=point, radius=positive, diameter=positive, **frame), slot=dict(length=positive, width=positive, center=point, **frame), disk=dict(center=point, radius=positive, diameter=positive, **frame), ellipse=dict(center=point, a=positive, b=positive, **frame),
     arc=dict(center=point, radius=positive, start=number, end=number, **frame), ellipse_arc=dict(center=point, a=positive, b=positive, start=number, end=number, polar=flag, **frame),
     arc3=dict(a=point, b=point, c=point), spline=dict(points=points(2), tangents=several(lambda x, what: None, 0, "tangents"), closed=flag), bspline=dict(control=points(2), degree=whole(1), knots=numbers, weights=numbers),

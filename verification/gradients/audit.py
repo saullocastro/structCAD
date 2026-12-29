@@ -731,6 +731,23 @@ def annotated_numbers(m):
     return p + [Pmi(w).angle(lambda f: f.normal[0] > .01 and f.normal[2] > .01, lambda f: f.normal[2] < -.99).items[0].value]
 
 
+def expression_numbers(m):
+    """Model.gradient of expressions, one of them measured on a shape."""
+    top = max((m.disk(m["r"]) - m.rect(4, 8, origin=(m["d"], -4, 0))).vertices, key=lambda v: v.point[1] + v.point[0])
+    x = [m["r"] / m["d"], sc.hypot(m["r"], m["d"]) * sc.exp(m["d"]), top.expr[1]]
+    return [float(q) for q in x], m.gradient(x)
+
+
+def single_edge_numbers(m):
+    """Edge.measure and Face.measure: an intersection curve, an arc of a spline, and a curved face."""
+    s = m.cylinder(m["r"], 3) - m.cylinder(m["d"], 4, origin=(-2, 0, 1.5), axis=X)
+    e = max((q for q in s.edges if q.type == "intersection"), key=lambda q: (round(q.centroid[0], 6), round(q.centroid[1], 6)))
+    w = m.spline([(0, 0, 0), (1, m["r"], 0), (3, m["d"], 1)]).edges[0]
+    f = max((q for q in s.faces if q.type == "cylinder"), key=lambda q: round(q.area, 6) + 1e-3 * round(q.centroid[1], 6))
+    q = [p.measure() for p in (e, w, f)]
+    return np.concatenate([np.r_[p["measure"], p["centroid"]] for p in q]), np.concatenate([np.vstack([p["d_measure"], p["d_centroid"]]) for p in q])
+
+
 def pinned_plates(m):
     """A slanted plate on another one, turned about a pin, with a second pin in it."""
     a = m.box(60, 40, m["t"]).hole(m["d"] / 2, (15, 20, m["t"]))
@@ -763,6 +780,8 @@ def pressed_pin(m):
 C.update({k: (lambda m, f=f: MeasuredNumbers(f, m), p) for k, f, p in (
     ("drawing-dimensions", drawn_numbers, dict(L=60., d=8., x=25., c=2.)),
     ("annotation-dimensions", annotated_numbers, dict(L=60., d=8., x=25., c=2.)),
+    ("expressions", expression_numbers, dict(r=1., d=.3)),
+    ("single-edges-faces", single_edge_numbers, dict(r=1., d=.4)),
     ("assembly-mass", assembled_mass, dict(t=6., d=5., x=38., g=1.5, w=.5)),
     ("assembly-overlap", pressed_pin, dict(x=14., r=5.1, h=7.)),
 )})

@@ -5988,6 +5988,125 @@ class Model:
         """
         return {k: e.value for k, e in self._p.items()}
 
+    # -- derivatives of expressions
+    def gradient(self, x):
+        """Derivatives of expressions with respect to all parameters.
+
+        See :doc:`/guide/02_parameters`.
+
+        Parameters
+        ----------
+        x : Expr, float, or nested list, tuple or array of them
+            Expressions of this model, e.g. a mass, a thickness or the coordinates of a point. The derivatives of a plain number are zero.
+
+        Returns
+        -------
+        numpy.ndarray
+            Shape of `x` and one more axis at the end for the parameters, in the order of :attr:`names`.
+
+        Raises
+        ------
+        TypeError
+            If something in `x` is neither a number nor an expression.
+        ValueError
+            If an expression belongs to another model, or has no derivative at the current values, such as ``sqrt(a)`` at ``a = 0``.
+
+        See Also
+        --------
+        sensitivity : With respect to one parameter, or some of them.
+        Shape.measure : Derivatives of volumes, areas, lengths and centroids.
+        structcad.mesh.FEMesh.jacobian : Of the nodes of a mesh.
+
+        Notes
+        -----
+        The expressions are evaluated with dual numbers for eight parameters at a time, together, so that what they have in common is evaluated once [1]_. The derivatives are exact to rounding.
+        Coordinates that were measured on a shape, as :attr:`Vertex.expr`, are included. Where ``minimum``, ``maximum`` or ``abs`` have a kink, the derivative is that of one side.
+
+        References
+        ----------
+        .. [1] A. Griewank and A. Walther, *Evaluating Derivatives: Principles and Techniques of Algorithmic Differentiation*,
+           2nd ed., SIAM, 2008. doi:10.1137/1.9780898717761
+
+        Examples
+        --------
+        The mass of a tube, by its radius and its thickness:
+
+        >>> import math
+        >>> import structcad as sc
+        >>> m = sc.Model(r=100.0, t=2.0)
+        >>> mass = 2 * math.pi * m["r"] * m["t"] * 1500 * 2.7e-6
+        >>> print(mass, m.gradient(mass).round(6))
+        <Expr 5.089380099> [0.050894 2.54469 ]
+        >>> print(m.gradient([m["r"] / m["t"], m["r"] * 2]))
+        [[  0.5 -25. ]
+         [  2.    0. ]]
+        """
+        return self._rates(x, "gradient")
+
+    def sensitivity(self, x, name):
+        """Derivatives of expressions with respect to one parameter, or some of them.
+
+        See :doc:`/guide/02_parameters`.
+
+        Parameters
+        ----------
+        x : Expr, float, or nested list, tuple or array of them
+            Expressions of this model, as for :meth:`gradient`.
+        name : str or list of str
+            Name of a parameter, or several.
+
+        Returns
+        -------
+        float or numpy.ndarray
+            For one name an array with the shape of `x`, or a float for a single expression. For a list of names one more axis at the end, in the order of the list.
+
+        Raises
+        ------
+        KeyError
+            If a name is unknown.
+        TypeError, ValueError
+            As for :meth:`gradient`.
+
+        See Also
+        --------
+        gradient : All parameters.
+        structcad.mesh.FEMesh.sensitivity : The same for the nodes of a mesh.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(a=3.0, b=4.0)
+        >>> d = sc.hypot(m["a"], m["b"])
+        >>> round(m.sensitivity(d, "a"), 9), m.sensitivity(d, ["b", "a"]).round(9)
+        (0.6, array([0.8, 0.6]))
+        """
+        one = isinstance(name, str)
+        names = [name] if one else list(name) if isinstance(name, (list, tuple)) else None
+        if names is None or not all(isinstance(n, str) for n in names):
+            raise TypeError(f"sensitivity(): name must be the name of a parameter or a list of them, not {name!r}")
+        if bad := [n for n in names if n not in self._p]:
+            raise KeyError(f"unknown parameters {bad}: the model has {', '.join(self._p) or 'none'}")
+        have = self.names
+        r = self._rates(x, "sensitivity", names)[..., [have.index(n) for n in names]]
+        return r if not one else r[..., 0] if r.ndim > 1 else float(r[0])
+
+    def _rates(self, x, what, names=None):
+        try:
+            a = _np.array(x, object)                                    # an expression is no sequence
+        except ValueError:
+            a = None
+        q = [] if a is None else a.ravel().tolist()
+        if a is None or any(isinstance(e, (list, tuple)) for e in q):
+            raise ValueError(f"{what}(): the rows of x have different lengths")
+        for i, e in enumerate(q):
+            _arguments.value(e, f"{what}(): " + ("x" if a.ndim == 0 else f"x, item {i}"))
+        self._own(q)
+        d = _np.asarray(_core.expr_rates(self._m, [e if isinstance(e, Expr) else Expr(float(e)) for e in q])[1]).reshape(len(q), len(self._p))
+        for i, k in _np.argwhere(~_np.isfinite(d)):
+            if names is None or self.names[k] in names:
+                raise ValueError(f"{what}(): " + ("x" if a.ndim == 0 else f"x, item {i}") + f", {q[i]!r}, has no finite derivative with respect to {self.names[k]!r} at the current values of the parameters")
+        return d.reshape(*a.shape, len(self._p))
+
     # -- recipes
     def _new(self, op, *args, **kw):
         self._own((args, kw))

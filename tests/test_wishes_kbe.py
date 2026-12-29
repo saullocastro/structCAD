@@ -155,3 +155,42 @@ def test_the_marks_of_fillets_make_no_lines_for_gmsh(tmp_path):
         t = (tmp_path / "a.msh").read_text()
         kinds = [l.split()[1] for l in t.split("$Elements\n")[1].splitlines()[1:-1]]
         assert ("1" in kinds) == tagged and len(kinds) == sum(len(c) for c in (*mesh.surface_cells.values(), *mesh.solid_cells.values())) + (len(mesh.cells_of("foot")["line2"]) if tagged else 0)
+
+
+# ---- derivatives of expressions
+def test_gradient_of_expressions():
+    m = sc.Model(a=3., b=4., **{f"p{i}": float(i) for i in range(1, 12)})
+    a, b, p = m["a"], m["b"], m["p11"]
+    d = m.gradient(sc.hypot(a, b) * p)
+    assert d.shape == (13,) and np.allclose(d[[0, 1, 12]], [.6 * 11, .8 * 11, 5], rtol=1e-14) and not d[2:12].any()
+    X = [[a * b, 1.], [sc.sin(a), b / a]]
+    g = m.gradient(X)
+    assert g.shape == (2, 2, 13) and np.allclose(g[..., :2], [[[4, 3], [0, 0]], [[np.cos(3), 0], [-4 / 9, 1 / 3]]], atol=1e-15)
+    assert np.array_equal(m.gradient(np.array(X, object)), g) and np.array_equal(m.sensitivity(X, "b"), g[..., 1]) and np.array_equal(m.sensitivity(X, ["p1", "a"]), g[..., [2, 0]])
+    assert m.sensitivity(a * b, "a") == 4 and type(m.sensitivity(a * b, "a")) is float and m.gradient(2.).tolist() == [0.] * 13 and m.gradient([]).shape == (0, 13)
+    n = m.at(a=5.)
+    assert n.sensitivity(n.carry(a * b), "b") == 5
+
+
+def test_gradient_agrees_with_lengths_and_measured_places():
+    """The length of a line, as structKBE took it; a vertex that is only known as a solution, against its closed formula; a function with rebuilds."""
+    m = sc.Model(r=1., d=.3)
+    e = m["r"] ** 2 / m["d"] + sc.exp(m["d"])
+    assert np.allclose(m.gradient(e), m.line((0, 0, 0), (e, 0, 0)).measure()["d_measure"], rtol=1e-13)
+    s = m.disk(m["r"]) - m.rect(2, 4, origin=(m["d"], -2, 0))
+    top = max(s.vertices, key=lambda v: v.point[0] + v.point[1])
+    y = np.sqrt(1 - .09)
+    assert np.allclose(m.gradient(top.expr), [[0, 1], [1 / y, -.3 / y], [0, 0]], atol=1e-12)
+
+
+def test_gradient_refuses():
+    m, k = sc.Model(a=0.), sc.Model(a=1.)
+    for x, kind, text in ((k["a"], ValueError, "another model"), ([m["a"], "x"], TypeError, "item 1"), (None, TypeError, "x: a number"), ([[1, 2], [3]], ValueError, "different lengths"), (sc.sqrt(m["a"]), ValueError, "no finite derivative with respect to 'a'")):
+        with pytest.raises(kind, match=text):
+            m.gradient(x)
+    with pytest.raises(KeyError, match="the model has a"):
+        m.sensitivity(m["a"], "b")
+    with pytest.raises(TypeError, match="name of a parameter"):
+        m.sensitivity(m["a"], 3)
+
+

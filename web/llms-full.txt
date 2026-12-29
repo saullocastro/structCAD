@@ -56,6 +56,57 @@ Returns:
   dict
       ``{name: value}``.
 
+### Model.gradient(x)
+Derivatives of expressions with respect to all parameters.
+
+See `/guide/02_parameters`.
+Parameters:
+  x : Expr, float, or nested list, tuple or array of them
+      Expressions of this model, e.g. a mass, a thickness or the coordinates of a point. The derivatives of a plain number are zero.
+Returns:
+  numpy.ndarray
+      Shape of `x` and one more axis at the end for the parameters, in the order of `names`.
+Raises:
+  TypeError
+      If something in `x` is neither a number nor an expression.
+  ValueError
+      If an expression belongs to another model, or has no derivative at the current values, such as ``sqrt(a)`` at ``a = 0``.
+Examples:
+  The mass of a tube, by its radius and its thickness:
+  >>> import math
+  >>> import structcad as sc
+  >>> m = sc.Model(r=100.0, t=2.0)
+  >>> mass = 2 * math.pi * m["r"] * m["t"] * 1500 * 2.7e-6
+  >>> print(mass, m.gradient(mass).round(6))
+  <Expr 5.089380099> [0.050894 2.54469 ]
+  >>> print(m.gradient([m["r"] / m["t"], m["r"] * 2]))
+  [[  0.5 -25. ]
+   [  2.    0. ]]
+
+### Model.sensitivity(x, name)
+Derivatives of expressions with respect to one parameter, or some of them.
+
+See `/guide/02_parameters`.
+Parameters:
+  x : Expr, float, or nested list, tuple or array of them
+      Expressions of this model, as for `gradient`.
+  name : str or list of str
+      Name of a parameter, or several.
+Returns:
+  float or numpy.ndarray
+      For one name an array with the shape of `x`, or a float for a single expression. For a list of names one more axis at the end, in the order of the list.
+Raises:
+  KeyError
+      If a name is unknown.
+  TypeError, ValueError
+      As for `gradient`.
+Examples:
+  >>> import structcad as sc
+  >>> m = sc.Model(a=3.0, b=4.0)
+  >>> d = sc.hypot(m["a"], m["b"])
+  >>> round(m.sensitivity(d, "a"), 9), m.sensitivity(d, ["b", "a"]).round(9)
+  (0.6, array([0.8, 0.6]))
+
 ### Model.at(**params)
 Make an empty model with the same parameters at other values.
 

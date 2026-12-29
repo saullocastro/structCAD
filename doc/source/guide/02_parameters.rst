@@ -56,6 +56,18 @@ exact to rounding and there is no step size. structCAD carries :math:`N = 8`
 parameters in one pass, so :math:`n_p` parameters need
 :math:`\lceil n_p/8 \rceil` passes.
 
+:meth:`structcad.api.Model.gradient` gives these derivatives for any expression, or for several at once, with respect to all parameters, and
+:meth:`structcad.api.Model.sensitivity` for the parameters that are named. This is for quantities that are no measure of a shape, such as a mass per length or a constraint of an optimiser:
+
+.. code-block:: python
+
+    >>> tube = sc.Model(r=100., t=2.)
+    >>> slenderness = tube['r']/tube['t']
+    >>> tube.gradient(slenderness).tolist()
+    [0.5, -25.0]
+    >>> tube.sensitivity([slenderness, 4*tube['t']], 't').tolist()
+    [-25.0, 4.0]
+
 Measured quantities
 -------------------
 

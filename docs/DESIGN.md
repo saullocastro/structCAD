@@ -1314,3 +1314,4 @@ The writers of STEP and IGES use `shown` as well, so the mark is in no file, and
 - *Tags of edges* (`tagged_edges` in `tags.cpp`). The kernel has always copied them with the edges; what was missing was an operation of the recipe. An edge belongs to the faces beside it, so a copy with a tag needs copies of these faces;
   the operand and all shapes that share the edge stay as they were. Nothing else is new: Booleans, transformations, `carry` and `rebuild` treat the operation as `_tag`. A rule is not narrowed to corners, as it is for blends, because a name
   for a seam does no harm. In files of Gmsh the line elements come last, so the numbers of the other elements do not depend on them.
+- *Derivatives of expressions* are those of `expr_rates`, which assemblies and drawings used already: forward, eight parameters at a time. They are methods of the model and not of `Expr`, because a constant has no model and so no number of parameters.
