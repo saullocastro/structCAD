@@ -198,12 +198,16 @@ struct GF {
     for (auto &q : late) { BBox b = m.fbox(q.f); b.grow(tol); for (auto &z : places_) for (auto &X : z.second) if (b.has(X) && std::fabs(sdist(S(q.f), X)) <= 10 * noise) stationary(q.f, q.g, X, q.limit); } }
 
   std::vector<char> meet_;
+  // Two circles about nearly the same axis, as the shoulders of a shaft: the difference of radii and heights is their distance, less what the axes are apart. The boxes of such edges meet everywhere along a shaft.
+  bool rings_apart(int e1, int e2) const {
+    const Edge &p = m.E[e1], &q = m.E[e2]; if (p.curve < 0 || q.curve < 0) return false; const auto &c = m.ev().curve(p.curve), &d = m.ev().curve(q.curve); if (c.type != CT::Ellipse || d.type != CT::Ellipse || c.a != c.b || d.a != d.b) return false;
+    const V3 n = cross(c.ex, c.ey), k = cross(d.ex, d.ey), r = d.o - c.o; const double h = dot(r, n), off = norm(r - n * h) + std::fabs(d.a) * norm(cross(n, k)); return dot(n, k) != 0 && std::hypot(std::fabs(c.a) - std::fabs(d.a), h) - 2 * off > 2 * tol; }
   void edge_edge() {
     for (int a = 0; a < 2; a++) for (int v : V[a]) vertex_on_edges(R(v), 1 - a);
     // Parts of one operand that touch: a vertex of one of them inside an edge of another one, at the surface of the other operand, is the place where this edge crosses it, not beside a second vertex there
     for (int a = 0; a < 2; a++) if (B_[a]->solids.size() + B_[a]->faces.size() + B_[a]->edges.size() > 1) for (int v0 : V[a]) { const int v = R(v0); const V3 X = m.V[v].x; bool on = false, asked = false; for (int ie : ET[a].at(X)) { const int e = E[a][ie]; double f;
           if (has_end(e, v) || !(m.eproject(e, X, f) <= tol && f > 0 && f < 1)) continue; if (!asked) { asked = true; for (int g : F[1 - a]) { BBox q = m.fbox(g); q.grow(tol); V2 uv; bool in; if (!on && q.has(X)) on = std::fabs(sdist(S(g), X, &uv, &in)) <= tol && in && m.locate(g, X, uv, tol) >= 0; } } if (on) ev[e][v] = f; } }
-    for (size_t i1 = 0; i1 < E[0].size(); i1++) for (int i2 : ET[1].hits(ET[0].b[i1])) { const int e1 = E[0][i1], e2 = E[1][i2]; if (e1 == e2) continue;
+    for (size_t i1 = 0; i1 < E[0].size(); i1++) for (int i2 : ET[1].hits(ET[0].b[i1])) { const int e1 = E[0][i1], e2 = E[1][i2]; if (e1 == e2 || rings_apart(e1, e2)) continue;
       size_t n1 = m.E[e1].poly.size(), n2 = m.E[e2].poly.size(); double thr = 2 * (m.E[e1].sag + m.E[e2].sag) + tol;
       // only segments that come near the box of the other edge
       const bool many = (n1 - 1) * (n2 - 1) > 8; auto close = [&](int e, size_t i, const BBox &b) { const V3 &x = m.E[e].poly[i], &y = m.E[e].poly[i + 1]; for (int c = 0; c < 3; c++) if (std::max(x[c], y[c]) < b.lo[c] || std::min(x[c], y[c]) > b.hi[c]) return false; return true; }; BBox b1, b2; std::vector<char> &meet = meet_; if (many) { b1 = m.E[e1].box; b2 = m.E[e2].box; b1.grow(thr); b2.grow(thr); meet.assign(n2, 0); for (size_t j = 0; j + 1 < n2; j++) meet[j] = close(e2, j, b1); }

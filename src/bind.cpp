@@ -65,7 +65,7 @@ static double shown(const Expr &e) {
   if (lenses.empty() || e.isconst()) return e.c;
   Expr x = e; for (const auto &o : lenses) { Replay &r = o.cast<Replay &>(); if (!x.isconst() && x.g == &r.src.g) x = r.get(py::cast(x)).cast<Expr>(); } return x.c; }
 
-void bind_curves(py::module_ &m); namespace sc { void bind_structural(py::module_ &m); }
+void bind_curves(py::module_ &m); void bind_shade(py::module_ &m); namespace sc { void bind_structural(py::module_ &m); }
 namespace sc { void bind_deform(py::module_ &m); void bind_spline_face(py::module_ &m); void bind_arguments(py::module_ &m); }
 PYBIND11_MODULE(_core, m) {
   m.doc() = "structCAD kernel";
@@ -190,7 +190,7 @@ PYBIND11_MODULE(_core, m) {
   py::class_<Replay>(m, "Replay").def(py::init<const py::object &, const Model &>(), py::keep_alive<1, 3>()).def("get", &Replay::get);
   m.def("look", [](std::vector<py::object> through) { std::swap(lenses, through); return through; }, "Show the values of expressions through these replays; returns those before.");
   bind_distance(m); bind_heal(m); bind_recognise(m); bind_hlr(m);
-  bind_curves(m); bind_structural(m); bind_deform(m); bind_spline_face(m); bind_arguments(m);
+  bind_curves(m); bind_shade(m); bind_structural(m); bind_deform(m); bind_spline_face(m); bind_arguments(m);
 #ifndef SC_NOMESH
   bind_mesh(m); bind_io(m); bind_brep(m); bind_step(m); bind_iges(m); bind_step_write(m); bind_iges_write(m); bind_tess(m);
 #endif

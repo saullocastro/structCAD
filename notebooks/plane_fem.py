@@ -19,16 +19,18 @@ class Plane:
         self.X, self.c, self.t, self.E, self.nu = X, cells, thickness, E, nu
         dN = np.array([[[4*r + 4*s - 3]*2, [4*r - 1, 0], [0, 4*s - 1], [4 - 8*r - 4*s, -4*r], [4*s, 4*r], [-4*s, 4 - 4*r - 8*s]] for r, s in self.points])
         J = np.einsum('qak,eai->eqik', dN, X[cells])
-        self.G = np.einsum('qak,eqki->eqai', dN, np.linalg.inv(J))                 # dN_a/dx_i
+        self.G = dN @ np.linalg.inv(J)                # dN_a/dx_i
         self.w = np.linalg.det(J)/6
         T = np.einsum('eq,eqak,eqbl->eakbl', self.w, self.G, self.G, optimize=True)
         k = E/(1 - nu**2)*thickness
         K = k*(nu*T + (1 - nu)/2*T.transpose(0, 1, 4, 3, 2))
-        K += k*(1 - nu)/2*np.einsum('eakbk,ij->eaibj', T, np.eye(2))
+        tr = k*(1 - nu)/2*np.einsum('eakbk->eab', T)
+        K[:, :, 0, :, 0] += tr
+        K[:, :, 1, :, 1] += tr
         d = (2*cells[:, :, None] + np.arange(2)).reshape(-1, 12)
         K = coo_matrix((K.ravel(), (np.repeat(d, 12, 1).ravel(), np.tile(d, 12).ravel())), (X.size, X.size)).tocsc()
         self.free = np.flatnonzero(~np.repeat(fixed, 2))
-        self.lu = splu(K[self.free][:, self.free].tocsc())
+        self.lu = splu(K[self.free][:, self.free].tocsc(), permc_spec='MMD_AT_PLUS_A', diag_pivot_thresh=0.0, options=dict(SymmetricMode=True))
 
     def solve(self, F):
         U = np.zeros(self.X.size)
@@ -39,7 +41,7 @@ class Plane:
         return self.E/(1 - self.nu**2)*(self.nu*np.trace(H, axis1=2, axis2=3)[..., None, None]*np.eye(2) + (1 - self.nu)/2*(H + H.transpose(0, 1, 3, 2)))
 
     def slopes(self, U):
-        return np.einsum('eai,eqaj->eqij', U[self.c], self.G)
+        return U[self.c].transpose(0, 2, 1)[:, None] @ self.G
 
     def nodal(self, T):
         """Sum over the elements of w T_ij N_a,j."""
@@ -63,7 +65,7 @@ class Plane:
         B = self.slopes(V)
         b, one = self.stress(B), np.eye(2)
         q = J/(p*I*A0)*f - self.t*(s*B).sum((2, 3))
-        T = q[..., None, None]*one - np.einsum('eqik,eqij->eqkj', H, S) + self.t*(np.einsum('eqik,eqij->eqkj', B, s) + np.einsum('eqik,eqij->eqkj', H, b))
+        T = q[..., None, None]*one - H.transpose(0, 1, 3, 2) @ S + self.t*(B.transpose(0, 1, 3, 2) @ s + H.transpose(0, 1, 3, 2) @ b)
         return J, self.nodal(T)
 
 

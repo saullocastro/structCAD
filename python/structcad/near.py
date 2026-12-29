@@ -380,14 +380,15 @@ def clearance(parts, minimum):
         same_model(parts[0], p)
     box = np.array([np.concatenate(p.bbox) for p in parts]).reshape(-1, 6)
     out = []
+    sizes = np.linalg.norm(box[:, 3:] - box[:, :3], axis=1)
     for i in range(len(parts)):
         o = box[i + 1:]
         gap = np.linalg.norm(np.maximum(0, np.maximum(box[i, :3] - o[:, 3:], o[:, :3] - box[i, 3:])), axis=1)
-        size = np.linalg.norm(box[i, 3:] - box[i, :3])
+        size = np.maximum(sizes[i], sizes[i + 1:])                  # of the larger part, so that the order does not matter
         for j in (np.nonzero(gap <= minimum + 1e-9 * size)[0] + i + 1).tolist():
             a, b = near(parts[i]), near(parts[j])
             most = max(minimum, 1e-9 * max(a.size, b.size))
-            r = a.distance(b, max(most, 1e-8 * (size + np.abs(box[[i, j]]).max())), False)          # below its tolerance the search would end before it begins
+            r = a.distance(b, max(most, 1e-8 * (max(sizes[i], sizes[j]) + np.abs(box[[i, j]]).max())), False)          # below its tolerance the search would end before it begins
             if r[0] and r[0][0][0] <= most:
                 d = Distance(parts[i], parts[j], r)
                 k = _touch(a, b) if d.value <= 1e-9 * max(a.size, b.size) else 0      # rounding can leave a rest between faces that lie on each other

@@ -38,7 +38,7 @@ def strains(x):
         J = np.einsum('ka,eai->eki', dN, y)
         det = J[:, 0, 0]*J[:, 1, 1] - J[:, 0, 1]*J[:, 1, 0]
         inv = np.stack([np.stack([J[:, 1, 1], -J[:, 0, 1]], -1), np.stack([-J[:, 1, 0], J[:, 0, 0]], -1)], 1)/det[:, None, None]
-        return N, dN, J, det, inv, np.einsum('eik,ka->eia', inv, dN)
+        return N, dN, J, det, inv, inv @ dN
 
     def tied(r, s, k):
         """Covariant shear strain w,k + J_k . (beta) at a point on the side; beta = (ry, -rx)."""
@@ -58,12 +58,12 @@ def strains(x):
         B[:, 3, 4::6], B[:, 4, 3::6] = d[:, 0], -d[:, 1]
         B[:, 5, 4::6], B[:, 5, 3::6] = d[:, 1], -d[:, 0]
         c = np.stack([(1 - s)/2*low + (1 + s)/2*high, (1 - r)/2*left + (1 + r)/2*right], 1)
-        B[:, 6:8] = np.einsum('eik,ekm->eim', inv, c)
+        B[:, 6:8] = inv @ c
         B[:, 8, 5::6], B[:, 8, 0::6], B[:, 8, 1::6] = N, centre[:, 1]/2, -centre[:, 0]/2
         out.append(B)
         area.append(det)
     B = np.stack(out, 1)
-    return np.einsum('eqkai,eij->eqkaj', B.reshape(n, 4, 9, 8, 3), R).reshape(n, 4, 9, 24), np.stack(area, 1)
+    return (B.reshape(n, 288, 3) @ R).reshape(n, 4, 9, 24), np.stack(area, 1)
 
 
 class Shell:
@@ -99,12 +99,12 @@ class Shell:
 
     def membrane(self, U):
         """Membrane stresses (n, 3) at the centres: along axis 1, along axis 2 and shear, in the axes of `frames`."""
-        return np.einsum('kl,elm,em->ek', self.Dm, self.B[:, :, :3].mean(1), U.ravel()[self.dof])
+        return np.einsum('kl,elm,em->ek', self.Dm, self.B[:, :, :3].mean(1), U.ravel()[self.dof], optimize=True)
 
     def membrane_pull(self, g):
         """dJ/dU of a function of these stresses with g = dJ/dstress."""
         out = np.zeros(self.K.shape[0])
-        np.add.at(out, self.dof, np.einsum('ek,kl,elm->em', g, self.Dm, self.B[:, :, :3].mean(1)))
+        np.add.at(out, self.dof, np.einsum('ek,kl,elm->em', g, self.Dm, self.B[:, :, :3].mean(1), optimize=True))
         return out.reshape(-1, 6)
 
     def products(self, U, V, along, g):
@@ -140,7 +140,7 @@ class Shell:
             dN = _shape(r, z)[1]
             d = np.einsum('eik,ka->eia', np.linalg.inv(np.einsum('ka,eai->eki', dN, y)), dN)
             H = np.stack([s[:, [0]]*d[:, 0] + s[:, [2]]*d[:, 1], s[:, [2]]*d[:, 0] + s[:, [1]]*d[:, 1]], 1)
-            A = A + np.einsum('e,eia,eib->eab', self.w[:, q]*self.t, d, H)
+            A = A + np.einsum('e,eia,eib->eab', self.w[:, q]*self.t, d, H, optimize=True)
         rows, cols, vals = [], [], []
         for i in range(3):
             rows.append(np.repeat(6*self.c + i, 4, 1).ravel()), cols.append(np.tile(6*self.c + i, 4).ravel()), vals.append(A.ravel())

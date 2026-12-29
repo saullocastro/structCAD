@@ -2,6 +2,7 @@
 fields with a legend. The pictures are computed with numpy; matplotlib writes legends, labels and files."""
 import io
 import numpy as np
+from . import _core
 from ._extras import needed_by
 from .gltf import _GREY
 from .io import Assembly, color_of, parse_color
@@ -401,11 +402,10 @@ class Scene:
                 P = move(np.array([e.point_at(q) for q in np.linspace(0, 1, 2 if e.type == "line" else 97)]))
                 self._segments(P[:-1], P[1:], color, w, 1.0, 1.0, clip)
             return
-        if deflection is None:
-            deflection = np.linalg.norm(np.ptp(np.array(s.bbox), axis=0)) / 1000
-        key = id(s), float(deflection)
-        F = self._facets.get(key) or tessellate(s, deflection, 0.09)      # parts of assemblies are often repeated
-        self._facets[key] = F
+        key = id(s), deflection                                       # parts of assemblies are often repeated; the shape is kept too, else another one could get its number
+        if key not in self._facets:
+            self._facets[key] = tessellate(s, np.linalg.norm(np.ptp(np.array(s.bbox), axis=0)) / 1000 if deflection is None else deflection, 0.09), s
+        F = self._facets[key][0]
         info = {f.index: f for f in s.faces}
         keep = {i for i, f in info.items() if faces is None or faces(f)}
         owners = {}
@@ -529,10 +529,7 @@ class Scene:
                     s = w0 + w1 + w2
                     u, v = (w1 / s).astype(np.float32), (w2 / s).astype(np.float32)
                 yield which[t], p, u, v, (Z[t, 0] + u * (Z[t, 1] - Z[t, 0]) + v * (Z[t, 2] - Z[t, 0])).astype(np.float32)
-        for t, p, u, v, z in hits(np.flatnonzero(solid)):
-            np.maximum.at(zbuf, p, z)
-            w = np.flatnonzero(z == zbuf[p])
-            tri[p[w]], b1[p[w]], b2[p[w]] = t[w], u[w], v[w]
+        _core.nearest(xy, depth, iz, S.T, np.flatnonzero(solid), D is not None, W, H, zbuf, tri, b1, b2)
         glass = [f for f in ([a[(z > zbuf[p]) & (z < np.inf)] for a in (t, p, u, v, z)] for t, p, u, v, z in hits(np.flatnonzero(~solid))) if len(f[0])] if not solid.all() else []
 
         shade = _Lights(S, solid, self._light, R, size, quality)
@@ -709,10 +706,8 @@ class _Soup:
         self.tables = [_linear(t) for _, t in tables.values()]
 
     def at(self, what, t, u, v):
-        a, b, c = (what[self.T[t, i]] for i in range(3))
-        if what.ndim > 1:
-            u, v = u[:, None], v[:, None]
-        return a + u * (b - a) + v * (c - a)
+        r = _core.at_samples(what.reshape(len(what), -1), self.T, t, u, v).astype(what.dtype, copy=False)
+        return r if what.ndim > 1 else r[:, 0]
 
 
 class _Lights:
@@ -767,19 +762,7 @@ class _Lights:
             t = rng.uniform(0, 2 * np.pi)
             a, b = np.cos(t) * a + np.sin(t) * b, np.cos(t) * b - np.sin(t) * a
             M = np.stack([a / tex, b / tex, d], 1).astype(np.float32)
-            q = Q @ M
-            c = (q[:, 0] + res / 2).astype(np.int32) * res + (q[:, 1] + res / 2).astype(np.int32)
-            Z = np.full(res * res, -np.inf, np.float32)
-            np.maximum.at(Z, c, q[:, 2])
-            w = np.clip(N @ d.astype(np.float32), 0, None) if weighted else 1.0
-            p = X @ M
-            j = rng.random((2, len(p)), dtype=np.float32) - 0.5
-            i0, i1 = np.floor(p[:, 0] + res / 2 + j[0]).astype(np.int32), np.floor(p[:, 1] + res / 2 + j[1]).astype(np.int32)
-            inside = (i0 >= 0) & (i0 < res) & (i1 >= 0) & (i1 < res)
-            z = Z[np.where(inside, i0 * res + i1, 0)]
-            lit = ~inside | (p[:, 2] + 0.8 * tex >= z)
-            total += w
-            got += w * lit
+            _core.depth_pass(Q, X, N, M, d, res, tex, rng.random((2, len(X)), dtype=np.float32) - 0.5, weighted, total, got)
         return got / total
 
     def sampled(self, tri, b1, b2, on, W, H, k):
@@ -800,15 +783,7 @@ class _Lights:
         XX[g], NN[g] = X - self.mid, N
         L, XX, NN = light.reshape(h, w, 2), XX.reshape(h, w, 3), NN.reshape(h, w, 3)
         for step in (1, 2):                                           # smoothing that does not cross edges
-            top, low = L.copy(), np.ones((h, w, 1), np.float32)
-            for dy, dx in ((0, 1), (1, 0), (0, -1), (-1, 0), (1, 1), (-1, -1), (1, -1), (-1, 1)):
-                a = tuple(slice(max(0, q * step), n + min(0, q * step)) for q, n in ((dy, h), (dx, w)))
-                b = tuple(slice(max(0, -q * step), n + min(0, -q * step)) for q, n in ((dy, h), (dx, w)))
-                e = np.abs(((XX[b] - XX[a]) * NN[a]).sum(-1)) / (0.006 * self.r)
-                m = (np.clip((NN[a] * NN[b]).sum(-1), 0, 1)**24 * np.exp(-np.minimum(e, 50)))[..., None]
-                top[a] += m * L[b]
-                low[a] += m
-            L = top / low
+            L = _core.smooth_light(L, XX, NN, step, 0.006 * self.r)
         floor = np.zeros(h * w, bool)
         floor[g] = S.ground[S.part[t]]
         if floor.any():                                               # the ground has no detail of its own: blurred more, and fading at the border
@@ -822,24 +797,13 @@ class _Lights:
         i, j = on // W, on % W
         i, j = i // k, j // k
         same = tri[on]
-        near = L[i, j]
-        N1 = self._normal(same, b1[on], b2[on])
         X1 = (S.at(S.X, same, b1[on], b2[on]) - self.mid).astype(np.float32)
-        fit = np.full(len(on), -1.0, np.float32)
-        for dy, dx in ((0, 0), (0, 1), (1, 0), (0, -1), (-1, 0)):        # the neighbour that lies on the same surface
-            a, b = np.clip(i + dy, 0, h - 1), np.clip(j + dx, 0, w - 1)
-            m = (N1 * NN[a, b]).sum(1) * np.exp(-np.minimum(np.abs(((X1 - XX[a, b]) * N1).sum(1)) / (0.01 * self.r), 50))
-            better = m > fit + (0.05 if dy or dx else 0)
-            near = np.where(better[:, None], L[a, b], near)
-            fit = np.where(better, m, fit)
+        near = _core.light_of_pixels(L, XX, NN, X1, self._normal(same, b1[on], b2[on]), i, j, 0.01 * self.r)   # of the neighbours, those that lie on the same surface
         return near[:, 0], near[:, 1]
 
     def _normal(self, t, u, v):
-        S = self.S
-        N = _unit(S.at(S.N, t, u, v)).astype(np.float32)
-        g = np.cross(S.X[S.T[t, 1]] - S.X[S.T[t, 0]], S.X[S.T[t, 2]] - S.X[S.T[t, 0]])
-        back = (np.einsum("ij,j->i", g, self.eye) < 0) != ((g * N).sum(1) < 0)     # sheets are lit on the side that is seen
-        return np.where(back[:, None], -N, N)
+        S = self.S                                                    # sheets are lit on the side that is seen
+        return _core.sample_normals(S.X, S.N, S.T, t, u, v, self.eye)
 
     def colour(self, t, u, v, sky, sun, normals=False):
         S = self.S
