@@ -669,9 +669,9 @@ int Inside::classify(const V3 &X, double tl) {
   if (round < 0) round = round_shell(m, s) ? 1 : rod_shell(m, s, rod) ? 2 : 0;
   if (round == 2) { const V3 x = X - rod.o; const double z = dot(x, rod.axis), a = norm(x - rod.axis * z) - rod.r, b = std::max(rod.lo - z, z - rod.hi), d = a > 0 && b > 0 ? std::hypot(a, b) : std::max(a, b); return std::fabs(d) <= tl ? 0 : d < 0 ? 1 : -1; }
   if (round) { const FaceUse &q = s.shells[0][0]; const auto &S = m.ev().surf(m.F[q.f].surf); V2 c; double d = sdist(S, X, &c); if (S.type == ST::Sphere) { const V2 z = c; d = (norm(X - S.o) - S.a) * (dot(S.normal(z.u, z.v), S.eval<double>(z.u, z.v) - S.o) > 0 ? 1 : -1); } return std::fabs(d) <= tl ? 0 : d * q.sign < 0 ? 1 : -1; }
-  if (!ready) build(); BBox b = box; b.grow(tl); if (!b.has(X)) return -1; if (!fb.empty()) faces = BoxTree(std::move(fb)), fb.clear(); /* many points are outside of the box */ double best = 1e300, wall[2] = {1e300, 1e300}; int sg = 0; bool near = false; std::vector<int> seen; V3 foot; const double thin = 2 * m.tol * box.diag(); BBox q; q.add(X); q.grow(tl);
+  if (!ready) build(); BBox b = box; b.grow(tl); if (!b.has(X)) return -1; if (!fb.empty()) faces = BoxTree(std::move(fb)), fb.clear(); /* many points are outside of the box */ double best = 1e300, wall[2] = {1e300, 1e300}, dev = 0; int sg = 0; bool near = false; std::vector<int> seen; V3 foot; const double thin = 2 * m.tol * box.diag(); BBox q; q.add(X); q.grow(tl);
   auto face = [&](int i, bool all) -> bool {      // true: on the face
-    const auto &S = m.ev().surf(m.F[u[i].f].surf); V2 uv; bool in; const double d = sdist(S, X, &uv, &in), a = std::fabs(d); if (!all) { if (a > 4 * m.fdev(u[i].f) + tl) return false; near = true; } seen.push_back(i);
+    const auto &S = m.ev().surf(m.F[u[i].f].surf); V2 uv; bool in; const double d = sdist(S, X, &uv, &in), a = std::fabs(d); if (!all) { const double w = 4 * m.fdev(u[i].f); if (a > w + tl) return false; near = true; dev = std::max(dev, w); } seen.push_back(i);
     if (a >= best + thin || !in) return false; const V3 Q = S.eval<double>(uv.u, uv.v); const int l = m.locate(u[i].f, Q, uv, tl); if (l < 0) return false; if (a <= tl) return true; const int o = d * u[i].sign < 0 ? 1 : -1; double &w = wall[o > 0]; w = std::min(w, a); if (l > 0 && a < best) best = a, sg = o, foot = Q; return false; };
   for (int i : faces.hits(q)) if (face(i, false)) return 0;
   if (near) {
@@ -696,8 +696,11 @@ int Inside::classify(const V3 &X, double tl) {
       // such a place than one outside of the cusp, or in the solid beside the crack.
       if (ok && norm(n) < (v < 0 ? 3e-3 : 1e-4) * all) { const int c = cusp(e, v, f); if (c) return c; ok = false; }      /* the edge itself is only as exact as the tolerance: its small angle means as little */
       const double d = dot(X - P, n); if (ok && std::fabs(d) > 1e-6 * best * norm(n)) sg = d < 0 ? 1 : -1; 
-      // Nothing of the boundary is closer to X than `best`: a point in this ball is on the same side, and another place is the nearest one to it.
-      if (sector && !sg) { static thread_local int depth = 0; struct Deeper { Deeper() { depth++; } ~Deeper() { depth--; } } deeper; if (depth < 5) for (const V3 &t : {V3(0.61, 0.53, 0.59), V3(-0.71, 0.43, -0.55), V3(0.37, -0.81, 0.45), V3(-0.29, -0.47, -0.83)}) if (const int c = classify(X + t * (0.7 * best), 0)) return c; } }
+      // No normal tells the side here: at the tip of a cone, where a face runs through its own axis, where a solid touches itself. A ray does if the boundary is farther away than its triangles are
+      // from it. Else: nothing of the boundary is closer to X than `best`, so a point in this ball is on the same side, and another place is the nearest one to it. Away from P first, which doubles
+      // the distance from it; not straight on, for the reason above. Inside of such a walk 0 says that the side is not known.
+      if (!sg && (sector || best <= dev)) { static thread_local int depth = 0, left = 0; struct Deeper { Deeper() { if (!depth++) left = 60; } ~Deeper() { depth--; } }; const V3 t = cross(D, V3(0.61, 0.53, 0.59)), away = D * (0.85 / best) + t * (0.4 / (norm(t) + 1e-300));
+        { Deeper deeper; for (const V3 &k : {away, V3(0.43, 0.37, 0.41), V3(-0.5, 0.3, -0.39), V3(0.26, -0.57, 0.32), V3(-0.2, -0.33, -0.58)}) if (left-- > 0) if (const int c = classify(X + k * best, 0)) return c; } if (depth && best <= dev) return 0; } }
     if (sg) return sg; }
   bool ok; const double w = turns(X, ok); if (ok) return std::fabs(std::fmod(w, 2)) > 0.5 ? 1 : -1;      // the orientation of the triangles does not matter for the parity
   double a = 0; for (auto &q : u) { const Facets &f = m.facets(q.f); for (auto &t : f.t) { const V3 A = f.x[t[0]] - X, B = f.x[t[1]] - X, C = f.x[t[2]] - X; const double la = norm(A), lb = norm(B), lc = norm(C); a += q.sign * 2 * std::atan2(dot(A, cross(B, C)), la * lb * lc + dot(A, B) * lc + dot(B, C) * la + dot(C, A) * lb); } }
