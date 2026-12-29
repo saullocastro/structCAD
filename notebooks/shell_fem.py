@@ -99,12 +99,12 @@ class Shell:
 
     def membrane(self, U):
         """Membrane stresses (n, 3) at the centres: along axis 1, along axis 2 and shear, in the axes of `frames`."""
-        return np.einsum('kl,elm,em->ek', self.Dm, self.B[:, :, :3].mean(1), U.ravel()[self.dof])
+        return np.einsum('kl,elm,em->ek', self.Dm, self.B[:, :, :3].mean(1), U.ravel()[self.dof], optimize=True)
 
     def membrane_pull(self, g):
         """dJ/dU of a function of these stresses with g = dJ/dstress."""
         out = np.zeros(self.K.shape[0])
-        np.add.at(out, self.dof, np.einsum('ek,kl,elm->em', g, self.Dm, self.B[:, :, :3].mean(1)))
+        np.add.at(out, self.dof, np.einsum('ek,kl,elm->em', g, self.Dm, self.B[:, :, :3].mean(1), optimize=True))
         return out.reshape(-1, 6)
 
     def products(self, U, V, along, g):
@@ -140,7 +140,7 @@ class Shell:
             dN = _shape(r, z)[1]
             d = np.einsum('eik,ka->eia', np.linalg.inv(np.einsum('ka,eai->eki', dN, y)), dN)
             H = np.stack([s[:, [0]]*d[:, 0] + s[:, [2]]*d[:, 1], s[:, [2]]*d[:, 0] + s[:, [1]]*d[:, 1]], 1)
-            A = A + np.einsum('e,eia,eib->eab', self.w[:, q]*self.t, d, H)
+            A = A + np.einsum('e,eia,eib->eab', self.w[:, q]*self.t, d, H, optimize=True)
         rows, cols, vals = [], [], []
         for i in range(3):
             rows.append(np.repeat(6*self.c + i, 4, 1).ravel()), cols.append(np.tile(6*self.c + i, 4).ravel()), vals.append(A.ravel())
