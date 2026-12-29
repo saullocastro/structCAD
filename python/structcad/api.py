@@ -6233,7 +6233,7 @@ class Model:
         Raises
         ------
         ValueError
-            If the points do not form a grid or neighbouring rows coincide.
+            If the points do not form a grid, neighbouring rows coincide, or the grid closes or ends in a single point.
 
         See Also
         --------
@@ -6284,7 +6284,7 @@ class Model:
         Raises
         ------
         ValueError
-            If not exactly one of `tol` and `n_control` is given or the points do not form a grid.
+            If not exactly one of `tol` and `n_control` is given, the points do not form a grid, or the grid closes or ends in a single point.
 
         See Also
         --------
@@ -6650,7 +6650,7 @@ class Model:
         ------
         ValueError
             If the numbers of points, knots and weights do not fit, if a weight is not positive, if the knots are not sorted and
-            clamped, or if a number is not finite.
+            clamped, if a number is not finite, or if the grid closes or ends in a single point.
 
         See Also
         --------

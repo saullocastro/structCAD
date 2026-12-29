@@ -61,3 +61,18 @@ def test_counterbore_into_an_open_slot_is_no_fault():
         b.hole(3, (48, 30, 10), counterbore=(5.4, 4))
     with pytest.warns(UserWarning, match="breaks out of the side"):
         b.hole(3, (5, 30, 10), counterbore=(5.4, 4))
+
+
+def test_closed_grids_are_refused_when_they_are_given():
+    """A grid that closes or ends in one point gave a sheet, and every later call ended in "cdt: duplicate point in its chart" or wrote an edge without length."""
+    m = sc.Model(r=2.)
+    a = np.linspace(0, 2 * pi, 25)
+    tube = [[(m["r"] * cos(x), m["r"] * sin(x), z) for z in np.linspace(0, 1.5, 5)] for x in a]
+    ball = [[(m["r"] * cos(x) * cos(b), m["r"] * sin(x) * cos(b), m["r"] * sin(b)) for b in np.linspace(0, pi / 2, 9)] for x in a[:7]]
+    leaf = [[(0, 0, 0), (1, 0, 1), (2, 0, 0)], [(0, 1, 0), (1, 1, 1), (2, 1, 0)], [(0, 2, 0), (1, 1, 3), (0, 0, 0)]]
+    for make in (m.surface_through, lambda p: m.approximate_surface(p, tol=1e-3), lambda p: m.nurbs_face(p, 2)):
+        for grid, words in ((tube, "first and the last row"), ([list(r) for r in zip(*tube)], "first and the last column"), (ball, "single point"), (leaf, "same place")):
+            with pytest.raises(ValueError, match=words):
+                make(grid)
+    s = m.surface_through(tube[:13]).fuse(m.surface_through(tube[12:]))      # as the message says
+    assert s.area == pytest.approx(6 * pi, rel=1e-4) and not s.check() and len(s.outline().edges) == 4
