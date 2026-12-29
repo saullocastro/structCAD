@@ -1,7 +1,7 @@
 """Files of shell meshes with thickness, offset, solids and links; see :meth:`structcad.shellmodel.ShellMesh.export`."""
 import os as _os
 import numpy as _np
-from .io import _GMSH, _GPERM, _VTK
+from .io import _GMSH, _GPERM, _VTK, _num16
 
 __all__ = []
 
@@ -81,11 +81,10 @@ def _cards(name, fields):
 
 
 def _nastran(mesh, material):
-    num = lambda v: ("%.9E" % v).rjust(16)
     eq = mesh.link_equations() if mesh.links else []
     L = ["$ structCAD shell model; property n is solid n"] + (["MPC = 1"] if eq else []) + ["BEGIN BULK", _cards("MAT1", [1, _real(material[0]), "", _real(material[1]), _real(material[2])])]
     for i, x in enumerate(mesh.nodes):
-        L.append(f"{'GRID*':<8}{i + 1:>16}{0:>16}{num(x[0])}{num(x[1])}*\n{'*':<8}{num(x[2])}")
+        L.append(f"{'GRID*':<8}{i + 1:>16}{0:>16}{_num16(x[0])}{_num16(x[1])}*\n{'*':<8}{_num16(x[2])}")
     rows = _rows(mesh)
     for s in sorted({int(q[4]) for q in rows}):
         L.append(_cards("PSHELL", [s + 1, 1, _real(next(q[2].mean() for q in rows if q[4] == s)), 1, "", 1]))
@@ -101,8 +100,8 @@ def _nastran(mesh, material):
         for a in range(0, len(t), 2):
             p = t[a:a + 2]
             first = f"{'MPC*':<8}{1:>16}" if a == 0 else f"{'*':<8}{'':>16}"
-            lines.append(first + f"{p[0][0]:>16}{p[0][1]:>16}{num(p[0][2])}*")
-            lines.append(f"{'*':<8}" + (f"{p[1][0]:>16}{p[1][1]:>16}{num(p[1][2])}" + " " * 16 if len(p) > 1 else ""))
+            lines.append(first + f"{p[0][0]:>16}{p[0][1]:>16}{_num16(p[0][2])}*")
+            lines.append(f"{'*':<8}" + (f"{p[1][0]:>16}{p[1][1]:>16}{_num16(p[1][2])}" + " " * 16 if len(p) > 1 else ""))
         for j in range(1, len(lines) - 1, 2):
             lines[j] += "*"
         L += lines

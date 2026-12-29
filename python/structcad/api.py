@@ -7278,7 +7278,11 @@ class Model:
         if tags is not None:
             names, group = _np.unique(_np.asarray(tags, str), return_inverse=True)
             groups = [[str(n)] if n else [] for n in names]
-        return self._new("_triangles", Triangles(nodes, triangles, group, groups, join), recognize, tol, angle, rest, rest_tol)
+        s = self._new("_triangles", Triangles(nodes, triangles, group, groups, join), recognize, tol, angle, rest, rest_tol)
+        if groups and (lost := {t for g in groups for t in g} - {t for f in s.faces for t in f.tags}):
+            _warn(f"from_triangles(): no face has the tag{'s' if len(lost) > 1 else ''} {', '.join(map(repr, sorted(lost)))}: a face gets the tag that covers most of its area"
+                  + ("; recognize=False keeps the triangles with their tags" if recognize else ""))
+        return s
 
     def _triangles_(self, mesh, recognize, tol, angle, rest, rest_tol):
         from .mesh_in import build
