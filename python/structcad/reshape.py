@@ -257,7 +257,7 @@ def defeature(model, s, faces, size):
 
 
 def same_side(m, b):
-    """Turn faces of open sheets so that neighbours have their normals on the same side; in each part the smaller area is turned.
+    """Turn faces of open sheets so that neighbours have their normals on the same side; in each part the smaller area is turned, of equal ones that without the first face.
 
     Parameters
     ----------
@@ -300,7 +300,7 @@ def same_side(m, b):
             continue
         A = {f: m.props(_core.Body.of([f], [], []), 2)[0][0] for f in part}
         flip = [f for f in part if turn[f]]
-        if 2 * sum(A[f] for f in flip) > sum(A.values()):
+        if 2 * sum(A[f] for f in flip) > sum(A.values()) * (1 + 1e-9):        # equal halves: the first face keeps its side, rounding does not decide
             flip = [f for f in part if not turn[f]]
         for f in flip:
             turned[f] = _core.turned_face(m, f)

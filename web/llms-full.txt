@@ -3048,7 +3048,7 @@ Parameters:
       with a patch of `Model.fill` elsewhere, tangent to the neighbours if they allow it. "plane" and "smooth" close all of them in one way.
       The border of a plate is no hole. Default: none.
   orient : bool, optional
-      Turn faces of open sheets, so that neighbours have their normals on the same side. In each part the smaller area is turned.
+      Turn faces of open sheets, so that neighbours have their normals on the same side. In each part the smaller area is turned, of equal ones that without the first face.
   small : float, optional
       Remove holes, pockets, bosses and blends smaller than this from the result with `defeature` (length).
   trim : bool, optional

@@ -202,6 +202,14 @@ def test_fragment_says_where_normals_change_sides():
     assert said(lambda: m.box(1, 1, 1) | m.box(1, 1, 1, origin=(1, 0, 0)))[1] == []
 
 
+def test_heal_of_equal_halves_does_not_depend_on_rounding():
+    m = sc.Model()
+    for a in np.linspace(0.1, 3, 12):                       # turned about an oblique axis, the two areas differ in their last digits only
+        s = (m.rect(1, 0.7) | m.rect(1, 0.7, origin=(1, -0.7, 0)).rotate(pi, (1, 0, 0))).rotate(a, (1, 2, 3))
+        z = m.rect(1, 1).rotate(a, (1, 2, 3)).faces[0].normal
+        assert all(np.dot(f.normal, z) > 0.999 for f in s.heal(orient=True).faces)
+
+
 def test_counterbore_that_breaks_out_of_the_side():
     m = sc.Model()
     b = m.box(20, 20, 10)
