@@ -241,7 +241,7 @@ def web(m, L, H, holes, notches, lines):
 
 @pytest.mark.parametrize("name", BEAMS)
 def test_few_corners_below_45_degrees_in_floor_beams(name):
-    # Abaqus names elements distorted that have a corner below 45 or above 135 degrees. The sum over sizes in small steps is limited: one mesh alone hangs on rounding.
+    # Abaqus names elements distorted by the limits 45 and 135 degrees, at the integration points. The sum over sizes in small steps is limited: one mesh alone hangs on rounding.
     *shape, h, most = BEAMS[name]
     s, bad, n = web(sc.Model(), *shape), 0, 0
     for k in range(9):

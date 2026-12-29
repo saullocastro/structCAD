@@ -47,7 +47,7 @@
         if (best < -8) { all = false; break; } q.set(a, bq); q.set(b, bt); }
     } return all; }
 
-  // Below this sine a corner is under 45 or over 135 degrees: solvers name such elements distorted.
+  // Below this sine a corner is under 45 or over 135 degrees. Abaqus names elements distorted by the same limits, for the angle between the lines of the element at its integration points.
   static constexpr double SHARP = 0.70710678;
   template <class Place> static void clean_quads(Quads &q, const Place &place, bool thorough = false) {
     auto ideal = [&](int v) { return v < q.nf ? q.want[v] : 4; }; auto miss = [&](int v, int n) { if (n < 1 || (v >= q.nf && n < 3)) return 100; const int d = n - ideal(v); return d * d; };

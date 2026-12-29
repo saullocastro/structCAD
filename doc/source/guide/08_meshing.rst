@@ -324,7 +324,7 @@ Beside holes it is smaller than ``size`` for two reasons. The first is the curva
 higher. A larger ``angle`` helps where the exact shape of the hole does not matter. The second are nodes with three or five elements, which every mesh of quadrilaterals around a hole has. ``effort=2`` tries more
 connections there; it takes several times as long. A strip between a hole and an edge that is narrower than ``size`` stays as it is.
 
-Elements with a corner below 45 or above 135 degrees, which Abaqus names distorted, get other connections where that leaves fewer of them. Some can stay in a narrow strip between an opening and an edge, because all their nodes
+Elements with a corner below 45 or above 135 degrees get other connections where that leaves fewer of them. Abaqus applies these limits to the angle at the integration points and names such elements distorted. Some can stay in a narrow strip between an opening and an edge, because all their nodes
 lie on the borders. A size that is a few per cent different moves these nodes and often removes them.
 
 .. warning::
