@@ -1162,3 +1162,13 @@ It is worked out only where something was taken for the same, so other cuts cost
 - *Ends of long faces* (`own` in `face_int`). An edge at the far end of a blend starts its integrals at the knot before it, and a rectangle makes up for it. The rectangle has two rows for every knot
   along v; where the edge has no more, as the tip of a wing, it is left out.
 - *Seeds of offset surfaces* are evaluated by the patches, as the search that follows; blends make hundreds of offset surfaces.
+
+## Faces that fit, and edges that are far (`distance.cpp`, `props.cpp`, `offset.cpp`)
+- *Bolts in their holes* (`contact`). Shank and hole lie on one cylinder, so the search divided them to its last step. `facing`: two faces on one plane, cylinder, cone or sphere, within a tenth of the tolerance over both faces and with
+  the material on different sides, only touch. `one_side`: a plane face and a face on one side of its plane, or a plane face outside of or inside a cylinder, have parts of their outlines in common at most, so they do not cross. Such a pair is
+  still asked a dozen times whether a point of one part lies deep in the other; only then it is left. Once a contact is known, pairs of edges and pairs with a corner cannot change the answer either.
+- *Panels along the edges* (`Integral::once` in `props.cpp`). Where the estimate of a face is too large only the edges with a large share of it are halved, as the panels along u before. The limit is the same, and the derivatives use the same panels.
+- *Near chords* (`joined` in `meets_itself`). A seam of 12 m has one sagitta of 5 mm, more than a chord of the ring at its end is long, so every skin of a fuselage went to the exact search. Two such chords are halved with exact points, each with
+  its own measured sagitta; what is not apart after eight steps goes to the search as before.
+- *The own end of a cylinder* (`mk_thicken`). The wall of a sheet consists of radial lines there, which meet cylinders about the same axis at their ends only.
+- Tried without gain: a cubic start for points of intersection edges (no Newton step less), and the sums of `moments_of` for spline faces (wings 4 to 7 % slower).
