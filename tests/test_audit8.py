@@ -107,3 +107,15 @@ def test_corner_thicknesses_in_a_nastran_file(tmp_path, element, order):
     assert np.allclose(T, M.thickness[kind][:, :n], rtol=1e-5) and np.ptp(T, axis=1).max() > .01
     used = {"tri3": 14, "quad4": 15, "tri6": 14, "quad8": 17}[kind]
     assert all(r[used:] == [""] * (17 - used) for r in f)
+
+
+def test_sweep_refuses_a_section_that_lies_along_the_path():
+    # a straight path refused it; a curved one gave a "solid" of volume 0 with walls lying on each other
+    m = sc.Model()
+    paths = (m.spline([(0, 0, 0), (2, .3, 0), (4, -.3, 0), (6, 0, 0)]), m.arc(3, 0, 1, center=(-3, 0, 0), normal=(0, 0, 1)), m.line((0, 0, 0), (5, 0, 0)))
+    for path in paths[:2]:
+        for section in (m.disk(.1), m.circle(.1)):
+            with pytest.raises(ValueError, match="lies along the path"): m.sweep(section, path)
+    with pytest.raises(ValueError): m.sweep(m.disk(.1), paths[2])
+    bar = m.sweep(m.disk(.1, normal=(0, 1, 0)), paths[1])      # turned across: Pappus
+    assert bar.volume == pytest.approx(pi * .01 * 3, rel=1e-9) and not bar.check()
