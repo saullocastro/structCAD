@@ -83,8 +83,8 @@ struct Filler {
   void basis_of_f() {
     int k = 0, top = 0; for (char q : kink) k += q; for (int c : cont) top = std::max(top, c); if (top == 2 && k > 8) throw std::invalid_argument("fill: the boundary has " + std::to_string(k) + " corners; at most 8 are possible with continuity 2, " + std::to_string(MOST) + " with continuity 1");
     many = loose || k > (top ? 10 : 11); if (many) for (size_t d = 0; d < side.size(); d++) { const Expr &l = side[d].L, &a = side[(d + side.size() - 1) % side.size()].L, &b = side[(d + 1) % side.size()].L; sp.push_back({Expr(2.0) * a / (a + l), Expr(2.0) * b / (b + l)}); }
-                                // F and its gradient at k points of the circle: 2 k conditions for the 2 deg + 1 freedoms of F on it
-    deg = std::min(11, std::max(top == 2 ? 9 : 8, k + (top == 2 ? 4 : 3))); if (many) deg = 8; if (top == 1 && !many) deg = std::min(15, std::max(deg, 3 * k / 2));      // second derivatives at k points of the circle: 3 k conditions for the 2 deg + 1 freedoms of F on it
+                                // F and its gradient at k points of the circle: 2 k conditions for the 2 deg + 1 freedoms of F on it; with continuity 2 also second derivatives, 3 k conditions
+    deg = std::min(11, std::max(top == 2 ? 9 : 8, k + (top == 2 ? 4 : 3))); if (top == 2) deg = std::max(deg, 3 * k / 2); if (many) deg = 8; if (top == 1 && !many) deg = std::min(15, std::max(deg, 3 * k / 2));      // second derivatives at k points of the circle: 3 k conditions for the 2 deg + 1 freedoms of F on it
     if (many) near0 = std::min(8, std::max(4, k / 3)); dr = std::max(deg, near0 + 4); std::vector<std::vector<double>> C(deg + 1, std::vector<double>(deg + 1, 0.0)); C[0][0] = 1; C[1][1] = 1; for (int n = 2; n <= deg; n++) for (int a = 0; a <= deg; a++) C[n][a] = (a ? 2 * C[n - 1][a - 1] : 0) - C[n - 2][a];
     for (int i = 0; i <= deg; i++) for (int j = 0; i + j <= deg; j++) { ij.push_back({i, j}); std::vector<double> q((deg + 1) * (deg + 1), 0.0); for (int a = 0; a <= i; a++) for (int b = 0; b <= j; b++) q[id(a, b)] = C[i][a] * C[j][b]; mono.push_back(q); } nb = (int)ij.size(); }
   // d^(p + q) F / dx^p dy^q of all basis functions

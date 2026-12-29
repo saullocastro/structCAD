@@ -149,6 +149,6 @@ Limits
 
 - A distance at which the result just falls apart, or a gap just closes, is refused: there is no derivative.
 - ``offset_wire`` takes one wire at a time. Offset the outline and the holes of a face separately.
-- Corners of a filled wire must not turn inwards, and there may be at most 128 of them, or 7 with ``continuity=2``. With more than 11 corners
+- Corners of a filled wire must not turn inwards, and there may be at most 128 of them, or 8 with ``continuity=2``. With more than 11 corners
   (10 with ``continuity=1``) the faces of the patch still join tangentially, but the curvature jumps between them, and inner points are not possible.
 - Points for a surface must form rows and columns.

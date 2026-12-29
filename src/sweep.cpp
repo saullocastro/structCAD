@@ -59,12 +59,20 @@ static void apart_from_itself(Model &m, const Body &path, double rho) {
     std::vector<Piece> P; double s = 0; for (std::pair<int, int> q = x; q.first >= 0 && done.insert(q.first).second;) { const int e = q.first; std::vector<V3> p = m.E[e].poly; if (p.size() < 2) p = {m.epoint(e, 0), m.epoint(e, 1)}; if (q.second) std::reverse(p.begin(), p.end()); const double n = double(p.size() - 1); for (size_t i = 1; i < p.size(); i++) { const double f0 = (i - 1) / n, f1 = i / n; P.push_back({e, q.second ? 1 - f0 : f0, q.second ? 1 - f1 : f1, s, p[i - 1], p[i]}); s += norm(p[i] - p[i - 1]); } q = next(e, 1 - q.second); }
     if (s <= PI * rho) continue; std::vector<BBox> bx; for (auto &p : P) { BBox q; q.add(p.a); q.add(p.b); q.grow(rho + m.E[p.e].sag); bx.push_back(q); } const BoxTree T(bx); const auto gap = [&](double a, double b) { const double d = std::fabs(a - b); return ring ? std::min(d, s - d) : d; };
     const auto near = [](const Piece &p, const Piece &q) { const V3 d = p.b - p.a, e = q.b - q.a, r = p.a - q.a; const double A = dot(d, d), E = dot(e, e), F = dot(e, r), C = dot(d, r), B = dot(d, e), D = A * E - B * B; const auto in = [](double x) { return std::min(1.0, std::max(0.0, x)); }; double u = D > 1e-12 * A * E ? in((B * F - C * E) / D) : 0, v = E > 0 ? in((B * u + F) / E) : 0; u = A > 0 ? in((B * v - C) / A) : 0; return norm(r + d * u - e * v); };
+    // length of the path up to the place x of the edge of w: the feet can lie on other pieces than those they started from, and on the same place if these are neighbours
+    const auto place = [&](const Piece &w, double x) { const Piece *b = &w; double far = 1e300; for (auto &k : P) if (k.e == w.e) { const double z = std::max({0.0, std::min(k.f, k.g) - x, x - std::max(k.f, k.g)}); if (z < far) far = z, b = &k; } return b->s + (x - b->f) / (b->g - b->f) * norm(b->b - b->a); };
+    // does the end of the path at the place u of a reach into the body round b, near its place v? An end that passes beside b needs 2 rho, one that points at it only rho, and two ends may face each other
+    const auto cap = [&](const Piece &a, double u, const Piece &b, double v) { const V3 X = m.epoint(a.e, u), t = unit(m.etangent(a.e, u)), x = unit(cross(t, std::fabs(t.x) < 0.6 ? V3(1, 0, 0) : V3(0, 1, 0))), y = cross(t, x);
+      for (int k = 0; k <= 96; k++) { const double r = k == 96 ? 0 : (k < 48 ? 0.995 : 0.6) * rho, w = 2 * PI * k / 48; const V3 Z = X + x * (r * std::cos(w)) + y * (r * std::sin(w)); double z = v; V3 Y = m.epoint(b.e, z);
+        for (int i = 0; i < 30; i++) { const double h = 1e-6, lo = std::max(0.0, z - h), hi = std::min(1.0, z + h); const V3 c = (m.epoint(b.e, hi) - m.epoint(b.e, lo)) * (1 / (hi - lo)); const double n = std::min(1.0, std::max(0.0, z + dot(Z - Y, c) / dot(c, c))); const bool stop = std::fabs(n - z) < 1e-12; z = n; Y = m.epoint(b.e, z); if (stop) break; }
+        if (norm(Z - Y) > 0.995 * rho) continue; if (z < 1e-9 || z > 1 - 1e-9) { const V3 c = unit(m.etangent(b.e, z < 0.5 ? 0 : 1)) * (z < 0.5 ? -1.0 : 1.0); if (next(b.e, z > 0.5).first < 0 && dot(Z - Y, c) > -1e-6 * rho) continue; } return true; }
+      return false; };
     for (size_t i = 0; i < P.size(); i++) for (int j : T.hits(bx[i])) { const Piece &p = P[i], &q = P[j]; if (j <= (int)i || gap(p.s, q.s) <= PI * rho || near(p, q) > 2 * rho + m.E[p.e].sag + m.E[q.e].sag) continue;
         // to the foot of one point on the other piece and back, along the tangents: the nearest place of the two arcs
         double u = 0.5 * (p.f + p.g), v = 0.5 * (q.f + q.g); V3 X = m.epoint(p.e, u), Y = m.epoint(q.e, v); const auto foot = [&](const Piece &w, double &x, V3 &at, const V3 &to) { const double h = 1e-6; const V3 c = (m.epoint(w.e, std::min(1.0, x + h)) - m.epoint(w.e, std::max(0.0, x - h))) * (1 / (std::min(1.0, x + h) - std::max(0.0, x - h))); x = std::min(1.0, std::max(0.0, x + dot(to - at, c) / dot(c, c))); at = m.epoint(w.e, x); };
         double d = norm(X - Y); for (int k = 0; k < 100; k++) { foot(q, v, Y, X); foot(p, u, X, Y); const double n = norm(X - Y); if (std::fabs(n - d) < 1e-13 * d) break; d = n; } d = norm(X - Y);
-        const bool ends = (u < 1e-9 || u > 1 - 1e-9) && next(p.e, u > 0.5).first < 0 && !ring, ends2 = (v < 1e-9 || v > 1 - 1e-9) && next(q.e, v > 0.5).first < 0 && !ring; const double along = [&] { const double x = p.s + (u - p.f) / (p.g - p.f) * norm(p.b - p.a), y = q.s + (v - q.f) / (q.g - q.f) * norm(q.b - q.a); return gap(x, y); }();
-        if (d < (ends || ends2 ? 1 : 2) * rho * (1 - 1e-9) && along > PI * rho) { char t[260]; std::snprintf(t, sizeof t, "the swept body crosses itself: the path comes back to %.6g from itself at (%.6g, %.6g, %.6g), and the section needs %.6g there; take a larger pitch or a thinner section", d, X.x, X.y, X.z, 2 * rho); throw std::invalid_argument(t); } } } }
+        const bool ends = (u < 1e-9 || u > 1 - 1e-9) && next(p.e, u > 0.5).first < 0 && !ring, ends2 = (v < 1e-9 || v > 1 - 1e-9) && next(q.e, v > 0.5).first < 0 && !ring; const double along = [&] { return gap(place(p, u), place(q, v)); }();
+        if (d < 2 * rho * (1 - 1e-9) && along > PI * rho && (!(ends || ends2) || (ends && cap(p, u, q, v)) || (ends2 && cap(q, v, p, u)))) { char t[260]; std::snprintf(t, sizeof t, "the swept body crosses itself: the path comes back to %.6g from itself at (%.6g, %.6g, %.6g), and the section needs %.6g there; take a larger pitch or a thinner section", d, X.x, X.y, X.z, 2 * rho); throw std::invalid_argument(t); } } } }
 
 struct Sweeper {
   Model &m; const Body &sec; const SweepOptions &o; std::vector<Seg> S; std::vector<int> se, sv; std::vector<std::array<int, 2>> ends; std::vector<std::vector<HE>> loops;   // section edges and vertices; ends of the edges; loops of the face
@@ -427,8 +435,19 @@ struct Sweeper {
     std::vector<int> caps; if (!closed) for (int k : {0, 1}) { Body o; o.faces = sec.faces; if (k && !more.empty()) { const int f = cap(m, more.back(), "sweep"); m.F[f].tags = {"end"}; all.push_back(f); caps.push_back(f); continue; } const Xform Q = k ? after(S[n - 1]) : S[0].q0; int f0 = k || moved ? mk_transform(m, o, Q).faces[0] : sec.faces[0]; std::vector<std::vector<HE>> L; for (auto &l : loops) { L.emplace_back(); for (auto &h : l) L.back().push_back({joint[k ? n : 0].e[h.e][0].e, h.rev}); } int f = m.add_face(m.F[f0].surf, L); m.F[f].tags = {k ? "end" : "start"}; all.push_back(f); caps.push_back(f); }
     return mk_solid(m, all, caps); }
 
+  // a flat closed section whose plane holds the direction of the path is moved in its own plane: no volume, and walls lying on each other
+  void across() {
+    const V3 t = unit(val(S[0].t0)); V3 n;
+    if (face) { const auto &F = m.ev().surf(m.F[sec.faces[0]].surf); if (F.type != ST::Plane) return; n = F.normal(0, 0); }
+    else {
+      std::map<int, int> ends; for (int e : se) ends[m.E[e].v0]++, ends[m.E[e].v1]++; for (auto &k : ends) if (k.second != 2) return;      // an open wire makes a sheet
+      V3 a = pts[0], b = a, c; double d = 0; for (auto &x : pts) if (norm(x - a) > d) { d = norm(x - a); b = x; } if (d == 0) return;
+      double h = 0; for (auto &x : pts) { const V3 k = cross(b - a, x - a); if (norm(k) > h) { h = norm(k); n = k; } } if (h < 1e-9 * d * d) return; n = unit(n);
+      for (auto &x : pts) if (std::fabs(dot(x - a, n)) > 1e-9 * d) return; }
+    if (std::fabs(dot(n, t)) < 1e-9) throw std::invalid_argument("the section at " + where(pts[0]) + " lies along the path instead of across it: it gives no volume; turn the section, e.g. with normal= the direction of the path at its start"); }
+
   Body run(const Body &pathb) {
-    bool closed; section(); path(pathb, closed); if (o.hasbend) bends(closed); if (S.size() == 1 && S[0].kind == Seg::Line && !o.close && o.twist.empty() && o.scale.empty() && o.more.empty() && o.frame != SweepOptions::Guide) return mk_extrude(m, sec, S[0].p1 - S[0].p0);
+    bool closed; section(); path(pathb, closed); if (o.more.empty()) across(); if (o.hasbend) bends(closed); if (S.size() == 1 && S[0].kind == Seg::Line && !o.close && o.twist.empty() && o.scale.empty() && o.more.empty() && o.frame != SweepOptions::Guide) return mk_extrude(m, sec, S[0].p1 - S[0].p0);
     general(closed); verify();
     if (face && o.scale.empty() && o.more.empty() && sec.faces.size() == 1) { const V3 X = val(S[0].p0), n = m.ev().surf(m.F[sec.faces[0]].surf).normal(0, 0); if (std::fabs(dot(n, unit(val(S[0].t0)))) > 1 - 1e-9) { double rho = 1e300; const auto &l = m.F[sec.faces[0]].loops[0]; for (auto &h : l) { double f; rho = std::min(rho, m.eproject(h.e, X, f)); } if (m.locate(sec.faces[0], X, project(m.ev().surf(m.F[sec.faces[0]].surf), X), 1e-9 * size) >= 0) apart_from_itself(m, pathb, rho); } }
     Body r = build(closed); verify(); return r; }

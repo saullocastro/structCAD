@@ -11,7 +11,6 @@ opened, and nothing is fetched from a network.
 """
 import base64
 import binascii
-import json
 import os
 import re
 import numpy as np
@@ -359,8 +358,9 @@ class _Gltf:
                 raise ValueError("the file has no JSON block")
         else:
             text = b
+        from .viewfile import _loads
         try:
-            self.G = json.loads(text.decode("utf-8-sig"))
+            self.G = _loads(text.decode("utf-8-sig").encode())
         except (ValueError, RecursionError) as e:
             raise ValueError(f"the JSON text cannot be read: {str(e)[:120]}") from None
         if not isinstance(self.G, dict) or not str((self.G.get("asset") or {}).get("version", "") if isinstance(self.G.get("asset"), dict) else "").startswith("2"):

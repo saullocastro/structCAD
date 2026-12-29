@@ -280,12 +280,21 @@ def read_scene(path):
             return {k: fetch(v) for k, v in a.items()}
         return [fetch(v) for v in a] if isinstance(a, list) else a
     try:
-        data = json.loads(b[16:16 + n])
+        data = _loads(b[16:16 + n])
         if not isinstance(data, dict):
             raise ValueError("it is not an object")
         return fetch(data)
     except (json.JSONDecodeError, UnicodeDecodeError, RecursionError) as e:
         raise ValueError(f"the file is damaged: its description cannot be read ({type(e).__name__})") from None
+
+
+def _loads(text):
+    """`json.loads` of bytes from a file: more than 100 levels are a RecursionError before the reader starts, which in a browser would end Python itself."""
+    t = b"".join(re.sub(rb"\\.", b"", text, flags=re.S).split(b'"')[::2])                      # what stands outside of the strings
+    c = np.frombuffer(t, np.uint8) | 32                                                       # [ and {, ] and } differ in this bit only
+    if np.cumsum((c == 123).astype(np.int8) - (c == 125).astype(np.int8), dtype=np.int64).max(initial=0) > 100:
+        raise RecursionError("more than 100 levels inside each other")
+    return json.loads(text)
 
 
 def write_view(shape, path, compress=True, **kw):

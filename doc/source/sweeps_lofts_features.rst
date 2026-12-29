@@ -150,7 +150,7 @@ needs no depth, so it stays a through hole when the plate gets thicker.
 Limits
 ------
 
-- Sweeps along splines and laws of twist or scale are interpolated to :math:`10^{-11}` of the length of the path, not exact.
+- Sweeps along splines and laws of twist or scale are interpolated, not exact: to some :math:`10^{-11}` of the length of the path.
 - A loft that ends in a point off its axis has a pole, a side of the chart that is a single point. Quadratic tetrahedra
   next to it can be inverted, and the mesh warns of them. Cones on their axis do not have this problem.
 - Ribs and grooves follow planar profiles. For others, fuse or subtract a sweep.

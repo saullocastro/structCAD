@@ -52,7 +52,7 @@ The words of this documentation, each for one thing.
         Faces without a volume, joined at common edges.
 
     size
-        For a mesh, the largest length of an element edge. For tolerances, the diagonal of the box around the shape.
+        For a mesh, the largest wanted length of element edges; single ones are longer (:func:`structcad.mesh.mesh_shape`). For tolerances, the diagonal of the box around the shape.
 
     solid
         A volume bounded by faces.

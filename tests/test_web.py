@@ -78,10 +78,18 @@ def _scene(text, binary=b""):
 def test_damaged_files_are_refused():
     b = viewfile.write_scene(part().show().data, compress=False)
     for bad, why in [(b"", "not a .scview"), (b"solid x", "not a .scview"), (b.replace(b"SCVIEW1", b"SCVIEW9"), "version"), (b[:-8], "bytes instead of"), (gzip.compress(b)[:100], "damaged"), (b.replace(b'"f4"', b'"O8"'), "unknown type"),
-                     (b[:13], "bytes instead of"), (_scene(b"[" * 10**5 + b"]" * 10**5), "RecursionError"), (_scene(b"{x"), "damaged"), (_scene(b"[1]"), "not an object"), (_scene(b"\xff\xfe"), "damaged"),
+                     (b[:13], "bytes instead of"), (_scene(b"[" * 10**5 + b"]" * 10**5), "RecursionError"), (_scene(b'{"a":' * 101 + b"1" + b"}" * 101), "RecursionError"), (_scene(b"{x"), "damaged"), (_scene(b"[1]"), "not an object"), (_scene(b"\xff\xfe"), "damaged"),
                      *((_scene(json.dumps(dict(x=dict(at=at, n=n, type="f4"))).encode(), bytes(8)), "outside") for at, n in ((-8, 1), (0, -1), (0, 3), (8, 1), ("0", 1), (0, 1e9), (True, 1)))]:
         with pytest.raises(ValueError, match=why):
             viewfile.read_scene(bad)
+
+
+def test_nesting_of_a_description():
+    for text in (b"[" * 100 + b"]" * 100, json.dumps(["[" * 200, '"\\' + "{" * 200, {"a": [1, "}"]}]).encode(), b'["\\\\", "[[", [2]]', b"[" + b"[],{}," * 500 + b"1]"):
+        assert viewfile._loads(text) == json.loads(text)
+    for text in (b"[" * 101 + b"]" * 101, b'["' + b"]" * 200 + b'",' + b"[" * 100, b'{"a":' * 101):
+        with pytest.raises(RecursionError):
+            viewfile._loads(text)
 
 
 def test_exact_values_against_closed_formulas_and_props():

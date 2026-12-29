@@ -10,6 +10,7 @@ bool vanishes(Model &m, const std::vector<Expr> &e, double size) {
   return true; }
 
 // ---------------------------------------------------------------- sections
+E3 nc_at(NC c, const Expr &x); bool moving_knots(const Model &m, int e); E3 edge_place(Model &m, int e, double f);      // build.cpp
 static Ring ring_of(Model &m, const std::vector<int> &ed) { Ring r; std::vector<bool> rv; const auto o = order_wire(m, ed, rv, r.closed); for (size_t i = 0; i < o.size(); i++) { r.e.push_back({o[i], (bool)rv[i]}); r.v.push_back(rv[i] ? m.E[o[i]].v1 : m.E[o[i]].v0); } if (!r.closed) r.v.push_back(rv.back() ? m.E[o.back()].v0 : m.E[o.back()].v1); return r; }
 Section read_section(Model &m, const Body &b) {
   Section s; if (!b.solids.empty() || b.faces.size() > 1 || (b.faces.size() == 1 && !b.edges.empty())) throw std::invalid_argument("loft sections must be wires, single faces or points");
@@ -20,14 +21,16 @@ static NC piece(Model &m, const HE &h) { NC c = nurbs_of_edge(m, h.e); if (h.rev
 static Expr edge_length(Model &m, int e) {                     // exact for lines and circles, else of a chord polygon: any measure that moves with the design serves the division
   const Edge q = m.E[e]; if (q.curve >= 0) { const Curve<Expr> c = m.curves[q.curve]; if (c.type == CT::Line) return norm(m.vexpr(q.v1) - m.vexpr(q.v0));
     if (c.type == CT::Ellipse && c.a.c == c.b.c && c.a.i == c.b.i) { return c.a * ((angle_on(c, m.vexpr(q.v1), q.t1) - angle_on(c, m.vexpr(q.v0), q.t0)) * Expr(q.t1 > q.t0 ? 1.0 : -1.0)); } }
-  Expr L(0.0); E3 p = m.vexpr(q.v0); const int n = 8; for (int i = 1; i <= n; i++) { const E3 x = i == n ? m.vexpr(q.v1) : m.eexpr(e, double(i) / n); L = L + norm(x - p); p = x; } return L; }
+  Expr L(0.0); E3 p = m.vexpr(q.v0); const int n = 8; const bool mv = moving_knots(m, e); const NC c = mv ? nurbs_of_edge(m, e) : NC();
+  for (int i = 1; i <= n; i++) { const E3 x = i == n ? m.vexpr(q.v1) : mv ? nc_at(c, Expr(double(i) / n)) : m.eexpr(e, double(i) / n); L = L + norm(x - p); p = x; } return L; }
 static std::vector<Expr> fractions(Model &m, const Ring &r) { std::vector<Expr> f{Expr(0.0)}; for (auto &h : r.e) f.push_back(f.back() + edge_length(m, h.e)); const Expr L = f.back(); for (auto &x : f) x = x / L; f.back() = Expr(1.0); return f; }
 // Edge cut at the fractions f, ascending in its own direction; every part with its curve.
 static std::vector<std::pair<int, NC>> cut_edge(Model &m, int ei, const std::vector<Expr> &f) {
   const Edge e = m.E[ei]; std::vector<int> v{e.v0}; const CT type = e.curve >= 0 ? m.curves[e.curve].type : CT::Nurbs; bool whole = false; Curve<Expr> c; if (e.curve >= 0) c = m.curves[e.curve]; if (e.curve >= 0 && type == CT::Nurbs) whole = std::fabs(std::fabs(e.t1 - e.t0) - ((*c.k)[c.cp.size()] - (*c.k)[c.p])) < 1e-12;
   Expr a0, a1; if (type == CT::Ellipse && e.curve >= 0) { a0 = angle_on(c, m.vexpr(e.v0), e.t0); a1 = angle_on(c, m.vexpr(e.v1), e.t1); }
-  for (auto &x : f) { E3 p; if (type == CT::Line) { const E3 a = m.vexpr(e.v0); p = a + (m.vexpr(e.v1) - a) * x; } else if (type == CT::Ellipse) { const Expr t = a0 + (a1 - a0) * x; p = c.o + c.ex * (c.a * cos(t)) + c.ey * (c.b * sin(t)); } else if (whole) p = c.eval<Expr>(Expr(e.t0) + Expr(e.t1 - e.t0) * x); else { p = m.eexpr(ei, x.c); const V3 t = m.etangent(ei, x.c); p = p + E3(Expr(t.x), Expr(t.y), Expr(t.z)) * (x - Expr(x.c)); } v.push_back(m.add_vertex(p)); }
-  v.push_back(e.v1); std::vector<std::pair<int, NC>> r; const NC full = whole ? nurbs_of_edge(m, ei) : NC(); for (size_t i = 0; i + 1 < v.size(); i++) { const double fa = i ? f[i - 1].c : 0, fb = i < f.size() ? f[i].c : 1; int g; if (e.curve >= 0) g = m.add_edge(e.curve, v[i], v[i + 1], e.t0 + (e.t1 - e.t0) * fa, e.t0 + (e.t1 - e.t0) * fb);
+  const NC full = whole || moving_knots(m, ei) ? nurbs_of_edge(m, ei) : NC();
+  for (auto &x : f) { E3 p; if (type == CT::Line) { const E3 a = m.vexpr(e.v0); p = a + (m.vexpr(e.v1) - a) * x; } else if (type == CT::Ellipse) { const Expr t = a0 + (a1 - a0) * x; p = c.o + c.ex * (c.a * cos(t)) + c.ey * (c.b * sin(t)); } else if (whole || moving_knots(m, ei)) p = nc_at(full, x); else { p = m.eexpr(ei, x.c); const V3 t = m.etangent(ei, x.c); p = p + E3(Expr(t.x), Expr(t.y), Expr(t.z)) * (x - Expr(x.c)); } v.push_back(m.add_vertex(p)); }
+  v.push_back(e.v1); std::vector<std::pair<int, NC>> r; for (size_t i = 0; i + 1 < v.size(); i++) { const double fa = i ? f[i - 1].c : 0, fb = i < f.size() ? f[i].c : 1; int g; if (e.curve >= 0) g = m.add_edge(e.curve, v[i], v[i + 1], e.t0 + (e.t1 - e.t0) * fa, e.t0 + (e.t1 - e.t0) * fb);
     else { std::vector<V3> p{m.V[v[i]].x}; for (int k = 1; k < 8; k++) p.push_back(m.epoint(ei, fa + (fb - fa) * k / 8)); p.push_back(m.V[v[i + 1]].x); g = m.add_isect(e.s1, e.s2, v[i], v[i + 1], p); }
     m.E[g].tags = e.tags; r.push_back({g, whole ? nc_cut(full, i ? f[i - 1] : Expr(0.0), i < f.size() ? f[i] : Expr(1.0)) : nurbs_of_edge(m, g)}); }
   return r; }
@@ -47,8 +50,8 @@ static bool full_circle(const Model &m, const Ring &r) {       // as mk_ellipse 
   if (!r.closed || r.n() != 2) return false; const int c0 = m.E[r.e[0].e].curve, c1 = m.E[r.e[1].e].curve; if (c0 < 0 || c1 < 0) return false; const Curve<Expr> &p = m.curves[c0], &q = m.curves[c1]; auto eq = [](const Expr &a, const Expr &b) { return a.c == b.c && a.i == b.i; };
   for (auto *c : {&p, &q}) if (c->type != CT::Ellipse || !eq(c->a, c->b)) return false; return eq(p.a, q.a) && eq(p.o.x, q.o.x) && eq(p.o.y, q.o.y) && eq(p.o.z, q.o.z); }
 static void turn_circle(Model &m, const Ring &A, Ring &B) {
-  if (!full_circle(m, B)) return; auto mean = [&](const Ring &r) { if (full_circle(m, r)) return m.curves[m.E[r.e[0].e].curve].o; E3 c; for (int i = 0; i < r.n(); i++) c = c + m.vexpr(r.v[i]) + m.eexpr(r.e[i].e, 0.5); return c * (Expr(1.0) / Expr(2.0 * r.n())); };
-  auto axis = [&](const Ring &r, const E3 &c) { E3 n; if (full_circle(m, r)) { const Curve<Expr> &q = m.curves[m.E[r.e[0].e].curve]; n = cross(q.ex, q.ey); if (dot(val(n), area_vector(m, r)) < 0) n = -n; return n; } for (int i = 0; i < r.n(); i++) { const E3 a = m.vexpr(r.v[i]) - c, b = m.eexpr(r.e[i].e, 0.5) - c, d = m.vexpr(r.v1(i)) - c; n = n + cross(a, b) + cross(b, d); } return unit(n); };
+  if (!full_circle(m, B)) return; auto mean = [&](const Ring &r) { if (full_circle(m, r)) return m.curves[m.E[r.e[0].e].curve].o; E3 c; for (int i = 0; i < r.n(); i++) c = c + m.vexpr(r.v[i]) + edge_place(m, r.e[i].e, 0.5); return c * (Expr(1.0) / Expr(2.0 * r.n())); };
+  auto axis = [&](const Ring &r, const E3 &c) { E3 n; if (full_circle(m, r)) { const Curve<Expr> &q = m.curves[m.E[r.e[0].e].curve]; n = cross(q.ex, q.ey); if (dot(val(n), area_vector(m, r)) < 0) n = -n; return n; } for (int i = 0; i < r.n(); i++) { const E3 a = m.vexpr(r.v[i]) - c, b = edge_place(m, r.e[i].e, 0.5) - c, d = m.vexpr(r.v1(i)) - c; n = n + cross(a, b) + cross(b, d); } return unit(n); };
   const Curve<Expr> q = m.curves[m.E[B.e[0].e].curve]; const E3 ca = mean(A), na = axis(A, ca), nb = axis(B, q.o), was = unit(m.vexpr(B.v[0]) - q.o); E3 d = m.vexpr(A.v[0]) - ca; const double c = dot(val(na), val(nb)); if (c < -0.99) return;
   const E3 w = cross(na, nb); d = d + cross(w, d) + cross(w, cross(w, d)) * (Expr(1.0) / (Expr(1.0) + dot(na, nb))); d = unit(d - nb * dot(d, nb)); const E3 z = d - was; if (vanishes(m, {z.x, z.y, z.z}, 1)) return;      // the rotation that takes one plane to the other
   const auto tags = m.E[B.e[0].e].tags; const Body b = mk_ellipse(m, q.o, d, cross(nb, d), q.a, q.a); for (int e : b.edges) m.E[e].tags = tags; B = ring_of(m, b.edges); }

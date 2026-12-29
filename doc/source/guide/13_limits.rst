@@ -50,7 +50,7 @@ Geometry
       - flanges at straight edges only; ``unfold`` refuses rings, sharp folds, varying thickness and blanks that overlap
       - :doc:`../sheet_metal_and_details`
     * - Filling
-      - corners that turn inwards, more than 128 corners (7 with ``continuity=2``)
+      - corners that turn inwards, more than 128 corners (8 with ``continuity=2``)
       - :doc:`../curves_fill`
     * - Scaling
       - different factors along the axes only for planes, lines and splines

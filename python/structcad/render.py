@@ -254,9 +254,9 @@ class Scene:
         at : tuple of 3 floats, default (0, 0, 0)
             Moves the part in the picture.
         edges : bool or float, default True
-            Draws the edges of the shape; a number is the width in pixels.
+            Draws the edges of the shape; a number is the width in pixels of a picture 1200 pixels wide.
         elements : bool or float, optional
-            Draws the outlines of the elements of a mesh, by default without a field; a number is the width in pixels.
+            Draws the outlines of the elements of a mesh, by default without a field; a number is the width as for `edges`.
         gloss : float, default 0.35
             Strength of the highlight, from 0 to 1.
         faces : callable, optional
@@ -351,7 +351,7 @@ class Scene:
         text : str
             Text; mathematics between dollar signs as in matplotlib.
         offset : tuple of 2 floats, default (40, -40)
-            Position of the text from the point, pixels to the right and down.
+            Position of the text from the point to the right and down, in pixels of a picture 1000 pixels wide.
         size : float, default 11
             Size of the letters in points, for a picture 1000 pixels wide.
         color : str or tuple, default dark grey
@@ -377,7 +377,7 @@ class Scene:
         color : str or tuple, default dark grey
             Colour.
         width : float, default 1.5
-            Width in pixels.
+            Width in pixels of a picture 1200 pixels wide; it grows with the picture.
         arrow : bool, default False
             Draws a solid arrowhead at the last point, with 6 times the width.
         hidden : bool, default False

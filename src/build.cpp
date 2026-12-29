@@ -148,6 +148,9 @@ Body mk_face(Model &m, const std::vector<Body> &w, bool check) {
 // ---------------------------------------------------------------- NURBS tools
 // Angle of a point of an ellipse, near t. Measured from t: an atan2 at +-pi would change its branch with the rounding of the next evaluation.
 Expr angle_on(const Curve<Expr> &c, const E3 &X, double t) { const E3 q = X - c.o; const Expr x = dot(q, c.ex) / c.a, y = dot(q, c.ey) / c.b, C(std::cos(t)), S(std::sin(t)); return Expr(t) + atan2(y * C - x * S, x * C + y * S); }
+// The stored curve has the knots of today. Where they move with the design, its place t today is this parameter of the moving curve: the same share of its span
+static Expr with_knots(const Curve<Expr> &c, const Expr &t) {
+  if (c.T.empty() || t.c <= 0 || t.c >= 1) return t; size_t k = 0; while (k + 2 < c.T.size() && c.T[k + 1].c <= t.c) k++; const Expr a(c.T[k].c), b(c.T[k + 1].c); return c.T[k] + (c.T[k + 1] - c.T[k]) * ((t - a) / (b - a)); }
 NC nurbs_of_edge(Model &m, int ei) {
   const Edge e = m.E[ei]; NC r; if (e.curve >= 0) { const Curve<Expr> c = m.curves[e.curve];
     if (c.type == CT::Line) { r.p = 1; r.k = {0, 0, 1, 1}; r.cp = {m.vexpr(e.v0), m.vexpr(e.v1)}; return r; }
@@ -159,7 +162,7 @@ NC nurbs_of_edge(Model &m, int ei) {
       if (e.t0 > e.t1) { std::reverse(r.cp.begin(), r.cp.end()); std::reverse(r.w.begin(), r.w.end()); std::reverse(r.k.begin(), r.k.end()); for (auto &k : r.k) k = 1 - k; std::reverse(r.T.begin(), r.T.end()); for (auto &t : r.T) t = Expr(1.0) - t; } return r; } }
   // a part of a spline: cut exactly. The place of an end on the curve moves with its vertex: one step of Newton in expressions gives its derivatives
   if (e.curve >= 0) { const Curve<Expr> c = m.curves[e.curve]; const auto &K = *c.k; const size_t z = K.size() - 1; if (K[0] == 0 && K[c.p] == 0 && K[z] == 1 && K[z - c.p] == 1) {
-      auto end = [&](int v, double t) { const E3 d = c.d1(Expr(t)); const Expr s = dot(m.vexpr(v) - c.eval(Expr(t)), d) / dot(d, d); return s.isconst() || std::fabs(t) < 1e-12 || std::fabs(t - 1) < 1e-12 || vanishes(m, {s}, 1) ? Expr(t) : Expr(t) + s; };
+      auto end = [&](int v, double t) { const E3 d = c.d1(Expr(t)); const Expr s = dot(m.vexpr(v) - c.eval(Expr(t)), d) / dot(d, d); return with_knots(c, s.isconst() || std::fabs(t) < 1e-12 || std::fabs(t - 1) < 1e-12 || vanishes(m, {s}, 1) ? Expr(t) : Expr(t) + s); };
       const bool back = e.t0 > e.t1; const Expr a = end(e.v0, e.t0), b = end(e.v1, e.t1); r = back ? nc_cut({c.p, K, c.cp, c.w, c.T}, b, a) : nc_cut({c.p, K, c.cp, c.w, c.T}, a, b); if (back) nc_reverse(r); r.cp.front() = m.vexpr(e.v0); r.cp.back() = m.vexpr(e.v1); return r; } }
   // an intersection curve: a spline through its points, twice as many until it is within 1e-9 of the length between them
   for (int n = std::max(8, 2 * (int)e.poly.size());; n *= 2) { std::vector<E3> x, p; std::vector<double> u; for (int i = 0; i <= n; i++) { u.push_back(double(i) / n); x.push_back(cvec(m.epoint(ei, u.back()))); }
@@ -183,6 +186,10 @@ NC nc_cut(NC c, const Expr &a, const Expr &b) {
     for (int j = i ? 1 : 0; j <= p; j++) { std::vector<H4> z(h.begin() + k * p, h.begin() + (k + 1) * p + 1); for (int l = 1; l <= p; l++) { const Expr &f = l <= j ? s1 : s0, e = Expr(1.0) - f; for (int m = 0; m + l <= p; m++) z[m] = {z[m].first * e + z[m + 1].first * f, z[m].second * e + z[m + 1].second * f}; } r.push_back(z[0]); } }
   for (auto &x : U) q.T.push_back((x - a) / (b - a)); q.T.front() = Expr(0.0); q.T.back() = Expr(1.0); q.k.assign(p + 1, 0.0); for (size_t i = 1; i + 1 < U.size(); i++) for (int j = 0; j < p; j++) q.k.push_back(q.T[i].c); for (int i = 0; i <= p; i++) q.k.push_back(1.0);
   for (auto &z : r) { q.cp.push_back(c.w.empty() ? z.first : z.first / z.second); if (!c.w.empty()) q.w.push_back(z.second); } return q; }
+// The place at a share x of the parameter range as a rebuild finds it. Model::eexpr keeps the knots of today: with moving ones its derivative has another part along the curve
+E3 nc_at(NC c, const Expr &x) { return x.isconst() && x.c >= 1 ? c.cp.back() : nc_cut(std::move(c), Expr(0.0), x).cp.back(); }
+bool moving_knots(const Model &m, int e) { const int c = m.E[e].curve; return c >= 0 && !m.curves[c].T.empty(); }
+E3 edge_place(Model &m, int e, double f) { return moving_knots(m, e) ? nc_at(nurbs_of_edge(m, e), Expr(f)) : m.eexpr(e, f); }
 // Common parametrisation of curves of which some have moving breakpoints. Points with the same parameter are joined by the loft, so
 // the breakpoints belong to its shape: every curve is cut at the breakpoints of all, by blossoms with the breakpoints as expressions.
 static void compatible_moving(std::vector<NC> &c) {
@@ -209,6 +216,12 @@ Surf<Expr> skin(std::vector<NC> c, bool ruled, const std::vector<Expr> &vpar) { 
 Body mk_nurbs_face(Model &m, int pu, int pv, int nu, int nv, std::vector<double> ku, std::vector<double> kv, const std::vector<E3> &cp, const std::vector<Expr> &w) {
   if (nu < 1 || nv < 1 || cp.size() != (size_t)nu * (size_t)nv) throw std::invalid_argument("nurbs_face: the control points must form a grid: rows of equal length"); check_knots(ku, pu, nu, "nurbs_face, first direction"); check_knots(kv, pv, nv, "nurbs_face, second direction"); check_weights(w, cp.size(), "nurbs_face"); check_spread(cp, "nurbs_face"); Surf<Expr> s; s.type = ST::Nurbs; s.pu = pu; s.pv = pv; s.nu = nu; s.nv = nv; s.cp = cp; s.w = w;
   s.ku = std::make_shared<std::vector<double>>(ku); s.kv = std::make_shared<std::vector<double>>(kv);
+  // a face needs an outline of four sides with four corners: a closed grid or one that runs together in a point would give a shape that nothing can use
+  { BBox bb; for (auto &x : cp) bb.add(val(x)); const V3 c[4] = {val(cp[0]), val(cp[(nu - 1) * nv]), val(cp[nu * nv - 1]), val(cp[nv - 1])}; const double tol = 1e-9 * bb.diag(); for (int i = 0; i < 4; i++) for (int j = i + 1; j < 4; j++) if (norm(c[i] - c[j]) <= tol) {
+      const bool u = i + j == 1 || i + j == 5, next = u || (i + j) % 4 == 3; const int fix = u ? (i ? nv - 1 : 0) : (i ? nu - 1 : 0); bool point = next, shut = next; char t[96]; std::snprintf(t, sizeof t, "(%.6g, %.6g, %.6g)", c[i].x, c[i].y, c[i].z);
+      if (next) { for (int k = 0; k < (u ? nu : nv); k++) point = point && norm(val(cp[u ? k * nv + fix : fix * nv + k]) - c[i]) <= tol; for (int k = 0; k < (u ? nv : nu); k++) shut = shut && norm(val(cp[u ? k : k * nv]) - val(cp[u ? (nu - 1) * nv + k : k * nv + nv - 1])) <= tol; }
+      throw std::invalid_argument(point ? "one side of the grid is a single point, " + std::string(t) + ", so the surface has no four sides: use loft() to a point, revolve() or fill()" : shut ? std::string(u ? "the first and the last row" : "the first and the last column") + " of the grid are the same, so the surface closes at " + t + " and has no outline: use loft() through closed curves with solid=False, or make two halves that share their border points and join them with fuse()"
+        : "two corners of the grid lie at the same place, " + std::string(t) + ": divide the grid there"); } }
   auto iso = [&](bool u, int fix) { NC c; c.p = u ? pu : pv; c.k = u ? ku : kv; for (int i = 0; i < (u ? nu : nv); i++) { int id = u ? i * nv + fix : fix * nv + i; c.cp.push_back(cp[id]); if (!w.empty()) c.w.push_back(w[id]); } return c; };
   int v[4] = {m.add_vertex(cp[0]), m.add_vertex(cp[(nu - 1) * nv]), m.add_vertex(cp[nu * nv - 1]), m.add_vertex(cp[nv - 1])}; auto E = [&](const NC &c, int a, int b) { return m.add_edge(nc_curve(m, c), a, b, 0, 1); };
   int e0 = E(iso(true, 0), v[0], v[1]), e1 = E(iso(false, nu - 1), v[1], v[2]), e2 = E(iso(true, nv - 1), v[3], v[2]), e3 = E(iso(false, 0), v[0], v[3]); Body b; b.faces.push_back(m.add_face(m.add_surf(s), {{{e0, false}, {e1, false}, {e2, true}, {e3, true}}})); return b; }

@@ -5051,7 +5051,7 @@ class Shape:
         Parameters
         ----------
         size : float
-            Largest element size.
+            Largest wanted length of element sides; single ones come out longer.
         **kw
             Other arguments of :func:`structcad.mesh.mesh_shape`, e.g. ``element="hex"`` or ``order=2``.
 
@@ -6234,7 +6234,7 @@ class Model:
         Raises
         ------
         ValueError
-            If the points do not form a grid or neighbouring rows coincide.
+            If the points do not form a grid, neighbouring rows coincide, or the grid closes or ends in a single point.
 
         See Also
         --------
@@ -6285,7 +6285,7 @@ class Model:
         Raises
         ------
         ValueError
-            If not exactly one of `tol` and `n_control` is given or the points do not form a grid.
+            If not exactly one of `tol` and `n_control` is given, the points do not form a grid, or the grid closes or ends in a single point.
 
         See Also
         --------
@@ -6651,7 +6651,7 @@ class Model:
         ------
         ValueError
             If the numbers of points, knots and weights do not fit, if a weight is not positive, if the knots are not sorted and
-            clamped, or if a number is not finite.
+            clamped, if a number is not finite, or if the grid closes or ends in a single point.
 
         See Also
         --------
@@ -6793,7 +6793,7 @@ class Model:
         Parameters
         ----------
         boundary : Shape
-            Closed wire, planar or not. It may have corners, but none that turns inwards, and at most 128 of them, or 7 with
+            Closed wire, planar or not. It may have corners, but none that turns inwards, and at most 128 of them, or 8 with
             `continuity` 2.
         support : Shape, optional
             Sheet or solid whose faces the patch continues. Its edges must be those of the wire: take the wire from `Shape.outline`.
@@ -7243,6 +7243,7 @@ class Model:
 
         over the surfaces, each with :math:`p` parameters and :math:`n` points at the distances :math:`d_k`, where :math:`\sigma` is estimated from the points. Regions are joined, exchanged for simpler
         ones or given up while the sum falls. A cone instead of a cylinder needs evidence of about 4.6 standard deviations.
+        The two rings of points of a single band of facets on a cylinder or cone lie on a sphere as well: such a region is a cylinder or a cone.
 
         *Conditions.* Separate fits are not exactly tangent. The surfaces are changed as little as possible, measured with the inverse covariances :math:`C_i^{-1}` of the fits,
 
@@ -9121,21 +9122,23 @@ class Model:
         ray = [_math.cos(a) * x + _math.sin(a) * y for a in (2 * _math.pi * (i + .5) / k for i in range(k))]
         solid = lambda p: self._m.classify(s._b, tuple(map(float, p))) > 0
         h *= 1 - 1e-6                                                   # just above the floor
-        out = [i for i in range(k) if not solid(o + h * n + R * (1 + 1e-6) * ray[i])]
-        if not out or not any(solid(o + h * n + (r + (R - r) * w) * ray[i]) for i in range(0, k, 5) for w in (.01, .5)):
+        gap = [i for i in range(k) if not solid(o + h * n + R * (1 + 1e-6) * ray[i])]
+        if not gap or not any(solid(o + h * n + (r + (R - r) * w) * ray[i]) for i in range(0, k, 5) for w in (.01, .5)):
             return False                                                # closed, or no floor at all: the part is thinner than the counterbore is deep
         far = R + self._size(s._b)
-        out = [i for i in out if not any(solid(o + h * n + (R + (far - R) * (j / 40)**2) * ray[i]) for j in range(1, 41))]
-        if out:
-            # the middle of the longest run of open directions
-            first = next((i for i in out if (i - 1) % k not in out), out[0])
-            runs = [[first]]
-            for i in (q % k for q in range(first + 1, first + k)):
-                if i in out:
-                    runs[-1].append(i) if (i - 1) % k == runs[-1][-1] else runs.append([i])
+        out = {i for i in gap if not any(solid(o + h * n + (R + (far - R) * (j / 40)**2) * ray[i]) for j in range(1, 41))}
+        # runs of directions without a wall; one that is open in a small part only leads into a slot, whose far end is open
+        first = next((i for i in gap if (i - 1) % k not in gap), gap[0])
+        runs = [[first]]
+        for i in (q % k for q in range(first + 1, first + k)):
+            if i in gap:
+                runs[-1].append(i) if (i - 1) % k == runs[-1][-1] else runs.append([i])
+        runs = [q for q in ([i for i in q if i in out] for q in runs if 2 * len(out.intersection(q)) > len(q)) if q]
+        if runs:
             q = max(runs, key=len)
+            n_out = sum(map(len, runs))
             p = o + h * n + R * ray[q[len(q) // 2]]
-            _warn(f"hole: the counterbore of radius {R:.6g} breaks out of the side of the part near {_place(p)}" + (", all round" if len(out) == k else f", over {360 * len(out) / k:.0f} of 360 degrees")
+            _warn(f"hole: the counterbore of radius {R:.6g} breaks out of the side of the part near {_place(p)}" + (", all round" if n_out == k else f", over {360 * n_out / k:.0f} of 360 degrees")
                   + ": it has no wall there. If this is not meant, move the hole inwards or take a smaller counterbore")
         return bool(out)
 
