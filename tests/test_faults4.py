@@ -215,3 +215,17 @@ def test_counterbore_that_breaks_out_of_the_side():
     assert drill(b - m.box(6, 6, 6, origin=(12, 7, 5)), 9, 10, 10)[1] == []        # opens into a pocket
     assert drill(m.cylinder(10, 40, axis=(1, 0, 0)), 20, 0, 10)[1] == []           # a flat seat on a shaft
     assert said(lambda: b.hole(2, (1, 10, 10)))[1] == []                           # a plain hole at the edge is a notch
+
+
+def test_mesh_failure_says_whether_the_shape_is_sound():
+    """A solid whose faces cross by 1e-3: 'the surface intersects itself, or is too coarse' left open which of the two it is, and what to do."""
+    from structcad.mesh import _way_out
+    m = sc.Model()
+    b = m.box(2, 2, 1)
+    assert _way_out(b, "nothing is selected") == ""
+    assert "smaller elements" in _way_out(b, "the surface intersects itself, or is too coarse next to another part of it")
+    t = _way_out(m.collect([m.cylinder(1, 4), m.cylinder(1, 4, (1.5, 0, 1))]), "surface recovery failed")
+    assert "not sound" in t and "faces cross" in t and "overlap clearly or have a gap" in t
+    with pytest.warns(UserWarning, match="along a line"):
+        s = b + m.box(2, 2, 1, origin=(2, 2, 0))
+    assert "along a line only at (2, 2, 0.5)" in _way_out(s, "surface recovery failed")

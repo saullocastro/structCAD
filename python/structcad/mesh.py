@@ -254,6 +254,23 @@ def _rows(r):
     return n, first, ratio
 
 
+def _way_out(shape, said):
+    """What helps where a surface crosses itself, or seems to: the reason is looked for only now, as `check` takes its time."""
+    if not any(k in said for k in ("intersects itself, or is too coarse", "surface recovery failed", "folds back or has no normal")):
+        return ""
+    try:
+        q = [d for d in shape.check() if d.kind in ("faces cross", "outline crosses itself", "crowded edge", "open shell", "open outline")]
+    except (RuntimeError, ValueError):
+        return ""
+    if not q:
+        lines, _ = shape.model._m.thin_contacts(shape._b)       # no defect of a face or an edge, and not in check()
+        if lines:
+            return ". The shape hangs together along a line only at (%.6g, %.6g, %.6g), where it has no thickness" % tuple(shape.model._m.edge_info(lines[0])["mid"]) + ": move one of the features there until they overlap clearly or have a gap"
+        return ". check() finds no defect in the shape: smaller elements there may help, with a smaller size or with sizes={face: length}"
+    return (f". The shape is not sound: check() finds {q[0].kind!r} at (%.6g, %.6g, %.6g)" % tuple(q[0].point) + (f" and {len(q) - 1} more defect{'s' * (len(q) > 2)}" if len(q) > 1 else "")
+            + ". Smaller elements seldom help then: move one of the features there until they overlap clearly or have a gap")
+
+
 def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min_size=None, sizes=None, counts=None,
                mapped=(), center=False, inner=1.25, thin="refine", verbose=0, periodic=(), straight=True, field=None, through=None, rows=None, layers=None):
     r"""Mesh a shape with finite elements.
@@ -541,7 +558,13 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     o.equal = getattr(shape, "_equal", [])
     for q in periodic:
         _twin(shape, o, q)
-    M = FEMesh(shape, _core.make_mesh(shape.model._m, shape._b, o), el)
+    try:
+        M = FEMesh(shape, _core.make_mesh(shape.model._m, shape._b, o), el)
+    except RuntimeError as e:
+        more = _way_out(shape, str(e))
+        if not more:
+            raise
+        raise RuntimeError(str(e) + more) from None
     for note in M._m.notes:
         _warn(note)
     for e, n in o.ecount.items():

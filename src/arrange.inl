@@ -107,14 +107,14 @@ struct Arranged : Offset {
         spread(u, 60, [&](const V3 &X) { double D = 3 * dmax, w; for (auto &l : lo[q.first]) for (auto &h : l) D = std::min(D, m.eproject(h.e, X, w, D)); return !(D < 3 * dmax); }); break; } }
     ends = keep; judging = false; return ok; }
   // The other way round: a piece that is missing leaves no face of its own, only a hole that nobody cut into a large face (the hollow of a boss, closed at its foot). So places at the distance from
-  // every moved face of the part itself, a little before and behind it, have to be on the side of r that the definition gives them.
+  // every moved face of the part itself, and a little more, must not be covered in r unless something else covers them.
   bool complete(const Body &r, V3 &bad, int n) {
     const auto keep = ends; ends.clear(); judging = true; bool ok = true; const double step = std::min(2e-3 * L, 0.05 * dmax);
     for (auto &q : sg) { const double d = t(q.first); if (!d || !ok) continue; const Facets &T = m.facets(q.first); const auto &F = m.ev().surf(m.F[q.first].surf); std::vector<double> A{0}; for (auto &k : T.t) A.push_back(A.back() + norm(cross(T.x[k[1]] - T.x[k[0]], T.x[k[2]] - T.x[k[0]])));
       for (int i = 0; i < n && ok; i++) { const double w = std::fmod(0.5 + i * 0.6180339887, 1) * A.back(); const auto &k = T.t[std::min(A.size() - 2, size_t(std::upper_bound(A.begin(), A.end(), w) - A.begin()) - 1)]; double a = std::fmod(0.5 + i * 0.7548776662, 1), b = std::fmod(0.5 + i * 0.5698402910, 1); if (a + b > 1) a = 1 - a, b = 1 - b;
         const V2 c = T.uv[k[0]] * (1 - a - b) + T.uv[k[1]] * a + T.uv[k[2]] * b; const V3 X = F.eval<double>(c.u, c.v), N = F.normal(c.u, c.v) * double(q.second * z);
-        for (double h : {-step, step}) { const V3 Y = X + N * (d + h); int now = -1; for (auto &s : r.solids) now = std::max(now, m.classify(s, Y, tol)); if (now == 0) continue; const bool in = now > 0; if (in == (z > 0) && sure(Y)) continue;
-          const int say = says(Y); if (say == 1 || in == (z > 0 ? say == 2 : say == 0) || undivided(Y, say)) continue; bad = Y; ok = false; break; } } }
+        const V3 Y = X + N * (d + step); int now = -1; for (auto &s : r.solids) now = std::max(now, m.classify(s, Y, tol)); if (now != z || sure(Y)) continue;      // what r leaves free although it is covered has faces of its own
+        if (says(Y) == 0 && !undivided(Y, 0)) bad = Y, ok = false; } }
     ends = keep; judging = false; return ok; }
   // the pieces between a cell that is covered and one that is not
   std::vector<int> between_cells(Cut &c, bool reading) {
