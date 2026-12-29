@@ -361,6 +361,8 @@ static Search search(Near &A, Near &B, double below, bool all) {
     if (aimed && ra.piece(i.a) + rb.piece(i.b) >= slack) continue;
     const double dev = A.c[i.a].dev + B.c[i.b].dev; const Foot a = A.foot(i.a, i.w.a), b = B.foot(i.b, i.w.b); const bool last = dev <= 0.1 * tol; if (last || norm(a.x - b.x) < left()) { found(local(A, B, a, b)); }
     if (!last) halves(A, B, i.a, i.b, [&](int a, int b) { add(a, b, i.lb, left()); }); }
+  // Faces that cross at a very flat angle are near each other for a long way: the search ends with a larger tolerance, at the depth of one part in the other, on one order of the parts and not on the other. Then the crossing itself is looked for.
+  if (tol > 1e-9 * scale && best.d > zero && low < best.d - 1e-9 * scale) { Pair p; if (contact(A, B, 1e-9 * scale, p) != Contact::None && p.d < best.d) best = p, low = 0; }
   if (best.d <= zero) { best.d = 0; best.a.x = best.b.x = (best.a.x + best.b.x) * 0.5; }
   R.bound = best.d == 0 ? 0 : done ? std::max(0.0, low) : left(); if (best.d >= below && best.d > 1e-9 * scale) return R;
   R.all = {best}; R.group = {0}; if (!all) return R; slack = 1e-9 * scale;
