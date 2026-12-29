@@ -954,6 +954,11 @@ def write_vtk(mesh, path, point_data=None):
         Fields ``{name: array}`` of shape (n_nodes,) or (n_nodes, 3), e.g. the result of
         :meth:`structcad.mesh.FEMesh.sensitivity`.
 
+    Raises
+    ------
+    ValueError
+        If a field has another shape.
+
     See Also
     --------
     export_mesh
@@ -990,6 +995,11 @@ def write_msh(mesh, path):
     path : str or path-like
         File.
 
+    Raises
+    ------
+    ValueError
+        If a tag has a quotation mark or a line break, which cannot be written.
+
     See Also
     --------
     export_mesh
@@ -1002,6 +1012,8 @@ def write_msh(mesh, path):
     u, r = _used(mesh)
     tags = _tag_sets(mesh)
     ids = {t: i + 1 for i, t in enumerate(tags)}
+    if bad := [t for t in tags if '"' in t or not t.isprintable()]:
+        raise ValueError(f"the tag {bad[0]!r} cannot be the name of a physical group in Gmsh, which ends at a quotation mark or a line break: the file was not written")
     rows = []
     dim = 3 if mesh._v else 2 if (mesh._t or mesh._q) else 1
 

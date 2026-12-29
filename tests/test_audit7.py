@@ -200,3 +200,10 @@ def test_tag_of_triangles_that_no_face_keeps():
         m.from_triangles(X, F, tags=tags)
     s = m.from_triangles(X, F, tags=tags, recognize=False)
     assert sum(f.area for f in s.faces_with("load")) == pytest.approx(4 / 3)
+
+
+def test_names_that_gmsh_has_not_are_refused(tmp_path):
+    M = sc.Model().rect(2, 2).tag('a"b').mesh(1)
+    with pytest.raises(ValueError, match="Gmsh"):
+        M.export(tmp_path / "a.msh")
+    assert not (tmp_path / "a.msh").exists()

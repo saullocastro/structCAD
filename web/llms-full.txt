@@ -5100,6 +5100,7 @@ Write a mesh as input of Abaqus.
 Every tag gives a node set with its name, and every type of element an element set ``E_<TYPE>``. All nodes are in the set
 ``NALL``. The tags of the faces of a sheet, and of the edges of a wire, give element sets too, with the same name, for the sections. So does a tag that all faces of a
 solid have, as from ``solid.tag("core")`` before a fragment. Several solids also have the element sets ``part:0``, ``part:1``, ... in the order of ``shape.solids``.
+A name with spaces or other special characters, or one that differs from another one by spaces and capital letters only, is written in quotation marks, as Abaqus asks for.
 Parameters:
   mesh : FEMesh
       Mesh; the elements of the highest dimension are written.
@@ -5112,7 +5113,8 @@ Parameters:
       If False, no sets of tags and solids are written. True by default.
 Raises:
   ValueError
-      If an element has no name in Abaqus. Nothing is written then.
+      If an element has no name in Abaqus, or a tag cannot be the name of a set there: longer than 80 characters, with a quotation mark, or equal to ``NALL`` or ``E_<TYPE>``.
+      Nothing is written then.
 
 ### write_bdf(mesh, path, pid=1)
 Write a mesh as bulk data of Nastran.
@@ -5127,7 +5129,7 @@ Parameters:
       that an element has counts. The properties themselves are not written.
 Raises:
   ValueError
-      For ``line3`` and ``quad9`` elements, which have no counterpart here, or if an element has none of the tags in `pid`. Nothing is written then.
+      For ``line3`` and ``quad9`` elements, which have no counterpart here, if an element has none of the tags in `pid`, or if a property number is not an integer from 1 to 99999999. Nothing is written then.
   KeyError
       If no element has a tag given in `pid`.
 Examples:
@@ -5152,6 +5154,9 @@ Parameters:
   point_data : dict, optional
       Fields ``{name: array}`` of shape (n_nodes,) or (n_nodes, 3), e.g. the result of
       `structcad.mesh.FEMesh.sensitivity`.
+Raises:
+  ValueError
+      If a field has another shape.
 
 ### write_msh(mesh, path)
 Write a mesh in the format 2.2 of Gmsh, as text.
@@ -5160,6 +5165,9 @@ Parameters:
       Mesh. The elements of the faces are written also for solids.
   path : str or path-like
       File.
+Raises:
+  ValueError
+      If a tag has a quotation mark or a line break, which cannot be written.
 
 ## structcad.view: Views
 
@@ -5636,7 +5644,7 @@ Returns:
       unit vectors of axis 1, axis 2 and the normal, a right-handed system.
 Raises:
   ValueError
-      If the reference direction is normal to an element, is zero, or is not known.
+      If the reference direction is normal to an element, is zero, or is not known, or if `on` names no face.
   KeyError
       If no face has the tag `on`.
 Examples:
