@@ -71,6 +71,36 @@ def test_first_vertex_beside_the_axis(beside):
         assert abs((s - m.box(4, 4, 4, origin=(0, -2, -2))).volume / math.pi**2 - 1) < 1e-9
 
 
+def halves(i, how, d=0.):
+    """A ring cut by a plane at the distance d from its pole: both volumes, relative to the whole"""
+    g = np.random.default_rng(i + 9000)
+    a, r, c = np.eye(3)[g.integers(3)] if i % 2 else tip_sides.direction(g), g.uniform(.4, 1.2), g.uniform(-3, 3, 3) * (i % 3 > 0)
+    n = tip_sides.direction(g)
+    n = {"across": a, "along": np.cross(a, n) / np.linalg.norm(np.cross(a, n)), "tilted": n}[how]
+    m, (u, w) = sc.Model(), tip_sides.around(n)
+    s = tip_sides.turned("ring", c, a, r, r).make(m)
+    b = m.face(m.polyline([tuple(c + n * d * r + 5 * (x * u + y * w)) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))], closed=True)).extrude(tuple(5 * n))
+    return (s & b).volume / (2 * math.pi**2 * r**3), (s - b).volume / (2 * math.pi**2 * r**3)
+
+
+@pytest.mark.parametrize("how", ["across", "along", "tilted"])
+def test_cut_through_the_pole(how):
+    for i in (0, 1, 5, 7, 13):
+        x, y = halves(i, how)
+        assert abs(x - .5) < 1e-9 and abs(y - .5) < 1e-9, i
+
+
+def test_cut_close_to_the_pole_is_right_or_refused():
+    """1e-3 of the radius beside the pole the cut runs through a neck of 1e-6: parts were wrong by 3 to 8 % without a message"""
+    for i in (4, 5, 13, 38):
+        try:
+            x, y = halves(i, "tilted", 1e-3)
+        except RuntimeError as e:
+            assert str(e).startswith("boolean: ")
+        else:
+            assert abs(x + y - 1) < 1e-6
+
+
 @pytest.mark.parametrize("seed", [10531, 10693, 10830, 11949, 12386, 12491, 12644, 13075])
 def test_sums_over_booleans_of_random_bodies(seed):
     """Rings and apples as cavities. In some of these pairs the meridians of both bodies meet at the pole, where a second vertex was made beside it and faces lost their area"""

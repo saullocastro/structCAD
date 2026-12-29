@@ -29,7 +29,7 @@ Geometry
       - a number of holes or ribs is not a parameter with a derivative: change it in the Python function that makes the part
       - :doc:`02_parameters`
     * - Booleans
-      - closed intersection curves smaller than a facet can be missed; spline faces that nearly touch in many places can be refused. A spline profile that touches the axis of its revolution between its ends gives a solid that cannot be cut through that point; end the spline there. Circles and ellipses may touch the axis anywhere
+      - closed intersection curves smaller than a facet can be missed; spline faces that nearly touch in many places can be refused. A spline profile that touches the axis of its revolution between its ends gives a solid that cannot be cut through that point; end the spline there. Circles and ellipses may touch the axis anywhere, but a cut that misses this point by less than about 1 % of the radius is refused in most cases
       - :doc:`05_booleans`, :doc:`../nearly_touching`
     * - Fillets, chamfers
       - some corners of more than three edges (between planes at any radius, with curved edges only at large ones), a radius with no room, features beside the edge that cannot be continued through the blend

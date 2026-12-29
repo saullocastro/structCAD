@@ -7,6 +7,7 @@
 #include <set>
 namespace sc {
 long points_lost();                                         // topo.cpp: points of edges that miss their surfaces, so far in this thread
+int course_at_cusp(const Model &m, int s, int e, int end, std::array<double, 4> &w);      // topo.cpp
 namespace {
 constexpr int NG = 10;
 struct Gauss { double x[NG], w[NG], D[NG][NG], C[NG][NG], T[NG][6]; Gauss() {      // on [0,1]
@@ -150,6 +151,8 @@ template <class P> void face_int(Cache<P> &C, Eval<P> &E, int f, int sign, int d
     std::vector<std::array<P, NG>> U(np), W(np); auto place = [&](int k, int i, V2 &g) { const Vec3<P> &X = nd.X[k * NG + i]; if (side) { const V2 c = way0 + way1 * (pn[k] + (pn[k + 1] - pn[k]) * G.x[i]); if (norm(S0.eval<double>(c.u, c.v) - val(X)) <= close) { Proj<P>::at(S, S0, X, c, U[k][i], W[k][i]); g = c; return; } }
       Proj<P>::uv(S, S0, X, &g, U[k][i], W[k][i]); g = {val(U[k][i]), val(W[k][i])}; };
     { V2 g = g0; for (int k = km; k < np; k++) for (int i = 0; i < NG; i++) place(k, i, g); g = {val(U[km][0]), val(W[km][0])}; for (int k = km - 1; k >= 0; k--) for (int i = NG - 1; i >= 0; i--) place(k, i, g); }
+    // An edge of a Boolean has points very close to its ends. At a cusp of the patch their coordinate along the pole is known less well than its course farther away.
+    if (fixed && m.E[h.e].curve < 0) for (int end : {0, 1}) { std::array<double, 4> w; const int at = course_at_cusp(m, si, h.e, end, w); if (at) for (int k = 0; k < np; k++) for (int i = 0; i < NG; i++) { const double f = pn[k] + (pn[k + 1] - pn[k]) * G.x[i], t = (end ? 1 - f : f) / 5e-3; if (t < 1) { P &z = at < 3 ? W[k][i] : U[k][i]; z += P(w[0] + t * (w[1] + t * (w[2] + t * w[3])) - val(z)); } } }
     for (int k = 0; k < np; k++) { auto u = U[k], v = W[k]; if (fixed) for (int i = 0; i < NG; i++) u[i] = P(val(u[i])), v[i] = P(val(v[i]));
       bool level = false; if (!apex) { double z = 0, moved = 0; for (int i = 0; i < NG; i++) { z = std::max(z, size_of(v[i] - v[0])); if (fixed) moved = std::max(moved, varies(W[k][i])); } const double none = !brk.empty() ? 1e-12 : S0.type == ST::Plane || S0.type == ST::Cone ? 1e-14 * m.E[h.e].len : 1e-14; level = z < none; if (level && moved < none) continue; }      // along a chart line v = const nothing is added but its motion
       double In[2][NG], ea[2][NG];

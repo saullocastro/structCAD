@@ -432,6 +432,7 @@ static bool beside(const Surf<double> &S, const Edge &e, V2 &c) {
   if (k[0] < 0 || k[1] < 0 || (k[0] ^ k[1]) % 3 == 0) return false; const double u[2] = {(*S.ku)[S.pu], (*S.ku)[S.nu]}, v[2] = {(*S.kv)[S.pv], (*S.kv)[S.nv]}; c = {0.5 * (u[k[0] / 2] + u[k[1] / 2]), 0.5 * (v[k[0] % 2] + v[k[1] % 2])}; return true; }
 std::vector<V2> Model::epoly_uv(int s, int i, bool rev) const { std::vector<V2> r = epoly_uv(s, i); if (rev) std::reverse(r.begin(), r.end()); return r; }
 static bool cusp(const Surf<double> &S, int side, const V2 &near);
+static std::array<double, 4> near_cusp(const Surf<double> &S, const Model &m, int e, int end, int side, const V2 &g);
 const std::vector<V2> &Model::epoly_uv(int s, int i) const {
   const long long key = (long long)s << 32 | (unsigned)i; { auto it = euv.find(key); if (it != euv.end()) return it->second; }
   const Edge &e = E[i]; const Surf<double> &S = ev().surf(s); std::vector<V2> r; int n = (int)e.poly.size();
@@ -442,9 +443,10 @@ const std::vector<V2> &Model::epoly_uv(int s, int i) const {
     for (int k = mid + 1; k < n; k++) { const V2 g = guess(k, 1); r[k] = project(S, e.poly[k], &g); }
     for (int k = mid - 1; k >= 0; k--) { const V2 g = guess(k, -1); r[k] = project(S, e.poly[k], &g); } }
   if (S.type == ST::Nurbs) for (int end : {0, 1}) { V2 &c = r[end ? n - 1 : 0]; if (const int k = pole_side(S, c, e.poly[end ? n - 1 : 0])) {
-    const auto at = [&](double f) { return project(S, epoint(i, end ? 1 - f : f), &r[end ? n - 2 : 1]); }; const V2 g = at(1e-4); if (!cusp(S, k, g)) { c = pole_limit(S, k, c, g, etangent(i, end)); continue; }
-    const double lo = k < 3 ? (*S.kv)[S.pv] : (*S.ku)[S.pu], hi = k < 3 ? (*S.kv)[S.nv] : (*S.ku)[S.nu]; double w = 0; for (int j = 1; j < 5; j++) { const V2 q = at(5e-3 * j); w += (j == 1 || j == 3 ? 4 : j == 2 ? -6 : -1) * (k < 3 ? q.v : q.u); }      // a cubic through four places, continued to the pole
-    for (double x : {lo, hi}) if (std::fabs(w - x) < 1e-9 * (hi - lo)) w = x; w = std::min(hi, std::max(lo, w)); if (std::fabs(w - (k < 3 ? g.v : g.u)) < 0.02 * (hi - lo)) (k < 3 ? c.v : c.u) = w; else c = g; } }
+    const V2 g = project(S, epoint(i, end ? 1 - 1e-4 : 1e-4), &r[end ? n - 2 : 1]); if (!cusp(S, k, g)) { c = pole_limit(S, k, c, g, etangent(i, end)); continue; }
+    c = {k == 1 ? (*S.ku)[S.pu] : k == 2 ? (*S.ku)[S.nu] : g.u, k == 3 ? (*S.kv)[S.pv] : k == 4 ? (*S.kv)[S.nv] : g.v};
+    const double lo = k < 3 ? (*S.kv)[S.pv] : (*S.ku)[S.pu], hi = k < 3 ? (*S.kv)[S.nv] : (*S.ku)[S.nu]; double w = near_cusp(S, *this, i, end, k, r[end ? n - 2 : 1])[0];
+    for (double x : {lo, hi}) if (std::fabs(w - x) < 1e-9 * (hi - lo)) w = x; w = std::min(hi, std::max(lo, w)); if (std::fabs(w - (k < 3 ? g.v : g.u)) < 0.02 * (hi - lo)) (k < 3 ? c.v : c.u) = w; } }
   return euv[key] = std::move(r); }
 // Side of a NURBS patch that is a single point (pole) and holds X: 0 none, 1 u0, 2 u1, 3 v0, 4 v1.
 int pole_side(const Surf<double> &S, const V2 &uv, const V3 &X) {
@@ -464,6 +466,15 @@ V2 pole_limit(const Surf<double> &S, int side, const V2 &c, const V2 &near, cons
 static bool cusp(const Surf<double> &S, int side, const V2 &near) {
   const bool u = side < 3; const double h = u ? (*S.kv)[S.nv] - (*S.kv)[S.pv] : (*S.ku)[S.nu] - (*S.ku)[S.pu]; V3 A[3][3]; S.derivs(u ? (side == 1 ? (*S.ku)[S.pu] : (*S.ku)[S.nu]) : near.u, u ? near.v : (side == 3 ? (*S.kv)[S.pv] : (*S.kv)[S.nv]), 2, A);
   const V3 a = u ? A[1][0] : A[0][1], t = unit(a); return norm(A[1][1] - t * dot(t, A[1][1])) * h < 1e-5 * norm(a); }
+// The free coordinate of an edge that arrives there, over the fraction of the edge from this end in units of 0.005: a cubic through four places at 1, 2, 3 and 4. Closer to the pole rounding moves the coordinate.
+static std::array<double, 4> near_cusp(const Surf<double> &S, const Model &m, int e, int end, int side, const V2 &g) {
+  double y[4]; for (int j = 0; j < 4; j++) { const double f = 5e-3 * (j + 1); const V2 q = project(S, m.epoint(e, end ? 1 - f : f), &g); y[j] = side < 3 ? q.v : q.u; }
+  const double a = y[1] - y[0], b = y[2] - 2 * y[1] + y[0], c = y[3] - 3 * y[2] + 3 * y[1] - y[0];      // Newton's form about 1, then in powers
+  return {y[0] - a + b - c, a - 1.5 * b + 11 / 6. * c, 0.5 * b - c, c / 6}; }
+// The same for the integrals (props.cpp): 0 if the edge does not arrive at a cusp of the surface s, else the side of the patch
+int course_at_cusp(const Model &m, int s, int e, int end, std::array<double, 4> &w) {
+  const auto &S = m.ev().surf(s); const auto &r = m.epoly_uv(s, e); const size_t n = r.size(); if (S.type != ST::Nurbs || n < 3) return 0; const V2 &c = r[end ? n - 1 : 0]; if (c.u != (*S.ku)[S.pu] && c.u != (*S.ku)[S.nu] && c.v != (*S.kv)[S.pv] && c.v != (*S.kv)[S.nv]) return 0;
+  const int k = pole_side(S, c, m.E[e].poly[end ? n - 1 : 0]); if (!k || !cusp(S, k, c)) return 0; w = near_cusp(S, m, e, end, k, r[end ? n - 2 : 1]); return k; }
 // Outlines in the chart. poles: with both places of a corner at a pole, where the outline runs along the side of the patch.
 std::vector<std::vector<V2>> Model::face_uv(int f, bool poles) const {
   const bool nurbs = poles && ev().surf(F[f].surf).type == ST::Nurbs; std::vector<std::vector<V2>> R; R.reserve(F[f].loops.size()); for (auto &l : F[f].loops) { if (!nurbs) {      // every edge without its last point
