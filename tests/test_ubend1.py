@@ -178,14 +178,51 @@ def test_damaged_iges_files_say_where(tmp_path):
 
 
 def test_check_of_two_edges_with_a_tiny_one_between_them():
-    """Shell of a random part (1602743): the seam of a sphere passes 3.3e-5 beside a corner. The two edges on both sides of that piece were said to cross, as they are nearer than the tolerance."""
+    """The corner of a pocket lies 2.6e-5 beside the seam point of a ball. The two edges on both sides of that piece were said to cross, as they are nearer than the tolerance.
+    All corners are well conditioned: three faces at right angles."""
+    m, gap = sc.Model(), 2.6e-5
+    s = m.sphere(5, (7.5, 13.2, 17.2)) - m.box(5, 2, 3, origin=(10.5, 11.2 - gap, 14.2)) + m.cylinder(2, 40, origin=(7.5, 13.2, 17.2))
+    assert min(e.length for e in s.edges) == pytest.approx(gap, abs=1e-11)
+    assert {d.kind for d in s.check()} == {"tiny edge"} and s.check(1e-7) == []
+
+
+def test_no_corners_where_the_error_of_a_moved_seam_changes_its_sign():
+    """Shell of a random part (1602743). The moved seam of the sphere was a spline, up to 8e-12 beside the circle on alternate sides. Every change of the side became a corner, two of them 3.3e-5 or 1.3e-4 apart, as rounding wanted.
+    Only three points are left: both ends at the bore, and the point of the sphere where its two halves of the seam meet."""
     m = sc.Model()
     s = m.cylinder(8.437774814188968, 17.774366489622423, origin=(11.884096784294886, 10.768520105423434, 0)) - m.cylinder(4.779016030988121, 90, origin=(15.705869151645494, 8.953639685881503, -22.225633510377577))
     s = s + m.sphere(5.4695864101789216, (7.584499179905635, 13.208285263981209, 17.224151432567172)) - m.cylinder(6.11808736145182, 90, origin=(11.326545531062227, 11.513618659257729, -22.225633510377577))
     r = s.shell(1.202812099374958, [next(f for f in s.faces if f.type == "plane" and f.normal[2] < -.9)])
-    assert min(e.length for e in r.edges) < 4e-5
-    assert {d.kind for d in r.check()} <= {"tiny edge"} and r.check(1e-7) == []
+    c, inner = np.array((7.584499179905635, 13.208285263981209, 17.224151432567172)), 5.4695864101789216 - 1.202812099374958
+    seam = [e for e in r.edges if all(abs(q[2] - c[2]) < 1e-9 and abs(np.linalg.norm(np.array(q) - c) - inner) < 1e-9 for q in map(e.point_at, (0., .4, 1.)))]
+    bore, grown = np.array((11.326545531062227, 11.513618659257729)), 6.11808736145182 + 1.202812099374958                # both ends: where the circle of the seam meets that of the bore
+    d = np.linalg.norm(bore - c[:2])
+    half = math.acos((d * d + inner * inner - grown * grown) / (2 * d * inner))
+    assert len(seam) == 2 and sum(e.length for e in seam) == pytest.approx(inner * (2 * math.pi - 2 * half), rel=1e-11)
+    assert r.volume == pytest.approx(1428.914135014308, rel=1e-12)                                                      # integral of the lengths of vertical lines, by Gauss points between the circles
+    assert r.check() == [] and r.check(1e-7) == []
     assert r.mesh(3.).measure() == pytest.approx(r.volume, rel=1e-2)
+
+
+def test_no_point_inside_of_a_straight_corner_line():
+    """Shell of a random part: the corner line of two parallel bores kept two points in its middle, 2.3e-13 beside one of the bores, which were joined in the build with fused multiply-add."""
+    m = sc.Model()
+    s = m.cylinder(6.2823124251222335, 13.810427398677056, origin=(8.57905103152093, 10.441973477046856, 0)) - m.cylinder(3.288968184630999, 90, origin=(3.7203485337791093, 11.704670232934992, -22.225633510377577))
+    s = s + m.sphere(4.740996919196979, (9.577557260077851, 12.27071708935348, 9.200423793270078)) - m.cylinder(2.3044870203754897, 90, origin=(7.490083804891987, 9.49422874338742, -22.225633510377577))
+    r = s.shell(.5771581034167079, [next(f for f in s.faces if f.type == "plane" and f.normal[2] < -.9)])
+    ends = {}
+    for e in r.edges:
+        for t in (0., 1.):
+            ends.setdefault(tuple(np.round(e.point_at(t), 7)), []).append(e.type)
+    assert ["line", "line"] not in ends.values() and r.check() == []
+
+
+def test_a_rim_that_ripples_about_a_circle_gives_no_corners():
+    """A disk in a ball. Its rim, a spline, runs up to 1.6e-9 beside the ball, 1e-10 of the size, and changes the side ten times: 34 edges instead of 4."""
+    m = sc.Model()
+    rim = [((5 + 8e-10 * math.sin(5 * t)) * math.cos(t), (5 + 8e-10 * math.sin(5 * t)) * math.sin(t), 1.) for t in np.arange(400) * math.pi / 200]
+    b = m.sphere(math.sqrt(26)).fragment(m.face(m.spline(rim, closed=True)))
+    assert (len(b.solids), len(b.faces), len(b.edges)) == (1, 4, 4)
 
 
 @pytest.mark.parametrize("h, crosses", [(.7654321, False), (-3., True)])

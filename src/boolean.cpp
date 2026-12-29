@@ -219,8 +219,10 @@ struct GF {
           for (int it = 0; it < 30; it++) { X = m.epoint(e1, f); Y = m.epoint(e2, g); V3 T1 = m.etangent(e1, f), T2 = m.etangent(e2, g), z = X - Y; double A = dot(T1, T1), B = -dot(T1, T2), C = dot(T2, T2), g1 = dot(T1, z), g2 = -dot(T2, z), Dt = A * C - B * B; if (Dt < 1e-12 * A * C) { ok = false; break; }
             double df = -(C * g1 - B * g2) / Dt, dg = -(A * g2 - B * g1) / Dt, nf = std::min(1.0, std::max(0.0, f + df)), ng = std::min(1.0, std::max(0.0, g + dg)); bool st = std::fabs(nf - f) + std::fabs(ng - g) < 1e-15; f = nf; g = ng; if (st) break; }
           if (!ok) continue; X = m.epoint(e1, f); Y = m.epoint(e2, g); if (norm(X - Y) > tol) continue; int k1 = known_near(e1, X, 10 * tol), k2 = known_near(e2, X, 10 * tol); if (k1 >= 0 && k1 == k2) continue;
-          if (k1 >= 0 && !has_end(e2, k1)) { ev[e2][k1] = g; continue; }
-          if (k2 >= 0 && !has_end(e1, k2)) { ev[e1][k2] = f; continue; }
+          // the vertex beside the crossing takes its place. At a clear angle the crossing is known better than that: then two corners became one
+          auto takes = [&](int v) { if (const double far = norm(m.V[v].x - X); far > 10 * noise && norm(cross(unit(m.etangent(e1, f)), unit(m.etangent(e2, g)))) > 1e-2) m.merged = std::max(m.merged, far); };
+          if (k1 >= 0 && !has_end(e2, k1)) { takes(k1); ev[e2][k1] = g; continue; }
+          if (k2 >= 0 && !has_end(e1, k2)) { takes(k2); ev[e1][k2] = f; continue; }
           std::vector<int> cu, su; constraints(e1, cu, su); constraints(e2, cu, su); int v = new_vertex(X, cu, su); ev[e1][v] = f; ev[e2][v] = g; add_vertex_everywhere(v); take_place(v); }
       if (m.E[e1].sag + m.E[e2].sag > 0) { if (m.E[e1].sag > 0) touch(e1, e2); else touch(e2, e1); } } }
   // Exact place of a contact near t, from the slope of the distance along an edge: the distance itself stays below rounding for a millimetre per metre around a contact of
@@ -269,6 +271,12 @@ struct GF {
       const V3 A = e.poly[i], D = e.poly[i + 1] - A; double lo = 0, hi = 1; for (int k = 0; k < 3 && lo <= hi; k++) { if (D[k] == 0) { if (A[k] < near.lo[k] || A[k] > near.hi[k]) hi = -1; continue; } double x = (near.lo[k] - A[k]) / D[k], y = (near.hi[k] - A[k]) / D[k]; if (x > y) std::swap(x, y); lo = std::max(lo, x); hi = std::min(hi, y); }
       if (lo <= hi) all.push_back({pf[i] + (pf[i + 1] - pf[i]) * lo, pf[i] + (pf[i + 1] - pf[i]) * hi}); }
     std::sort(all.begin(), all.end()); for (auto &q : all) if (r.empty() || q.first > r.back().second + 1e-9) r.push_back(q); else r.back().second = std::max(r.back().second, q.second); if (r.size() < 2) r.clear(); return r; }
+  // Edge e lies on face f within the tolerance, at the distances g from it. Can a common curve of f and a face of the edge cross it? Not if g is as small everywhere as the error of an interpolated edge (1e-10 of the size of the whole part, see Offset::strip, of which this can be a piece),
+  // which changes its sign several times, and the common curve, farther away by the sine of the angle between both faces, stays within the tolerance: then it is this edge. A larger g can be real.
+  bool leaves(int e, int f, int arg, const std::vector<double> &fs, const std::vector<double> &g) {
+    edge_faces(); const bool real = std::any_of(g.begin(), g.end(), [&](double d) { return std::fabs(d) > 1e-9 * diag; }); for (int w : ef_[arg][e]) { if (coincide(w, f)) continue; if (real) return true;
+      for (size_t i = 0; i < fs.size(); i++) { const V3 X = m.epoint(e, fs[i]); const V2 a = project(S(w), X), b = project(S(f), X); if (std::fabs(g[i]) > tol * norm(cross(S(w).normal(a.u, a.v), S(f).normal(b.u, b.v)))) return true; } }
+    return false; }
   void edge_face() {
     for (int a = 0; a < 2; a++) for (int f : F[1 - a]) { BBox fb = m.fbox(f); fb.grow(tol);
       for (int ie : ET[a].hits(fb)) { const int e = E[a][ie]; const Edge &q = m.E[e]; if (q.s1 == m.F[f].surf || q.s2 == m.F[f].surf) continue;
@@ -285,7 +293,7 @@ struct GF {
         for (size_t i = 0; i < fs.size(); i++) { bool z; g[i] = G(fs[i], z); in[i] = z; if (!(z && std::fabs(g[i]) <= tol)) allon = false; }
         if (allon) { if (!plane || q.sag > 0) bends_over(e, f, a);
           // At a small angle the common curve of a face of the edge can be far from the edge and still cross it: where the distance, small as it is, changes its sign.
-          const double least = 0.1 * noise; size_t i = 0; while (i < fs.size() && std::fabs(g[i]) <= least) i++; for (size_t j = i + 1; j < fs.size(); j++) { if (std::fabs(g[j]) <= least) continue; const size_t k = i; i = j; if ((g[k] > 0) == (g[j] > 0)) continue; edge_faces(); bool same = true; for (int w : ef_[a][e]) same = same && coincide(w, f); if (same) break;
+          int parts = -1; const double least = 0.1 * noise; size_t i = 0; while (i < fs.size() && std::fabs(g[i]) <= least) i++; for (size_t j = i + 1; j < fs.size(); j++) { if (std::fabs(g[j]) <= least) continue; const size_t k = i; i = j; if ((g[k] > 0) == (g[j] > 0)) continue; if (parts < 0) parts = leaves(e, f, a, fs, g); if (!parts) break;
             double x = fs[k], y = fs[j]; bool w; for (int n = 0; n < 50; n++) { const double t = 0.5 * (x + y); ((G(t, w) > 0) == (g[k] > 0) ? x : y) = t; } const V3 X = m.epoint(e, x); if (known_near(e, X, 10 * tol) >= 0 || m.locate(f, X, project(S(f), X), tol) < 0) continue;
             int v = -1; for (int c : sure) if (norm(m.V[c].x - X) <= 10 * tol) v = c; if (v >= 0) { ev[e][v] = x; onF[f].insert(v); continue; }
             std::vector<int> cu, su; constraints(e, cu, su); su.push_back(m.F[f].surf); v = new_vertex(X, cu, su); ev[e][v] = x; onF[f].insert(v); add_vertex_everywhere(v); take_place(v); }
