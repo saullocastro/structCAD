@@ -57,7 +57,7 @@ input = "python/structcad/__init__.py"
 wheel.packages = ["python/structcad"]
 cmake.version = ">=3.18"
 sdist.include = ["/README.md", "/CHANGELOG.md", "/CITATION.cff"]
-sdist.exclude = ["/.github", "/.gitignore", "/doc", "/docs", "/examples", "/jobs", "/notebooks", "/occ", "/tests", "/verification", "/requirements_doc.txt", "/watch", "/web", "/*.md", "*.so"]
+sdist.exclude = ["/.github", "/.zenodo.json", "/.gitignore", "/doc", "/docs", "/examples", "/jobs", "/notebooks", "/occ", "/tests", "/verification", "/requirements_doc.txt", "/watch", "/web", "/*.md", "*.so"]
 
 [tool.cibuildwheel]
 build = "cp310-* cp311-* cp312-* cp313-* cp314-*"

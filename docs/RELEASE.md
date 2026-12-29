@@ -3,10 +3,19 @@
 For the maintainer. structCAD is released first, structiga after it, because structiga gets structCAD from PyPI. Versions are numbers such as `0.1.0` or `0.1.0rc1`; tags have no `v`.
 
 ## Once, before the first release
-1. **PyPI:** log in (verified e-mail, two-factor authentication), then *Your account > Publishing > Add a new pending publisher*: project `structcad`, the owner of the GitHub repository,
-   repository `structCAD`, workflow `wheels.yml`, environment `pypi`. A pending publisher does not reserve the name; the first upload makes the project.
-2. **GitHub:** *Settings > Environments > New environment* `pypi`. *Required reviewers*: yourself, so that nothing is uploaded before your click. *Deployment branches and tags*: selected, tag `*.*.*`.
+1. **PyPI:** the secret `PYPI_API_TOKEN` of the repository (*Settings > Secrets and variables > Actions*) holds an API token of PyPI. As long as `structcad` is not on PyPI, only a token for the *entire account* can upload it;
+   after the first release make a token for the project `structcad` alone, put it into the secret and delete the first one. The name is taken by the first upload.
+2. **GitHub:** *Settings > Environments > New environment* `pypi`. *Required reviewers*: yourself, so that nothing is uploaded before your click; without this the upload starts by itself as soon as the wheels are built and checked. *Deployment branches and tags*: selected, tag `*.*.*`.
 3. **GitHub:** *Settings > Pages*: branch `gh-pages`, folder `/ (root)`.
+
+**Zenodo** archives each GitHub release and gives it a DOI, if the repository is switched on at https://zenodo.org/account/settings/github/. It reads `.zenodo.json` and nothing of `CITATION.cff`, which is for GitHub and for readers;
+`jobs/release.py` refuses a release if title, licence or authors of the two differ. Version and date are not in `.zenodo.json`: Zenodo takes them from the release. After the first release, add the DOI that stands for all versions to `CITATION.cff`:
+```
+identifiers:
+  - description: This DOI represents all versions, and will always resolve to the latest one
+    type: doi
+    value: 10.5281/zenodo.NUMBER
+```
 
 ## Every release
 1. `master` is green in *Actions* (tests, doc), and the section `## Unreleased` of `CHANGELOG.md` says what a user gets. Compare the speed with the last release, 3 minutes with 6 processes:
@@ -31,7 +40,7 @@ For the maintainer. structCAD is released first, structiga after it, because str
    python -m venv /tmp/new && /tmp/new/bin/pip install structcad==0.1.0
    /tmp/new/bin/python verification/smoke.py
    ```
-   Look at https://pypi.org/project/structcad/, at the GitHub release and at the menu of versions of the documentation. `git push origin --delete ci-wheels-0.1.0`.
+   Look at https://pypi.org/project/structcad/, at the GitHub release, at its record on Zenodo and at the menu of versions of the documentation. `git push origin --delete ci-wheels-0.1.0`.
 6. After the first release of structCAD: `docs/RELEASE.md` of structiga.
 
 ## When something goes wrong
