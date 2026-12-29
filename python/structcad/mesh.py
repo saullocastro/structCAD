@@ -2227,8 +2227,8 @@ class ArrayMesh(FEMesh):
     Notes
     -----
     What works, with the names of the sets in the place of tags: :attr:`cells` and its parts by dimension, :meth:`nodes_of`, :meth:`cells_of`, :meth:`rows_of`, :meth:`sizes`, :meth:`measure`,
-    :meth:`quality`, :attr:`numbers`, :meth:`reorder`, :meth:`imperfection`, :meth:`export` to ``.inp``, ``.bdf``, ``.vtk`` and ``.msh``, :func:`structcad.io.numbering` and
-    :func:`structcad.structural.mesh_sets`. As for every mesh, a file holds the elements of the highest dimension (``.msh``: all) and their nodes; sets keep what is left of them there.
+    :meth:`quality`, :attr:`numbers`, :meth:`reorder`, :meth:`imperfection`, :meth:`export` to ``.inp``, ``.bdf``, ``.vtk`` and ``.msh``, :func:`structcad.io.numbering`,
+    :func:`structcad.structural.mesh_sets`, and pictures with a colour for each set: :meth:`show` and :meth:`structcad.render.Scene.add`. As for every mesh, a file holds the elements of the highest dimension (``.msh``: all) and their nodes; sets keep what is left of them there.
 
     All else needs the shape, its surfaces or its parameters, and is refused with a ValueError that names the function: :meth:`morph`, :meth:`jacobian` and the other derivatives,
     :meth:`normals_at`, :attr:`report`, :attr:`periodic`, :meth:`field`, :meth:`deformed`, :meth:`show`, and functions of other modules such as :func:`structcad.structural.nodal_loads`.

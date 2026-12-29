@@ -230,7 +230,7 @@ class Scene:
         Parameters
         ----------
         what : Shape, Assembly or FEMesh
-            Solids, sheets or wires. Of a solid mesh its surface is drawn.
+            Solids, sheets or wires. Of a solid mesh its surface is drawn. A mesh of :func:`structcad.mesh.from_arrays` has the colours of its sets, as in :func:`structcad.view.show_mesh`.
         color : str or tuple, default light grey
             Colour of faces without another one; of wires the colour of the lines.
         colors : dict, optional
@@ -260,7 +260,7 @@ class Scene:
         gloss : float, default 0.35
             Strength of the highlight, from 0 to 1.
         faces : callable, optional
-            ``rule(face) -> bool``: only these faces and their edges are drawn.
+            ``rule(face) -> bool``: only these faces and their edges are drawn. In a mesh without a shape a face is what belongs to the same sets, with their names in ``face.tags``.
         clip : tuple, optional
             ``(point, normal)``: what lies on the side of the normal is cut away. The cut is open: use a cut with a solid for a closed one.
         deflection : float, optional
@@ -308,34 +308,52 @@ class Scene:
             if legend:
                 self._legend = (legend, lo, hi, table)
         width = 0.5 if elements is None and field is None or elements is True else float(elements or 0)
-        wanted = [f for f in mesh.shape.faces if faces is None or faces(f)]
-        owners, normals = {}, {}
-        for f in wanted:
-            for e in f.edges:
-                owners.setdefault(e.index, []).append(f.index)
-            cells = mesh.cells_of(f).values()
+        owners, normals, every = {}, {}, () if mesh._sets is not None else mesh.shape.faces
+        if mesh._sets is not None:                                    # no shape: elements with the same sets take the place of a face
+            from .patches import patches
+            shown, lines, border, _ = patches(mesh, Y - at)
+            own = field is None and colors is None and color == _GREY
+        for f in [f for f in (shown if mesh._sets is not None else every) if faces is None or faces(f)]:
+            if mesh._sets is None:
+                for e in f.edges:
+                    owners.setdefault(e.index, []).append(f.index)
+                cells, smooth, hue = mesh.cells_of(f).values(), (), None
+            else:
+                cells, smooth, hue = f.cells, f.smooth, f.color if own else None
             tri = np.concatenate([c[:, _TRI[c.shape[1]]].reshape(-1, 3) for c in cells])
-            v, t = np.unique(tri, return_inverse=True)
-            t = t.reshape(-1, 3)
+            shift = np.concatenate([np.repeat(g * n, len(_TRI[c.shape[1]])) for c, g in zip(cells, smooth)])[:, None] if smooth else 0     # a node has one normal for each smooth part
+            v, t = np.unique(tri + shift, return_inverse=True)
+            v, t = v % n, t.reshape(-1, 3)
             N = np.zeros((len(v), 3))
             A = np.cross(Y[tri[:, 1]] - Y[tri[:, 0]], Y[tri[:, 2]] - Y[tri[:, 0]])
             for j in range(3):
                 np.add.at(N, t[:, j], A)
-            full = np.zeros(Y.shape)
-            full[v] = _unit(N)
-            normals[f.index] = f.type, full
-            self._faces(Y[v], _unit(N), t, parse_color(color_of(f.tags, colors) or color), opacity, gloss, None if field is None else (s[v], table), clip)
+            if mesh._sets is None:
+                full = np.zeros(Y.shape)
+                full[v] = _unit(N)
+                normals[f.index] = f.type, full
+            self._faces(Y[v], _unit(N), t, parse_color(color_of(f.tags, colors) or hue or color), opacity, gloss, None if field is None else (s[v], table), clip)
             if width:
                 r = np.concatenate([np.concatenate([np.c_[c[:, a], c[:, b]] for a, b in zip(q, q[1:])]) for c in cells for q in [_RIM[c.shape[1]]]])
                 r = np.unique(np.sort(r, axis=1), axis=0)
                 self._segments(Y[r[:, 0]], Y[r[:, 1]], _INK, width, 0.55, opacity, clip)
-        if edges:
+        if edges and mesh._sets is not None:
+            w = 1.2 if edges is True else float(edges)
+            if faces is None and len(border):
+                q = np.concatenate([border[border[:, 2] < 0][:, :2], *(border[border[:, 2] >= 0][:, k] for k in ([0, 2], [2, 1]))])
+                self._segments(Y[q[:, 0]], Y[q[:, 1]], _INK, w, 1.0, opacity, clip)
+            for f in lines if faces is None else ():
+                for c in f.cells:
+                    c = c[:, [0, 2, 1]] if c.shape[1] == 3 else c
+                    c = color_of(f.tags, colors) or (f.color if own else None) or (_INK if shown else color), Y[c[:, :-1].ravel()], Y[c[:, 1:].ravel()]
+                    self._segments(*c[1:], c[0], w, 1.0, 1.0, clip)
+        elif edges:
             for e in mesh.shape.edges:
-                if e.index in mesh._e and (e.index in owners or not mesh.shape.faces):
+                if e.index in mesh._e and (e.index in owners or not every):
                     c = mesh._e[e.index]
                     c = c[:, [0, 2, 1]] if c.shape[1] == 3 else c
                     i, j = c[:, :-1].ravel(), c[:, 1:].ravel()
-                    wire = not mesh.shape.faces
+                    wire = not every
                     strength = 1.0 if wire else _strength([normals[k] for k in owners[e.index]], np.r_[i, j[-1]], 0.3)
                     if strength:
                         self._segments(Y[i], Y[j], color if wire else _INK, 1.2 if edges is True else float(edges), strength, 1.0 if wire else opacity, clip)
@@ -513,6 +531,8 @@ class Scene:
                 far = 0.9 * D - (X - centre) @ R[2]
                 X = np.array([q for i in range(4) for j in [(i + 1) % 4] for q in ([X[i]] if far[i] > 0 else []) + ([X[i] + far[i] / (far[i] - far[j]) * (X[j] - X[i])] if far[i] * far[j] < 0 else [])])
             parts.append(dict(X=X, N=np.tile([0, 0, 1.0], (len(X), 1)), T=np.array([[0, i, i + 1] for i in range(1, len(X) - 1)]), color=np.ones(3), opacity=1.0, gloss=0.0, s=None, table=None, ground=True))
+        if not parts:                                                  # only lines: a triangle that is not seen
+            parts = [dict(X=np.array([centre]), N=np.array([[0, 0, 1.0]]), T=np.zeros((1, 3), int), color=np.ones(3), opacity=0.0, gloss=0.0, s=None, table=None)]
         S = _Soup(parts)
         xy, depth, iz = pixel(S.X)
         xy = xy * k

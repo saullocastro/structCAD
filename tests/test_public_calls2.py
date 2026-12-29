@@ -1,0 +1,105 @@
+"""Second part of the calls for packages on top of structCAD: pictures of meshes without a shape, look-ups that do not grow with the model, containers in Model.carry, names in files."""
+import collections
+import dataclasses
+import functools
+import os
+import sys
+import time
+import typing
+
+import numpy as np
+import pytest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "python"))
+import structcad as sc
+from structcad.mesh import from_arrays
+from structcad.patches import patches
+from structcad.render import Scene
+from structcad.structural import mesh_sets
+
+
+def _arrays(mesh, faces=True, lines=False):
+    dims = {3} | ({2} if faces else set()) | ({1} if lines else set())
+    return from_arrays(mesh.nodes, {**mesh.solid_cells, **(mesh.surface_cells if faces else {}), **(mesh.line_cells if lines else {})}, {k: s for k, s in mesh_sets(mesh).items() if s["dim"] in dims})
+
+
+def _area(b, cells):
+    return sum(sum(q.sum() for q in b.__class__(b.nodes, {{3: "tri3", 6: "tri6", 4: "quad4", 8: "quad8", 9: "quad9"}[c.shape[1]]: c}).sizes().values()) for c in cells)
+
+
+# ---------------------------------------------------------------- pictures of a mesh without a shape
+@pytest.mark.parametrize("element,order", [("tet", 1), ("tet", 2), ("hex", 1), ("hex", 2), ("wedge", 1), ("wedge", 2)])
+def test_the_outside_of_solid_elements(element, order):
+    a = sc.Model().cylinder(1.0, 2.0).mesh(0.6, element=element if element != "tet" else "tri", order=order)
+    b = from_arrays(a.nodes, a.solid_cells)
+    F, L, border, closed = patches(b, b.nodes)
+    assert closed and not L and len(F) == 1 and not F[0].tags
+    assert _area(b, F[0].cells) == pytest.approx(sum(q.sum() for q in from_arrays(a.nodes, a.surface_cells).sizes().values()), rel=1e-12)
+    volume = 0                                                       # it looks outwards: the divergence theorem with the flat triangles of the corners
+    for c in F[0].cells:
+        n = 3 if c.shape[1] in (3, 6) else 4
+        for t in ([0, 1, 2], [0, 2, 3])[:n - 2]:
+            volume += np.linalg.det(b.nodes[c[:, t]]).sum() / 6
+    assert volume == pytest.approx(b.measure(), rel=0.1)
+    flat = {tuple(sorted(e)) for e in border[:, :2]}
+    assert all(abs(b.nodes[i, 2] - b.nodes[j, 2]) < 1e-12 for i, j in flat)      # only the two rims are sharp
+
+
+def test_a_mesh_without_a_shape_is_shown_with_its_sets():
+    m = sc.Model()
+    a = m.box(4, 2, 2).tag("a").fragment(m.box(1, 2, 2, origin=(4, 0, 0)).tag("b b")).mesh(1.0)
+    b = _arrays(a, lines=True)
+    n, Y = len(b.nodes), 0.1 * b.nodes
+    d = b.show(vectors=Y, displacements=Y, field=b.nodes[:, 0], factor=2.0, title="t").data
+    assert {q["name"] for q in d["layers"]} == {"faces", "elements", "edges", "vectors"} and d["move"]["scale"] == 2.0 and d["field"]["range"] == [0, 5]
+    tags = [set(i["tags"]) for i in d["info"][:d["faces"]]]
+    assert {"zmax", "a", "part:0"} in tags or any({"zmax", "a"} <= t for t in tags) and sorted(set().union(*tags)) == sorted(k for k, s in b._sets.items() if s["dim"] > 1)
+    assert set(d["nodes"]["number"].tolist()) == set(range(n)) - set(np.setdiff1d(np.arange(n), np.concatenate([c.ravel() for c in b.surface_cells.values()])).tolist())
+    two = _arrays(a, faces=False)
+    d = two.show().data
+    assert d["bodies"][0]["closed"] and [i["tags"] for i in d["info"]] in ([["part:0", "a"], ["part:1", "b b"]], [["part:0"], ["part:1"]], [["a", "part:0"], ["b b", "part:1"]])
+    c = d["layers"][0]["color"]
+    assert c[0] != c[1]
+    assert len({tuple(q) for q in two.show(color="#102030").data["layers"][0]["color"]}) == 1
+    name = d["info"][1]["tags"][0]
+    assert two.show(colors={name: "#ff0000"}).data["layers"][0]["color"][1] == [255, 0, 0]
+    assert "b b" in b.show().html
+    with pytest.raises(ValueError, match="displacements must have shape"):
+        b.show(displacements=np.zeros((2, 3)))
+    with pytest.raises(KeyError, match="unknown parameter"):
+        b.show(param="L")
+
+
+def test_quadratic_and_mixed_elements_and_lines_without_a_shape(tmp_path):
+    m = sc.Model()
+    tee = m.rect(4, 2).fragment(m.rect(4, 1, origin=(0, 1, 0), normal=(0, -1, 0))).mesh(0.7, element="quad", order=2)
+    b = from_arrays(tee.nodes, {**tee.surface_cells, **tee.line_cells})
+    d, e = b.show().data, tee.show().data
+    assert sum(q["count"][0] for q in d["layers"][0]["cells"]) == sum(sum(q["count"]) for q in e["layers"][0]["cells"])          # curved elements stay curved
+    assert [q["name"] for q in d["layers"]] == ["faces", "elements", "edges"] and d["layers"][2]["cells"]
+    two = from_arrays([(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (2, 0, 0), (2, 1, 0), (5, 5, 5)], {"quad4": [(0, 1, 2, 3)], "tri3": [(1, 4, 2)], "line2": [(4, 5)]}, {"n": [0, 6], "l": {"line2": [0]}})
+    for q in (two, from_arrays([(0, 0, 0), (1, 0, 0), (2, 1, 0)], {"line3": [(0, 2, 1)]})):
+        q.show(field=q.nodes[:, 0], vectors=q.nodes).export(str(tmp_path / "a.scview"))
+        assert "structcad" in q.show().html.lower()
+    assert sum(len(c) for p in patches(two, two.nodes)[0] for c in p.cells) == 2
+
+
+def test_still_pictures_of_a_mesh_without_a_shape():
+    a = sc.Model().box(4, 2, 2).mesh(1.0, element="hex")
+    b = _arrays(a, faces=False)
+    red = lambda mesh, **k: Scene().add(mesh, **k).render(80, samples=1, quality=0.2).pixels.astype(int)
+    p, q = red(a, color="#ff0000"), red(b, color="#ff0000")
+    assert p.shape == q.shape and np.abs(p - q).mean() < 3               # the same picture as with the shape
+    assert np.abs(red(b, field=b.nodes[:, 0]) - red(a, field=a.nodes[:, 0])).mean() < 3
+    c = _arrays(a)
+    part = Scene().add(c, faces=lambda f: "zmax" in f.tags)
+    assert all(np.allclose(q["X"][:, 2], 2) for q in part._parts)
+    moved = Scene().add(b, displacements=b.nodes)
+    assert max(q["X"].max() for q in moved._parts) == pytest.approx(8)
+
+
+def test_a_picture_of_lines_only():
+    m = sc.Model()
+    for x in (m.circle(1), m.circle(1).mesh(0.3), from_arrays([(0, 0, 0), (1, 0, 0)], {"line2": [(0, 1)]})):
+        px = Scene().add(x, color="#000000").render(60).pixels
+        assert px.min() < 200

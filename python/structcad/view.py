@@ -333,7 +333,7 @@ def show_mesh(mesh, field=None, vectors=None, param=None, name=None, scale=None,
     Parameters
     ----------
     mesh : FEMesh
-        Of solids (their surface is shown), sheets or wires.
+        Of solids (their surface is shown), sheets or wires. Also one without a shape, from :func:`structcad.mesh.from_arrays`.
     field : array (n_nodes,), optional
         Values shown as colours.
     vectors : array (n_nodes, 3), optional
@@ -397,6 +397,10 @@ def show_mesh(mesh, field=None, vectors=None, param=None, name=None, scale=None,
     Quadratic elements are divided with their shape functions, so curved sides are drawn curved and the field between the nodes is that of the
     element. Linear quadrilaterals are drawn as two triangles. With `displacements` the light still
     comes from the undeformed surface, arrows stay in place, and the positions under the pointer are the undeformed ones.
+
+    In a mesh without a shape, elements that belong to the same named sets take the place of a face, and the names of the sets that of the tags. The outer sides of solid elements are
+    shown, and all elements of surfaces and lines. Without `field`, `colors` and `color` each set has a colour, eight at most and the others grey. An element in several sets has that
+    of the smallest one. Sets of nodes only are not shown.
     """
     from .viewfile import exact_values
     start = X is None
@@ -420,16 +424,25 @@ def show_mesh(mesh, field=None, vectors=None, param=None, name=None, scale=None,
             raise ValueError(f"{what} has values that are not finite numbers")
     if field is None and others:
         (name, field), others = others[0], others[1:]
-    m, s = mesh.model._m, mesh.shape
-    info = exact_values(s, None if exact else 2.0) if exact is not False and start else ({}, {})                       # other positions: the exact values are not theirs
+    if mesh._sets is None:
+        m, s = mesh.model._m, mesh.shape
+        closed = s._b.n_solids > 0 and not s._b.free_faces
+        info = exact_values(s, None if exact else 2.0) if exact is not False and start else ({}, {})                   # other positions: the exact values are not theirs
+        shown_faces, shown_lines, kind = [(f.index, m.face_info(f.index), list(mesh.cells_of(f).values()), None, None) for f in s.faces], [(e.index, m.edge_info(e.index), [mesh._e[e.index]]) for e in s.edges if e.index in mesh._e], ("face", "edge")
+    else:                                                   # no shape: elements with the same sets take the place of a face
+        from .patches import patches
+        F, E, _, closed = patches(mesh, X)
+        own = field is None and colors is None and color == _GREY
+        shown_faces, shown_lines, info, kind = [(f.index, vars(f), f.cells, f.smooth, f.color if own else None) for f in F], [(e.index, vars(e), e.cells) for e in E], ({}, {}), ("elements", "lines")
     P, N, T, C, L, I, node, rim, mids = [], [], [], [], [], [], [], [], []
     k, kinds = 0, {}
-    shown_faces = [(f, list(mesh.cells_of(f).values())) for f in s.faces]
-    shown_faces = [(f, c) for f, c in shown_faces if c]
-    for f, cells in shown_faces:
+    for f, i, cells, smooth, hue in shown_faces:
+        if not cells:
+            continue
+        smooth = [g[:, None] * n for g in smooth] if smooth else [0] * len(cells)             # a node has one point for each smooth part, with a normal of its own
         tri = np.concatenate([c[:, _TRI[c.shape[1]]].reshape(-1, 3) for c in cells])
-        v, t = np.unique(tri, return_inverse=True)
-        t = t.reshape(-1, 3)
+        every, t = np.unique(np.concatenate([(c + g)[:, _TRI[c.shape[1]]].reshape(-1, 3) for c, g in zip(cells, smooth)]), return_inverse=True)
+        v, t = every % n, t.reshape(-1, 3)
         A = np.cross(X[tri[:, 1]] - X[tri[:, 0]], X[tri[:, 2]] - X[tri[:, 0]])
         q = np.zeros((len(v), 3))
         for j in range(3):                                  # mean normal per face, weighted by the areas
@@ -438,13 +451,12 @@ def show_mesh(mesh, field=None, vectors=None, param=None, name=None, scale=None,
         N.append(q / np.maximum(np.linalg.norm(q, axis=1), 1e-300)[:, None])
         T.append(t + k)
         node.append(v)
-        i = m.face_info(f.index)
-        C.append(_rgb(color_of(i["tags"], colors) or color))
-        L.append(_label("face", f.index, i))
-        I.append(_known(f.index, i, info[0]))
-        for c in cells:
+        C.append(_rgb(color_of(i["tags"], colors) or hue or color))
+        L.append(_label(kind[0], f, i))
+        I.append(_known(f, i, info[0]))
+        for c, g in zip(cells, smooth):
             w, r = c.shape[1], _RIM[c.shape[1]]
-            kinds.setdefault(w, {})[len(L) - 1] = np.searchsorted(v, c) + k
+            kinds.setdefault(w, {})[len(L) - 1] = np.searchsorted(every, c + g) + k
             rim.append(np.concatenate([np.c_[c[:, a], c[:, b]] for a, b in zip(r, r[1:])]))
             if w > 4:
                 mids.append(np.concatenate([c[:, [r[a], r[a + 2], r[a + 1]]] for a in range(0, len(r) - 1, 2)]))
@@ -455,20 +467,24 @@ def show_mesh(mesh, field=None, vectors=None, param=None, name=None, scale=None,
         return [dict(n=w, t=np.concatenate(list(d.values())).ravel().astype("u4"), count=[len(d[i]) if i in d else 0 for i in range(n)]) for w, d in kinds.items()] if any(w > 4 for w in kinds) else []
     EN, ET, EL, EI, arcs = [], [], [], [], {}
     e0 = 0
-    for e in s.edges:
-        if e.index in mesh._e:
-            c = mesh._e[e.index]
+    for e, i, cells in shown_lines:
+        if mesh._sets is None:                              # one line after the other
+            c, = cells
             if c.shape[1] == 3:
                 r = np.arange(len(c))
                 arcs[len(EL)] = np.c_[2 * r, 2 * r + 2, 2 * r + 1] + e0
                 c = c[:, [0, 2, 1]]
-            i = np.r_[c[:, :-1].ravel(), c[-1, -1]]
-            EN.append(i)
-            ET.append(_strip(len(i), e0))
-            i = m.edge_info(e.index)
-            EL.append(_label("edge", e.index, i))
-            EI.append(_known(e.index, i, info[1]))
-            e0 += len(EN[-1])
+            EN.append(np.r_[c[:, :-1].ravel(), c[-1, -1]])
+            ET.append(_strip(len(EN[-1]), e0))
+        else:
+            EN.append(np.unique(np.concatenate([c.ravel() for c in cells])))
+            at = [np.searchsorted(EN[-1], c) + e0 for c in cells]
+            ET.append(np.concatenate([c if c.shape[1] == 2 else np.concatenate([c[:, [0, 2]], c[:, [2, 1]]]) for c in at]))
+            if all(c.shape[1] == 3 for c in at):
+                arcs[len(EL)] = np.concatenate(at)
+        EL.append(_label(kind[1], e, i))
+        EI.append(_known(e, i, info[1]))
+        e0 += len(EN[-1])
     if not EN and not P:
         raise ValueError("nothing to show: the mesh has no elements")
     shown = np.concatenate(node + EN)
@@ -524,4 +540,4 @@ def show_mesh(mesh, field=None, vectors=None, param=None, name=None, scale=None,
         more["nodes"]["value"] = np.asarray(field[shown], "f4")
     count = ", ".join(f"{len(c)} {t}" for t, c in mesh.cells.items())
     return S.view(faces, f"{len(np.unique(shown))} of {n} nodes shown \u00b7 {count} \u00b7 {_size(X[shown])}{f' {units}' if units else ''}{thin}{remark}", view, height, name=title, units=units or None, script=script,
-                  params=_params(dict(zip(mesh.names, mesh.p)), ranges) or None, bodies=[dict(mid=S.mid.tolist(), closed=s._b.n_solids > 0 and not s._b.free_faces)], **more)
+                  params=_params(dict(zip(mesh.names, mesh.p)), ranges) or None, bodies=[dict(mid=S.mid.tolist(), closed=closed)], **more)
