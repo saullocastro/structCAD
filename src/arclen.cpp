@@ -23,14 +23,14 @@ Arclen::Arclen(Model &m_, int e_, bool r, bool fine_) : m(m_), e(e_), rev(r), fi
       const int M = 8 * (int)q.poly.size(); auto uv = [&](double f, const V2 *g) { return project(S, m.epoint(e, rev ? 1 - f : f), g); }; V2 a = uv(0, nullptr); for (int i = 1; i <= M; i++) { const double f0 = double(i - 1) / M, f1 = double(i) / M; const V2 b = uv(f1, &a);
         for (int d = 0; d < 2; d++) for (double k : rough(d ? *S.kv : *S.ku, d ? S.pv : S.pu)) { auto h = [&](const V2 &w) { return (d ? w.v : w.u) - k; }; if (!(h(a) * h(b) < 0)) continue; double lo = f0, hi = f1; V2 g = a; const double sg = h(a); for (int it = 0; it < 50 && hi - lo > 1e-14; it++) { const double x = 0.5 * (lo + hi); g = uv(x, &g); (h(g) * sg > 0 ? lo : hi) = x; } if (lo > 1e-7 && lo < 1 - 1e-7) br.push_back(lo); }
         a = b; } }
-  std::sort(br.begin(), br.end()); for (size_t i = 0; i + 1 < br.size(); i++) if (br[i + 1] - br[i] > 1e-9) sample(br[i], br[i + 1], 0);
+  std::sort(br.begin(), br.end()); rough_ = br; for (size_t i = 0; i + 1 < br.size(); i++) if (br[i + 1] - br[i] > 1e-9) sample(br[i], br[i + 1], 0);
   if (err > 1e-8) throw std::invalid_argument("edge " + std::to_string(e) + " bends too sharply to be followed (" + std::to_string(err) + " of its length)");
   total = Expr(0.0); for (auto &p : P) { p.before = total; p.s0 = total.c; total = total + comb(cheb_row(n, 1, -1), p.v); p.s1 = total.c; const auto &W = cheb_coef(n); p.cx.assign(n + 1, V3()); p.cv.assign(n + 1, 0.0); for (int j = 0; j <= n; j++) for (int k = 0; k <= n; k++) { p.cx[k] += val(p.x[j]) * W[j * (n + 1) + k]; p.cv[k] += p.v[j].c * W[j * (n + 1) + k]; } } L = total.c;
   for (size_t i = 1; i + 1 < br.size(); i++) breaks.push_back(fraction(br[i])); }
 
 // Points of one piece. The fractions of an intersection edge are smooth between its guide points only. There the points lie in planes normal to a polynomial
 // close to the edge, and their variation along the edge is made linear between the ends; it only shifts points along the edge.
-void Arclen::piece(Piece &q, bool isect) {
+void Arclen::piece(Piece &q, bool isect) const {
   const double w = q.f1 - q.f0; auto X = [&](double f) { return m.epoint(e, rev ? 1 - f : f); }; std::vector<V3> T; q.f.clear();
   if (!isect) for (int j = 0; j <= n; j++) q.f.push_back(q.f0 + w * 0.5 * (1 + cheb_point(n, j)));
   else { const int k = 8; std::vector<V3> y; for (int j = 0; j <= k; j++) y.push_back(X(q.f0 + w * 0.5 * (1 + cheb_point(k, j)))); auto g = [&](double x, int d) { const auto r = cheb_row(k, x, d); V3 v; for (int j = 0; j <= k; j++) v += y[j] * r[j]; return v; };
@@ -48,6 +48,7 @@ void Arclen::sample(double f0, double f1, int depth) {
   { Scratch s(m); piece(q, isect); if (!q.f.empty()) { tail = 0; for (int k : {n - 2, n - 1, n}) { V3 a; for (int j = 0; j <= n; j++) a += val(q.x[j]) * ((j == 0 || j == n ? 1.0 : 2.0) / n * std::cos(PI * k * (n - j) / n)); tail = std::max(tail, norm(a) / m.E[e].len); } } }
   double rough = 0; if (fine && !q.f.empty()) { double mean = 0; for (auto &v : q.v) mean += v.c / (n + 1); for (int k : {n - 2, n - 1, n}) { double c = 0; for (int j = 0; j <= n; j++) c += q.v[j].c * ((j == 0 || j == n ? 1.0 : 2.0) / n * std::cos(PI * k * (n - j) / n)); rough = std::max(rough, std::fabs(c) / mean); } }
   if ((tail > 1e-12 || rough > 1e-12) && depth < 6) { const double h = 0.5 * (f0 + f1); sample(f0, h, depth + 1); sample(h, f1, depth + 1); return; }
+  if (fine && depth < 6) { const double h = 0.5 * (f0 + f1); sample(f0, h, 100); sample(h, f1, 100); return; }      // once more, so that the polynomials also hold for shapes that differ from the present one
   err = std::max(err, tail); if (tail > 1e-8) return; piece(q, isect); P.push_back(q); }
 
 double Arclen::fraction(double f) const {

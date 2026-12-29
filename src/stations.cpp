@@ -14,26 +14,30 @@ static std::vector<Expr> values(const Expr &x, int n) { std::vector<Expr> t{Expr
 static Expr sum(const std::vector<Expr> &c, const std::vector<Expr> &t) { Expr r = c[0]; for (size_t k = 1; k < c.size(); k++) r += c[k] * t[k]; return r; }
 static E3 sum(const std::vector<E3> &c, const std::vector<Expr> &t) { E3 r = c[0]; for (size_t k = 1; k < c.size(); k++) r = r + c[k] * t[k]; return r; }
 
-const Arclen::Series &Arclen::series(const Piece &q) const {
-  Series &r = series_[&q - P.data()]; if (!r.x.empty()) return r;
+// The polynomials reach half a piece beyond both ends of the piece, but not across a knot: a place that moves with the parameters leaves its piece, and outside of their
+// interval polynomials of this degree soon mean nothing. The points of an intersection edge are at no fixed fractions, so its pieces stay as they are.
+const Arclen::Series &Arclen::series(const Piece &q0) const {
+  Series &r = series_[&q0 - P.data()]; if (!r.x.empty()) return r; Piece q; double from = -1;
+  if (m.E[e].curve < 0) q = q0; else { const double w = q0.f1 - q0.f0; double lo = 0, hi = 1; for (double k : rough_) { if (k <= q0.f0 + 1e-9) lo = std::max(lo, k); if (k >= q0.f1 - 1e-9) hi = std::min(hi, k); }
+    q.f0 = std::max(lo, q0.f0 - w / 2); q.f1 = std::min(hi, q0.f1 + w / 2); piece(q, false); q.before = q0.before; r.b = w / (q.f1 - q.f0); from = 2 * (q0.f0 - q.f0) / (q.f1 - q.f0) - 1; r.a = from + r.b; }
   std::vector<std::vector<double>> c(n + 1, std::vector<double>(n + 1)), d(n, std::vector<double>(n + 1, 0.0));      // rows: weights of the values in the coefficients of a function and of its derivative
   for (int k = 0; k <= n; k++) for (int j = 0; j <= n; j++) c[k][j] = (k == 0 || k == n ? 1.0 : 2.0) / n * (j == 0 || j == n ? 0.5 : 1.0) * std::cos(PI * k * (n - j) / n);
   for (int k = n; k >= 1; k--) for (int j = 0; j <= n; j++) d[k - 1][j] = (k + 1 < n ? d[k + 1][j] : 0.0) + 2 * k * c[k][j];
   for (double &w : d[0]) w /= 2;
   for (auto &w : c) { r.x.push_back(weighted(w, q.x)); r.v.push_back(weighted(w, q.v)); } for (auto &w : d) r.d.push_back(weighted(w, q.x));
   r.s.push_back(Expr(0.0)); for (int k = 1; k <= n + 1; k++) { const Expr a = r.v[k - 1] * Expr(k == 1 ? 2.0 : 1.0); r.s.push_back((k + 1 <= n ? a - r.v[k + 1] : a) / Expr(2.0 * k)); }
-  Expr at0(0.0); for (int k = 1; k <= n + 1; k++) at0 += r.s[k] * Expr(k % 2 ? 1.0 : -1.0); r.s[0] = q.before + at0; return r; }
+  Expr s0(0.0); { std::vector<double> t{1, from}; for (int k = 2; k <= n + 1; k++) t.push_back(2 * from * t[k - 1] - t[k - 2]); for (int k = 1; k <= n + 1; k++) s0 += r.s[k] * Expr(t[k]); } r.s[0] = q.before - s0; return r; }      // the length at the start of the piece is known
 
 E3 Arclen::along(const Expr &l, E3 *T) const {
   if (kind != Any) { const Expr s = l / total; return at(s, T); }
-  double x0; const Piece &q = place(l.c / L, x0); const Series &r = series(q); Expr x(x0);
+  double x0; const Piece &q = place(l.c / L, x0); const Series &r = series(q); Expr x(r.a + r.b * x0);
   for (int i = 0; i < NEWTON; i++) { const auto t = values(x, n + 1); x = x - (sum(r.s, t) - l) / sum(r.v, t); }
   const auto t = values(x, n); if (T) *T = unit(sum(r.d, t)); return sum(r.x, t); }
 
 Expr Arclen::foot(const E3 &P, double s) const {
   if (kind == Line) return dot(P - A, B - A) / total;
   if (kind == Arc) return (angle_on(c, P, a0.c + (a1.c - a0.c) * s) - a0) * c.a * Expr(a1.c > a0.c ? 1.0 : -1.0);
-  double x0; const Piece &q = place(s, x0); const Series &r = series(q); Expr x(x0);
+  double x0; const Piece &q = place(s, x0); const Series &r = series(q); Expr x(r.a + r.b * x0);
   for (int i = 0; i < NEWTON; i++) { const auto t = values(x, n); const E3 d = sum(r.d, t); x = x - dot(d, sum(r.x, t) - P) / dot(d, d); }
   return sum(r.s, values(x, n + 1)); }
 

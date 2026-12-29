@@ -315,7 +315,7 @@ MODEL = dict(
     sweep=dict(section=section, path=wire, guide=wire, bend=positive, at=numbers, contact=flag), fuse={"*": some},
     fragment={"*": some}, cells=dict(shapes=several(some, 0, "shapes"), materials=lambda x, what: _materials(x, what)), from_triangles=dict(nodes=array(3), triangles=array(3), join=plain(positive), angle=angle, rest_tol=plain(positive), recognize=flag), collect={"*": some}, clearance=dict(parts=several(content, 1, "shapes"), minimum=plain(not_negative)))
 SHAPE = dict(
-    stations=dict(n=either(some, whole(1)), start=length_or_point, end=length_or_point, spacing=positive, normal=direction, up=direction, face=lambda x, what: _on(x, what)),
+    stations=dict(n=either(lambda x, what: None, whole(1)), start=length_or_point, end=length_or_point, spacing=positive, normal=direction, up=direction, face=lambda x, what: _on(x, what)),
     repeat=dict(n=whole(1), step=direction, name=lambda x, what: tag(x, what) if isinstance(x, str) or not hasattr(x, "__iter__") else None), orient=dict(direction=direction, away=point_or_axis, towards=point_or_axis, whole=flag),
     fill_hole=dict(continuity=whole(0), points=points()), free_form=dict(control=lambda x, what: _control(x, what), moves=lambda x, what: _moves(x, what)),
     fuse={"*": some, "into": whole(0), "seams": flag}, cut={"*": some, "seams": flag}, common={"*": some}, fragment={"*": some}, offset_wire=dict(distance=number, normal=direction), fillet_corners=dict(radius=positive),

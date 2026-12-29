@@ -26,8 +26,9 @@ struct Arclen {
   Curve<Expr> c; Expr a0, a1;                                 // circle and its angles
   struct Piece { double f0, f1, s0, s1; std::vector<E3> x; std::vector<Expr> v; Expr before; std::vector<double> f, cv; std::vector<V3> cx; }; std::vector<Piece> P;      // values at Chebyshev points, speeds there; coefficients of both
   const Piece &place(double s, double &x) const;
-  struct Series { std::vector<E3> x, d; std::vector<Expr> v, s; }; mutable std::map<long, Series> series_; const Series &series(const Piece &q) const;      // Chebyshev coefficients of points, derivatives, speeds and lengths
-  double err = 0; bool fine = false; void sample(double f0, double f1, int depth); void piece(Piece &q, bool isect); };
+  std::vector<double> rough_;      // fractions where the edge is less than five times differentiable, with both ends
+  struct Series { std::vector<E3> x, d; std::vector<Expr> v, s; double a = 0, b = 1; }; mutable std::map<long, Series> series_; const Series &series(const Piece &q) const;      // Chebyshev coefficients of points, derivatives, speeds and lengths, as functions of a + b x
+  double err = 0; bool fine = false; void sample(double f0, double f1, int depth); void piece(Piece &q, bool isect) const; };
 // Unit normal of a surface at a point X on it, and the normal curvature there: II(D) = n . (second derivative of a curve in the surface with tangent D)
 struct SurfAt { E3 n; std::function<Expr(const E3 &)> II; };
 SurfAt surface_at(Model &m, int surf, const E3 &X, const V2 *guess, bool curvature);
