@@ -122,7 +122,8 @@ struct GF {
     const auto kiss = [&] { if (m.kisses && std::fabs(d) <= 100 * tol) m.kisses->push_back({m.F[f].surf, m.F[g].surf, X, std::fabs(d) <= 10 * noise ? 0 : std::fabs(d)}); };
     if (l1 * l2 < 0 || (w <= fine && std::min(std::fabs(l1), std::fabs(l2)) < 1e-6 * top)) { if (w > fine) { if (w < 0.1 * std::sqrt(std::min(std::fabs(l1), std::fabs(l2)) / top) / top) necks[{std::min(f, g), std::max(f, g)}].push_back({X, w}); return; } int v = -1;
       // A contact of higher order is flat: the place found can be off, and a vertex on both surfaces without a gap between it and X is the same one.
-      const bool exact = std::min(std::fabs(l1), std::fabs(l2)) * tol > 1e-14; auto here = [&](int i) { const V3 P = m.V[i].x, t = P - X; const double l = norm(t); if (l <= 10 * tol) return true; if (exact || l > 1e-5 * diag || std::fabs(sdist(A, P)) > noise || std::fabs(sdist(B, P)) > noise) return false; for (double r : {0.3, 0.6, 1.}) if (std::fabs(D(t, r)) > noise) return false; return true; };
+      const bool exact = std::min(std::fabs(l1), std::fabs(l2)) * tol > 1e-14; auto here = [&](int i) { const V3 P = m.V[i].x, t = P - X; const double l = norm(t); if (l <= 10 * tol) return true; if (l < 1e-3 * diag && singular(f, P) && singular(g, P) && std::fabs(D(t, 0.3)) <= tol && std::fabs(D(t, 0.6)) <= tol) return true;      /* both faces come to a point there, nearly parallel to each other */
+        if (exact || l > 1e-5 * diag || std::fabs(sdist(A, P)) > noise || std::fabs(sdist(B, P)) > noise) return false; for (double r : {0.3, 0.6, 1.}) if (std::fabs(D(t, r)) > noise) return false; return true; };
       for (int i : made) if (here(i)) v = i; for (int s = 0; s < 2 && v < 0; s++) for (int i : V[s]) if (here(R(i))) { v = R(i); break; }
       if (v < 0) { std::vector<V3> ways; if (!crossing_touch(f, g, X, ways)) { kiss(); return; } v = new_vertex(X, {}, {m.F[f].surf, m.F[g].surf}); made.push_back(v); found.insert(v); add_vertex_everywhere(v);
         // An edge that passes beside the contact, nearer than two vertices can be, goes through it.
@@ -203,6 +204,10 @@ struct GF {
   bool rings_apart(int e1, int e2) const {
     const Edge &p = m.E[e1], &q = m.E[e2]; if (p.curve < 0 || q.curve < 0) return false; const auto &c = m.ev().curve(p.curve), &d = m.ev().curve(q.curve); if (c.type != CT::Ellipse || d.type != CT::Ellipse || c.a != c.b || d.a != d.b) return false;
     const V3 n = cross(c.ex, c.ey), k = cross(d.ex, d.ey), r = d.o - c.o; const double h = dot(r, n), off = norm(r - n * h) + std::fabs(d.a) * norm(cross(n, k)); return dot(n, k) != 0 && std::hypot(std::fabs(c.a) - std::fabs(d.a), h) - 2 * off > 2 * tol; }
+  // Two edges that touch in a common end, as the meridians of a turned circle that comes to its axis, stay within the tolerance of each other for a way, and the search for their crossing stops
+  // somewhere on it: that is this vertex, not another one.
+  bool same_corner(int e1, double f, int e2) {
+    for (int end : {0, 1}) { if (std::fabs(f - end) > 0.02 || !has_end(e2, R(end ? m.E[e1].v1 : m.E[e1].v0))) continue; bool on = true; double g; for (double w : {0.3, 0.6, 0.9}) on = on && m.eproject(e2, m.epoint(e1, f + w * (end - f)), g) <= tol; if (on) return true; } return false; }
   void edge_edge() {
     for (int a = 0; a < 2; a++) for (int v : V[a]) vertex_on_edges(R(v), 1 - a);
     // Parts of one operand that touch: a vertex of one of them inside an edge of another one, at the surface of the other operand, is the place where this edge crosses it, not beside a second vertex there
@@ -218,7 +223,7 @@ struct GF {
           double f = m.E[e1].pf[i] + s * (m.E[e1].pf[i + 1] - m.E[e1].pf[i]), g = m.E[e2].pf[j] + t * (m.E[e2].pf[j + 1] - m.E[e2].pf[j]); V3 X, Y; bool ok = true;
           for (int it = 0; it < 30; it++) { X = m.epoint(e1, f); Y = m.epoint(e2, g); V3 T1 = m.etangent(e1, f), T2 = m.etangent(e2, g), z = X - Y; double A = dot(T1, T1), B = -dot(T1, T2), C = dot(T2, T2), g1 = dot(T1, z), g2 = -dot(T2, z), Dt = A * C - B * B; if (Dt < 1e-12 * A * C) { ok = false; break; }
             double df = -(C * g1 - B * g2) / Dt, dg = -(A * g2 - B * g1) / Dt, nf = std::min(1.0, std::max(0.0, f + df)), ng = std::min(1.0, std::max(0.0, g + dg)); bool st = std::fabs(nf - f) + std::fabs(ng - g) < 1e-15; f = nf; g = ng; if (st) break; }
-          if (!ok) continue; X = m.epoint(e1, f); Y = m.epoint(e2, g); if (norm(X - Y) > tol) continue; int k1 = known_near(e1, X, 10 * tol), k2 = known_near(e2, X, 10 * tol); if (k1 >= 0 && k1 == k2) continue;
+          if (!ok) continue; X = m.epoint(e1, f); Y = m.epoint(e2, g); if (norm(X - Y) > tol) continue; int k1 = known_near(e1, X, 10 * tol), k2 = known_near(e2, X, 10 * tol); if ((k1 >= 0 && k1 == k2) || same_corner(e1, f, e2)) continue;
           // the vertex beside the crossing takes its place. At a clear angle the crossing is known better than that: then two corners became one
           auto takes = [&](int v) { if (const double far = norm(m.V[v].x - X); far > 10 * noise && norm(cross(unit(m.etangent(e1, f)), unit(m.etangent(e2, g)))) > 1e-2) m.merged = std::max(m.merged, far); };
           if (k1 >= 0 && !has_end(e2, k1)) { takes(k1); ev[e2][k1] = g; continue; }
