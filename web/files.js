@@ -112,8 +112,8 @@ function address(u, base) {
   let a; try { a = new URL(u, base); } catch { fail("the address in the link is not valid"); } const home = /^(localhost|127\.0\.0\.1)$/, here = base && a.origin === new URL(base).origin; if (a.protocol !== "https:" && !(a.protocol === "http:" && (home.test(a.hostname) || here))) fail("only addresses with https can be opened"); if (a.username || a.password) fail("addresses with a password are not opened");
   const m = a.hostname === "github.com" && /^\/([^/]+)\/([^/]+)\/(?:blob|raw)\/(.+)$/.exec(a.pathname); if (m) a = new URL(`https://raw.githubusercontent.com/${m[1]}/${m[2]}/${m[3]}`); return a; }
 /** Contents of an address, at most `limit` bytes. No cookies are sent, nor the address of this page. */
-async function download(u, limit = MAX.file, progress = null) {
-  let r; try { r = await fetch(u, {credentials: "omit", referrerPolicy: "no-referrer"}); } catch { fail(`${u.host} cannot be reached, or does not allow other pages to read its files`); } if (!r.ok) fail(`${u.host} answers with the error ${r.status}`); if (+r.headers.get("content-length") > limit) fail(`the file is larger than ${limit / 1e6} MB`);
+async function download(u, limit = MAX.file, progress = null, signal = undefined) {
+  let r; try { r = await fetch(u, {credentials: "omit", referrerPolicy: "no-referrer", signal}); } catch { fail(`${u.host} cannot be reached, or does not allow other pages to read its files`); } if (!r.ok) fail(`${u.host} answers with the error ${r.status}`); if (+r.headers.get("content-length") > limit) fail(`the file is larger than ${limit / 1e6} MB`);
   const s = r.body.getReader(), parts = []; let n = 0; for (;;) { const {done, value} = await s.read(); if (done) break; if ((n += value.length) > limit) { await s.cancel(); fail(`the file is larger than ${limit / 1e6} MB`); } parts.push(value); if (progress) progress(n); } const a = new Uint8Array(n); let i = 0; for (const p of parts) { a.set(p, i); i += p.length; } return a; }
 
 global.StructCADFiles = {open, kind, regions, address, download, gunzip, MAX};

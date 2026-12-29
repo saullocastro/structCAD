@@ -68,7 +68,7 @@ def runtime(out, wheel, cache):
     for n, b in files.items():
         with open(os.path.join(out, "runtime", n), "wb") as f:
             f.write(b)
-    size = lambda l: [dict(name=n, size=len(files[n])) for n in l]
+    size = lambda l: [dict(name=n, size=len(files[n]), sha256=hashlib.sha256(files[n]).hexdigest()) for n in l]
     with open(os.path.join(out, "runtime", "runtime.json"), "w") as f:
         json.dump(dict(pyodide=lock["pyodide"], core=size(lock["npm"]["files"] + lock["core"] + [own]), scipy=size(lock["scipy"])), f, indent=1)
     licences = []
@@ -152,15 +152,14 @@ def main():
     examples(a.out)
     if a.wheel:
         runtime(a.out, a.wheel, a.cache)
-    files, h = [], hashlib.sha256()
+    files, h = {}, hashlib.sha256()
     for d, _, l in sorted(os.walk(a.out)):
         for n in sorted(l):
             q = os.path.relpath(os.path.join(d, n), a.out).replace(os.sep, "/")
             with open(os.path.join(d, n), "rb") as f:
-                h.update(q.encode() + b"\0" + hashlib.sha256(f.read()).digest())
-            if not q.startswith("runtime/"):                # the kernel is kept when it is used for the first time
-                files.append(q)
-    s = text(os.path.join(HERE, "sw.js")).replace("__VERSION__", h.hexdigest()[:16]).replace("__FILES__", json.dumps(["./"] + files))
+                files[q] = hashlib.sha256(f.read()).hexdigest()
+            h.update(f"{q} {files[q]}\n".encode())
+    s = text(os.path.join(HERE, "sw.js")).replace("__VERSION__", h.hexdigest()[:16]).replace("__FILES__", json.dumps(files))
     with open(os.path.join(a.out, "sw.js"), "w", encoding="utf-8") as f:
         f.write(s)
     print(f"{a.out}: {len(files)} files" + (", with the kernel" if a.wheel else ", without the kernel"))
