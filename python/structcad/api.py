@@ -9131,7 +9131,7 @@ class Model:
                   "it leaves a thin edge there. If this is not meant, move the hole inwards or take a smaller one")
 
     def _warn_open_bore(self, s, o, n, x, y, r, R, h):
-        """Say where the wall of a counterbore leaves the side of the part, and return if it does; a wall that opens into another hole or pocket, with material behind it, is meant so."""
+        """Say where the wall of a counterbore leaves the side of the part, and return if it was said; a wall that opens into another hole or pocket, with material behind it, is meant so."""
         o, n, x, y = map(_np.array, (o, n, x, y))
         k = 180
         ray = [_math.cos(a) * x + _math.sin(a) * y for a in (2 * _math.pi * (i + .5) / k for i in range(k))]
@@ -9155,7 +9155,7 @@ class Model:
             p = o + h * n + R * ray[q[len(q) // 2]]
             _warn(f"hole: the counterbore of radius {R:.6g} breaks out of the side of the part near {_place(p)}" + (", all round" if n_out == k else f", over {360 * n_out / k:.0f} of 360 degrees")
                   + ": it has no wall there. If this is not meant, move the hole inwards or take a smaller counterbore")
-        return bool(out)
+        return bool(runs)
 
     def _flange_(self, s, *a):
         from .bending import flange

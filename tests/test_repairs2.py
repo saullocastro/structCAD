@@ -167,3 +167,17 @@ def test_damaged_file_does_not_crash(tmp_path):
     f = damaged(tmp_path / "d.igs", s, "100,0.0,0.0,0.0,1.4999999999999998", "100,0.0,3  ,0.0,1.4999999999999998")
     r = subprocess.run([sys.executable, "-c", "import sys, structcad as sc; print(sc.read_iges(sys.argv[1]))", str(f)], env={**os.environ, "PYTHONPATH": str(Path(sc.__file__).parents[1])}, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-300:]
+
+
+@pytest.mark.parametrize("wide", [None, 1, 2.5, 5])
+@pytest.mark.parametrize("kind", ["counterbore", "countersink", "plain"])
+def test_hole_beside_a_side_and_into_a_slot_is_told_once(kind, wide):
+    """A counterbore that led into an open slot counted as told, though nothing was said: its small opening at the side beside it stayed silent."""
+    m = sc.Model()
+    R, k = {"counterbore": (2, {"counterbore": (2, 3)}), "countersink": (2, {"countersink": (2, math.pi / 2)}), "plain": (1, {})}[kind]
+    for x, times in ((10, 0), *((R * math.cos(math.radians(w / 2)), 1) for w in (1.5, 20, 60))):
+        s = m.box(20, 20, 10)
+        if wide:
+            s = s - m.box(30, wide, 5, origin=(x, 10 - wide / 2, 5))
+        _, w = said(lambda: s.hole(1, origin=(x, 10, 10), axis=(0, 0, -1), **k))
+        assert len(w) == times and all("breaks out of the side of the part near (" in q for q in w), (x, w)
