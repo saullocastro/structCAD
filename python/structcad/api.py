@@ -9053,21 +9053,23 @@ class Model:
         ray = [_math.cos(a) * x + _math.sin(a) * y for a in (2 * _math.pi * (i + .5) / k for i in range(k))]
         solid = lambda p: self._m.classify(s._b, tuple(map(float, p))) > 0
         h *= 1 - 1e-6                                                   # just above the floor
-        out = [i for i in range(k) if not solid(o + h * n + R * (1 + 1e-6) * ray[i])]
-        if not out or not any(solid(o + h * n + (r + (R - r) * w) * ray[i]) for i in range(0, k, 5) for w in (.01, .5)):
+        gap = [i for i in range(k) if not solid(o + h * n + R * (1 + 1e-6) * ray[i])]
+        if not gap or not any(solid(o + h * n + (r + (R - r) * w) * ray[i]) for i in range(0, k, 5) for w in (.01, .5)):
             return                                                      # closed, or no floor at all: the part is thinner than the counterbore is deep
         far = R + self._size(s._b)
-        out = [i for i in out if not any(solid(o + h * n + (R + (far - R) * (j / 40)**2) * ray[i]) for j in range(1, 41))]
-        if out:
-            # the middle of the longest run of open directions
-            first = next((i for i in out if (i - 1) % k not in out), out[0])
-            runs = [[first]]
-            for i in (q % k for q in range(first + 1, first + k)):
-                if i in out:
-                    runs[-1].append(i) if (i - 1) % k == runs[-1][-1] else runs.append([i])
+        out = {i for i in gap if not any(solid(o + h * n + (R + (far - R) * (j / 40)**2) * ray[i]) for j in range(1, 41))}
+        # runs of directions without a wall; one that is open in a small part only leads into a slot, whose far end is open
+        first = next((i for i in gap if (i - 1) % k not in gap), gap[0])
+        runs = [[first]]
+        for i in (q % k for q in range(first + 1, first + k)):
+            if i in gap:
+                runs[-1].append(i) if (i - 1) % k == runs[-1][-1] else runs.append([i])
+        runs = [q for q in ([i for i in q if i in out] for q in runs if 2 * len(out.intersection(q)) > len(q)) if q]
+        if runs:
             q = max(runs, key=len)
+            n_out = sum(map(len, runs))
             p = o + h * n + R * ray[q[len(q) // 2]]
-            _warn(f"hole: the counterbore of radius {R:.6g} breaks out of the side of the part near {_place(p)}" + (", all round" if len(out) == k else f", over {360 * len(out) / k:.0f} of 360 degrees")
+            _warn(f"hole: the counterbore of radius {R:.6g} breaks out of the side of the part near {_place(p)}" + (", all round" if n_out == k else f", over {360 * n_out / k:.0f} of 360 degrees")
                   + ": it has no wall there. If this is not meant, move the hole inwards or take a smaller counterbore")
 
     def _flange_(self, s, *a):

@@ -50,3 +50,14 @@ def test_step_keeps_the_poles_of_a_sphere_away_from_its_edges(tmp_path):
         for e in ball.edges:
             P = np.array([e.point_at(t) for t in np.linspace(0, 1, 33)]) / 2
             assert np.ptp(P @ z) < 1e-9 or np.linalg.norm(np.cross(P, z), axis=1).min() > .3
+
+
+def test_counterbore_into_an_open_slot_is_no_fault():
+    """A counterbore that opens into a slot was said to break out of the side of the part when the slot itself runs out of it."""
+    m = sc.Model()
+    b = m.box(100, 60, 10) - m.box(100, 12, 20, origin=(50, 24, 5))
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        b.hole(3, (48, 30, 10), counterbore=(5.4, 4))
+    with pytest.warns(UserWarning, match="breaks out of the side"):
+        b.hole(3, (5, 30, 10), counterbore=(5.4, 4))
