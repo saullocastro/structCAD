@@ -396,7 +396,7 @@ def displacements(x, what):
         array(3, False)(x, what)
 
 
-FEMESH = dict(deformed=dict(U=displacements, scale=plain(number), steps=whole(1)), imperfection=dict(amplitude=either(several(plain(number), 1, "amplitudes"), plain(number)), modes=array()), field=dict(values=array(None, False)), reorder=dict(values=array(), first=whole(0)), measure=dict(X=array(3)),
+FEMESH = dict(deformed=dict(U=displacements, scale=plain(number), steps=whole(1)), imperfection=dict(amplitude=either(several(plain(number), 1, "amplitudes"), plain(number)), modes=array()), field=dict(values=array(None, False)), reorder=dict(values=array(), first=whole(0)), measure=dict(X=array(3)), normals_at=dict(X=array(3)), sizes=dict(X=array(3), dX=array()),
               quality=dict(X=array(3)), vjp=dict(dJdX=array(3)), sensitivity=dict(name=name))
 ASSEMBLY = dict(add=dict(part=part, name=tag, at=point, angle=number, axis=point), clearance=dict(minimum=plain(not_negative)), exploded=dict(gap=plain(not_negative)), project=dict(direction=named, up=direction, perspective=positive, origin=point, seams=flag),
                 align=dict(offset=number), angle=dict(value=number), distance=dict(value=number), mate=dict(gap=number))
@@ -406,7 +406,12 @@ STRUCTURAL = dict(rib_spar_grid=dict(wing=content, ribs=_planes, spars=_planes),
                   nodal_loads=dict(mesh=mesh, pressure=load(1), force=load(3), lumped=flag, derivatives=flag), section_properties=dict(shape=content, nu=plain(number), size=plain(positive), tol=plain(positive), warping=flag, normal=direction),
                   stiffened_panel=dict(model=lambda x, what: _model(x, what), length=positive, width=positive, skin=positive, stiffeners=either(numbers, whole(1)), runout=numbers))
 PARTS = dict(shell_model=dict(solid=content, max_thickness=plain(positive), gap=plain(not_negative)))
-MESHES = dict(swept_parts=dict(shape=content))
+def mapping(x, what):
+    if not isinstance(x, dict):
+        raise TypeError(f"{what}: a dictionary is needed, not {_kind(x)}")
+
+
+MESHES = dict(swept_parts=dict(shape=content), from_arrays=dict(nodes=array(3), cells=mapping, sets=mapping))
 
 
 def _wall(x, what):

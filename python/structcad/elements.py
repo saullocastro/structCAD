@@ -143,6 +143,7 @@ def measure(X, cells):
     See Also
     --------
     quality
+    sizes : Element by element.
 
     Notes
     -----
@@ -174,6 +175,81 @@ def measure(X, cells):
         p, w = _rule(k.rstrip("0123456789"))
         t += float((_jac(k, X, c, p) * w).sum())
     return t
+
+
+def _slope(J):
+    """Derivative of the determinant, area or length with respect to the entries of the Jacobian matrices, shape (..., 3, d) as they have."""
+    if J.shape[-1] == 3:
+        return np.stack([np.cross(J[..., 1], J[..., 2]), np.cross(J[..., 2], J[..., 0]), np.cross(J[..., 0], J[..., 1])], -1)
+    if J.shape[-1] == 2:
+        n = np.cross(J[..., 0], J[..., 1])
+        n = n / np.linalg.norm(n, axis=-1)[..., None]
+        return np.stack([np.cross(J[..., 1], n), np.cross(n, J[..., 0])], -1)
+    return J / np.linalg.norm(J, axis=-2)[..., None, :]
+
+
+def sizes(X, cells, dX=None):
+    r"""Length, area or volume of every finite element, also of quadratic ones.
+
+    Parameters
+    ----------
+    X : numpy.ndarray
+        Node coordinates, shape (n_nodes, 3).
+    cells : dict
+        Elements ``{type: connectivity}``.
+    dX : numpy.ndarray, optional
+        Derivatives of the coordinates, shape (n_nodes, 3, n_params), e.g. from :meth:`structcad.mesh.FEMesh.jacobian`.
+
+    Returns
+    -------
+    dict
+        ``{type: sizes}``, arrays of shape (n_elements,) in the order of the connectivity. Inverted solid elements have a negative volume.
+    dict
+        Only with `dX`: ``{type: derivatives}``, arrays of shape (n_elements, n_params).
+
+    Raises
+    ------
+    ValueError
+        If `dX` does not have three derivatives for every node.
+
+    See Also
+    --------
+    measure : Their sum.
+    structcad.mesh.FEMesh.sizes : The same for a mesh.
+    structcad.deformed.measure_gradient : Derivative of the sum with respect to the nodes.
+
+    Notes
+    -----
+    The size of the element :math:`e` is the Gauss sum of :func:`measure`, and its derivative
+
+    .. math::
+
+        \frac{\partial V_e}{\partial p} = \sum_g w_g \sum_{a,k} \frac{\partial |J|}{\partial J_k} \cdot \frac{\partial X_a}{\partial p} \, \frac{\partial N_a}{\partial \xi_k}
+
+    is the exact derivative of this sum. A surface or line element of the size zero has no derivative: it is nan.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from structcad.elements import sizes
+    >>> X = np.array([[0., 0, 0], [2, 0, 0], [2, 1, 0], [0, 1, 0], [3, 0, 0]])
+    >>> sizes(X, {"tri3": np.array([[1, 4, 2]]), "quad4": np.array([[0, 1, 2, 3]])})["quad4"].round(9).tolist()
+    [2.0]
+    """
+    if dX is not None:
+        dX = np.asarray(dX, float)
+        if dX.ndim != 3 or dX.shape[:2] != (len(X), 3):
+            raise ValueError(f"sizes: dX must have the shape ({len(X)}, 3, n_params), not {dX.shape}")
+    S, D = {}, {}
+    for k, c in cells.items():
+        p, w = _rule(k.rstrip("0123456789"))
+        S[k] = _jac(k, X, c, p) @ w
+        if dX is not None:
+            dN = _dN(k, p)
+            with np.errstate(invalid="ignore", divide="ignore"):
+                g = np.einsum("q,eqik,qak->eai", w, _slope(np.einsum("qak,eai->eqik", dN, X[c])), dN)
+            D[k] = np.stack([np.einsum("eai,eai->e", g, dX[c, :, j]) for j in range(dX.shape[2])], -1) if dX.shape[2] else np.zeros((len(c), 0))
+    return S if dX is None else (S, D)
 
 
 def _signs(X, c, N, T, normals, faces):

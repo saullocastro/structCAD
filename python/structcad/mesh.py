@@ -6,6 +6,8 @@ this motion are available as a matrix (:meth:`FEMesh.jacobian`) or as an adjoint
 """
 import functools
 import operator
+import os
+import sys
 import warnings
 import weakref
 import numpy as np
@@ -1012,6 +1014,8 @@ class FEMesh:
     2.0 3.0
     """
 
+    _sets = None                                                       # named sets of a mesh without a shape
+
     def __init__(self, shape, mesh, element):
         self.shape, self.model, self._m, self.element = shape, shape.model, mesh, element
         self.nodes = mesh.nodes
@@ -1177,7 +1181,7 @@ class FEMesh:
         return int(n)
 
     def __repr__(self):
-        return f"<FEMesh {len(self.nodes)} nodes, " + ", ".join(f"{len(c)} {k}" for k, c in self.cells.items()) + ">"
+        return f"<{'FEMesh' if self._sets is None else 'ArrayMesh'} {len(self.nodes)} nodes, " + ", ".join(f"{len(c)} {k}" for k, c in self.cells.items()) + ">"
 
     @staticmethod
     def _name(dim, a):
@@ -1249,12 +1253,12 @@ class FEMesh:
         return self._group(1, self._e.values())
 
     def cells_of(self, entity):
-        """Elements on one face or edge, e.g. for loads.
+        """Elements on a part of the shape, e.g. for loads.
 
         Parameters
         ----------
-        entity : Face or Edge
-            Face or edge of the meshed shape.
+        entity : Face, Edge, Shape or str
+            Part of the meshed shape: a face, an edge, a solid or a tag, as in :meth:`rows_of`.
 
         Returns
         -------
@@ -1264,12 +1268,181 @@ class FEMesh:
         See Also
         --------
         nodes_of
+        rows_of : Their numbers instead of their nodes.
         """
-        from .api import Edge
-        i = _on(self.shape, type(entity), entity)
-        if isinstance(entity, Edge):
-            return self._group(1, [self._e[i]])
-        return self._group(2, [d[i] for d in (self._t, self._q) if i in d])
+        from .api import Edge, Face
+        if isinstance(entity, (Edge, Face)):
+            i = _on(self.shape, type(entity), entity)
+            if isinstance(entity, Edge):
+                return self._group(1, [self._e[i]])
+            return self._group(2, [d[i] for d in (self._t, self._q) if i in d])
+        rows = self.rows_of(entity)
+        every = {**self.line_cells, **self.surface_cells, **self.solid_cells}
+        return {k: every[k][r] for k, r in rows.items()}
+
+    @functools.cached_property
+    def _places(self):
+        """For edges, faces and solids: ``{number: [(type, first row, end)]}``, the rows of their elements in line_cells, surface_cells and solid_cells."""
+        out = []
+        for dim, blocks in ((1, self._e.items()), (2, [q for d in (self._t, self._q) for q in d.items()]), (3, [(i, c) for i, v in enumerate(self._v) for c in v])):
+            end, own = {}, {}
+            for i, c in blocks:
+                k = self._name(dim, c)
+                a = end.get(k, 0)
+                end[k] = a + len(c)
+                own.setdefault(i, []).append((k, a, end[k]))
+            out.append(own)
+        return out
+
+    def _solids_of(self, entity):
+        """Numbers of the solids of a shape among those of the mesh."""
+        faces = lambda b, i: sorted(f for shell in b.shells(i) for f, _ in shell)
+        if entity.model is not self.model:
+            raise ValueError(f"{entity!r} belongs to another model")
+        mine, b = [faces(self.shape._b, i) for i in range(self.shape._b.n_solids)], entity._b
+        if not b.n_solids:
+            raise ValueError(f"a solid is needed, not {entity!r}: for sheets and wires give a face, an edge or a tag")
+        for i in range(b.n_solids):
+            if faces(b, i) not in mine:
+                raise ValueError(f"{entity!r} is no solid of the meshed shape, which has {len(mine)}: take it from mesh.shape.solids")
+        return [mine.index(faces(b, i)) for i in range(b.n_solids)]
+
+    def rows_of(self, entity):
+        """Which elements belong to a part of the shape, as rows of the arrays of elements.
+
+        See :doc:`/guide/08_meshing`.
+
+        Parameters
+        ----------
+        entity : Face, Edge, Shape or str
+            A face or an edge of the meshed shape; one of its solids, from ``mesh.shape.solids``; or a name: ``"part:0"``, ``"part:1"``, ... for the solids by their place,
+            a tag of faces, or several as in :meth:`~structcad.Shape.faces_with`, and if no face has the tag, a tag of edges.
+
+        Returns
+        -------
+        dict
+            ``{type: rows}``, ascending. They count in :attr:`line_cells` for an edge, in :attr:`surface_cells` for faces and in :attr:`solid_cells` for solids. In the mesh of
+            a sheet the rows of a face are therefore rows of :attr:`cells`, the elements of the highest dimension.
+
+        Raises
+        ------
+        KeyError
+            If nothing has the tag.
+        ValueError
+            If the entity does not belong to the meshed shape.
+
+        See Also
+        --------
+        cells_of : The elements themselves.
+        nodes_of
+        structcad.structural.mesh_sets : All tags at once.
+        structcad.io.numbering : Numbers of the elements in a file.
+
+        Notes
+        -----
+        Every element belongs to one edge, one face or one solid. A result for each element, such as :meth:`sizes`, is taken apart with these rows.
+
+        Examples
+        --------
+        The area of one of two joined sheets, from the elements:
+
+        >>> import structcad as sc
+        >>> m = sc.Model()
+        >>> tee = m.rect(4, 2).tag("skin").fragment(m.rect(4, 1, origin=(0, 1, 0), normal=(0, -1, 0)).tag("web"))
+        >>> mesh = tee.mesh(1.0, element="quad")
+        >>> area = mesh.sizes()
+        >>> round(float(sum(area[k][r].sum() for k, r in mesh.rows_of("web").items())), 9)
+        4.0
+        """
+        from .api import Edge, Face, Shape
+        if isinstance(entity, str):
+            solids = {f"part:{i}": i for i in range(self.shape._b.n_solids)}
+            if entity in solids:
+                dim, own = 3, [solids[entity]]
+            else:
+                E = self.shape.faces_with(entity)
+                dim, own = 2 if E else 1, [e.index for e in E or self.shape.edges_with(entity)]
+                if not own:
+                    raise KeyError(f"no face or edge has the tag {entity!r}" + (f"; the solids are 'part:0' to 'part:{len(solids) - 1}'" if solids else ""))
+        elif isinstance(entity, Shape):
+            dim, own = 3, self._solids_of(entity)
+        elif isinstance(entity, (Edge, Face)):
+            dim, own = 1 if isinstance(entity, Edge) else 2, [_on(self.shape, type(entity), entity)]
+        else:
+            raise TypeError(f"rows_of(): a Face, an Edge, a solid or a tag is needed, not {type(entity).__name__}")
+        out = {}
+        for i in own:
+            for k, a, b in self._places[dim - 1].get(i, ()):
+                out.setdefault(k, []).append(np.arange(a, b))
+        return {k: np.sort(np.concatenate(r)) for k, r in out.items()}
+
+    def normals_at(self, face, X=None, **params):
+        r"""Unit normals of the exact surface of a face next to points, and the distances of the points from it.
+
+        See :doc:`/guide/08_meshing`.
+
+        Parameters
+        ----------
+        face : Face
+            Face of the meshed shape.
+        X : array_like, optional
+            Points, shape (n, 3). By default the nodes on the face, in the order of ``nodes_of(face)``.
+        **params
+            Parameter values of the surface, as in :meth:`morph`. By default those of the mesh.
+
+        Returns
+        -------
+        normals : numpy.ndarray
+            Shape (n, 3). They have the direction of :attr:`structcad.api.Face.normal`: for a face from ``mesh.shape.faces`` out of the solid, for a sheet that of the chart,
+            which is also the direction in which the nodes of its elements run around. Zero where the surface has no normal, as at the tip of a cone.
+        distances : numpy.ndarray
+            Distance of every point from the surface, not negative, shape (n,).
+
+        Raises
+        ------
+        KeyError
+            If a parameter is unknown.
+        ValueError
+            If the face does not belong to the meshed shape.
+
+        See Also
+        --------
+        structcad.api.Shape.stations : Points along an edge with normals as expressions, which have derivatives.
+        structcad.api.Shape.distances : Distances from the faces with their borders, with derivatives.
+
+        Notes
+        -----
+        The point :math:`S(u, v)` of the surface with :math:`(x - S) \cdot S_u = (x - S) \cdot S_v = 0` is found by Newton's method, and the normal is that of
+        :math:`S_u \times S_v` there. The surface is asked without its borders: a plane has no end, so a point beside the face can have the distance zero.
+        A list of points that follow each other closely is the fastest, as each search begins at the last result.
+
+        Examples
+        --------
+        Nodes of a cylinder of the radius 2, and a point 0.5 outside of it:
+
+        >>> import numpy as np
+        >>> import structcad as sc
+        >>> m = sc.Model(r=2.0)
+        >>> mesh = m.circle(m["r"]).extrude(3).mesh(0.5)
+        >>> f = mesh.shape.faces[0]
+        >>> n, d = mesh.normals_at(f)
+        >>> x = mesh.nodes[mesh.nodes_of(f)] * (1, 1, 0)
+        >>> bool(np.allclose(abs((n * x).sum(1)), 2)), bool(d.max() < 1e-12)
+        (True, True)
+        >>> print(mesh.normals_at(f, [(0, 2.5, 1)])[1].round(9), mesh.normals_at(f, [(0, 2.5, 1)], r=2.25)[1].round(9))
+        [0.5] [0.25]
+        """
+        from .api import Face
+        if not isinstance(face, Face):
+            raise TypeError(f"normals_at(): face: a Face is needed, not {type(face).__name__}; those with a tag are mesh.shape.faces_with(tag)")
+        i, p = _on(self.shape, Face, face), self._pv(params)
+        if X is None:
+            X = (self._m.morph(p) if params else self.nodes)[self.nodes_of(face)]
+        X = np.asarray(X, float)
+        if X.ndim != 2:
+            raise ValueError(f"normals_at(): X: points of the shape (n, 3) are needed, not {X.shape}")
+        n, d = self._m.normals(i, X, p)
+        return (n if face._side > 0 else 0.0 - n), d
 
     @property
     def periodic(self):
@@ -1813,6 +1986,7 @@ class FEMesh:
 
         See Also
         --------
+        sizes : Element by element.
         structcad.elements.measure : The integration.
 
         Examples
@@ -1823,6 +1997,50 @@ class FEMesh:
         """
         from .elements import measure
         return measure(self._at(X), self.cells)
+
+    def sizes(self, X=None, dX=None):
+        """Length, area or volume of every element, also of quadratic ones.
+
+        See :doc:`/guide/08_meshing`.
+
+        Parameters
+        ----------
+        X : numpy.ndarray, optional
+            Node coordinates, e.g. from :meth:`morph`. By default the initial ones.
+        dX : numpy.ndarray, optional
+            Derivatives of the coordinates, shape (n_nodes, 3, n_params), from :meth:`jacobian`.
+
+        Returns
+        -------
+        dict
+            ``{type: sizes}`` in the order of :attr:`cells`.
+        dict
+            Only with `dX`: ``{type: derivatives}``, shape (n_elements, n_params).
+
+        Raises
+        ------
+        ValueError
+            If ``X`` or ``dX`` does not fit to ``nodes``.
+
+        See Also
+        --------
+        structcad.elements.sizes : The integration, also for ``mesh.surface_cells`` of a solid.
+        measure : Their sum.
+        rows_of : Which of them belong to a face, a solid or a tag.
+
+        Examples
+        --------
+        Three bars of the length L / 3:
+
+        >>> import structcad as sc
+        >>> m = sc.Model(L=6.0)
+        >>> mesh = m.line((0, 0, 0), (m["L"], 0, 0)).mesh(2.0)
+        >>> s, ds = mesh.sizes(dX=mesh.jacobian())
+        >>> s["line2"].round(9).tolist(), ds["line2"][:, 0].round(9).tolist()
+        ([2.0, 2.0, 2.0], [0.333333333, 0.333333333, 0.333333333])
+        """
+        from .elements import sizes
+        return sizes(self._at(X), self.cells, dX)
 
     def quality(self, X=None, **params):
         """Quality of the elements.
@@ -1946,6 +2164,250 @@ class FEMesh:
         """
         from .view import show_mesh
         return show_mesh(self, **kw)
+
+
+def _asked(name):
+    """The public function that the user called, for a message: the outermost one of this package, or else `name`."""
+    here, f = os.path.dirname(os.path.abspath(__file__)) + os.sep, sys._getframe(2)
+    while f is not None and os.path.abspath(f.f_code.co_filename).startswith(here):
+        if not f.f_code.co_name.startswith(("_", "<")) and not f.f_code.co_filename.endswith("arguments.py"):
+            name = f.f_code.co_name
+        f = f.f_back
+    return name
+
+
+def _needs_shape(name):
+    def get(self):
+        raise ValueError(f"{_asked(name)}: this mesh was made by from_arrays() and has no shape, which is needed here")
+    return property(get, doc="Refused: there is no shape.")
+
+
+class ArrayMesh(FEMesh):
+    """Mesh of nodes, elements and named sets without a shape, made by :func:`from_arrays`.
+
+    See :doc:`/guide/08_meshing`.
+
+    Parameters
+    ----------
+    nodes, cells, sets
+        See :func:`from_arrays`.
+
+    Attributes
+    ----------
+    nodes : numpy.ndarray
+        Coordinates, shape (n_nodes, 3).
+    names : list
+        Empty: there are no parameters.
+
+    See Also
+    --------
+    from_arrays, FEMesh
+
+    Notes
+    -----
+    What works, with the names of the sets in the place of tags: :attr:`cells` and its parts by dimension, :meth:`nodes_of`, :meth:`cells_of`, :meth:`rows_of`, :meth:`sizes`, :meth:`measure`,
+    :meth:`quality`, :attr:`numbers`, :meth:`reorder`, :meth:`imperfection`, :meth:`export` to ``.inp``, ``.bdf``, ``.vtk`` and ``.msh``, :func:`structcad.io.numbering` and
+    :func:`structcad.structural.mesh_sets`. As for every mesh, a file holds the elements of the highest dimension (``.msh``: all) and their nodes; sets keep what is left of them there.
+
+    All else needs the shape, its surfaces or its parameters, and is refused with a ValueError that names the function: :meth:`morph`, :meth:`jacobian` and the other derivatives,
+    :meth:`normals_at`, :attr:`report`, :attr:`periodic`, :meth:`field`, :meth:`deformed`, :meth:`show`, and functions of other modules such as :func:`structcad.structural.nodal_loads`.
+    """
+
+    def __init__(self, nodes, cells, sets=None):
+        X = np.array(nodes, float)
+        if X.ndim != 2 or X.shape[1] != 3 or not np.isfinite(X).all():
+            raise ValueError(f"from_arrays(): nodes: finite coordinates of the shape (n, 3) are needed" + (f", not {X.shape}" if X.ndim != 2 or X.shape[1] != 3 else f"; the node {np.flatnonzero(~np.isfinite(X).all(1))[0]} has others"))
+        self.nodes, self.names, self.p, self._ranges, self._moved, self._cells = X, [], np.zeros(0), (None, {}), {}, ({}, {}, {})
+        for k, c in cells.items():
+            if k not in _PER:
+                raise ValueError(f"from_arrays(): cells: unknown type of element {k!r}; there are {', '.join(_PER)}")
+            c = np.array(c)
+            if c.ndim != 2 or c.shape[1] != _PER[k] or c.dtype.kind not in "iu":
+                raise ValueError(f"from_arrays(): cells: {k!r} needs whole numbers of the shape (n, {_PER[k]}), not {c.dtype} {c.shape}")
+            if c.size and not 0 <= c.min() <= c.max() < len(X):
+                raise ValueError(f"from_arrays(): cells: {k!r} has the node {c.min() if c.min() < 0 else c.max()}, but the {len(X)} nodes are numbered from 0 to {len(X) - 1}")
+            if len(c):
+                self._cells[{"l": 0, "t": 1, "q": 1}.get(k[0], 2) if k[:3] != "tet" else 2][k] = c.astype(int)
+        if not any(self._cells):
+            raise ValueError("from_arrays(): cells: at least one element is needed")
+        self.element, self._sets, every = "/".join(self.cells), {}, {k: c for d in self._cells for k, c in d.items()}
+        for name, s in (sets or {}).items():
+            if not isinstance(name, str) or not name:
+                raise TypeError(f"from_arrays(): sets: the name of a set is a text that is not empty, not {name!r}")
+            if not isinstance(s, dict):
+                s = {"nodes": s}
+            elif not set(s) & {"nodes", "elements"}:
+                s = {"elements": s}
+            if bad := set(s) - {"nodes", "elements", "dim"}:
+                raise ValueError(f"from_arrays(): the set {name!r} has the unknown entries {', '.join(sorted(map(str, bad)))}: 'nodes' and 'elements' are possible, or types of elements alone")
+            rows = {}
+            for k, r in s.get("elements", {}).items():
+                if k not in every:
+                    raise ValueError(f"from_arrays(): the set {name!r} has elements {k!r}, but the mesh has {', '.join(every)}")
+                if len(np.ravel(r)):
+                    rows[k] = _numbers(r, len(every[k]), f"the set {name!r}: {k}")
+            if len(dims := {i + 1 for i, d in enumerate(self._cells) for k in rows if k in d}) > 1:
+                raise ValueError(f"from_arrays(): the set {name!r} has elements of several dimensions, {', '.join(rows)}: make one set for each")
+            n = s.get("nodes")
+            n = _numbers(n, len(X), f"the set {name!r}: nodes") if n is not None else np.unique(np.concatenate([every[k][r].ravel() for k, r in rows.items()])) if rows else np.zeros(0, int)
+            self._sets[name] = {"dim": dims.pop() if dims else 0, "nodes": n, "elements": rows}
+
+    _m, _e, _t, _q, _v, _places, shape, model = (_needs_shape(k) for k in ("_m", "_e", "_t", "_q", "_v", "_places", "shape", "model"))
+    solid_cells = property(lambda self: dict(self._cells[2]), doc=FEMesh.solid_cells.__doc__)
+    surface_cells = property(lambda self: dict(self._cells[1]), doc="""Elements of surfaces that were given; see :attr:`FEMesh.surface_cells`.
+
+        Returns
+        -------
+        dict
+            ``{type: connectivity}``.
+        """)
+    line_cells = property(lambda self: dict(self._cells[0]), doc="""Elements of lines that were given; see :attr:`FEMesh.line_cells`.
+
+        Returns
+        -------
+        dict
+            ``{type: connectivity}``.
+        """)
+
+    def _set(self, name):
+        if not isinstance(name, str):
+            raise TypeError(f"{_asked('sets')}(): this mesh has no shape: the name of a set is needed, not {type(name).__name__}")
+        if name not in self._sets:
+            raise KeyError(f"no set has the name {name!r}; there are {', '.join(map(repr, self._sets)) or 'none'}")
+        return self._sets[name]
+
+    def nodes_of(self, entity):
+        """Nodes of a set.
+
+        Parameters
+        ----------
+        entity : str
+            Name of the set.
+
+        Returns
+        -------
+        numpy.ndarray
+            Sorted node indices.
+
+        Raises
+        ------
+        KeyError
+            If there is no such set.
+        """
+        return self._set(entity)["nodes"].copy()
+
+    def rows_of(self, entity):
+        """Elements of a set, as rows of the arrays of elements.
+
+        Parameters
+        ----------
+        entity : str
+            Name of the set.
+
+        Returns
+        -------
+        dict
+            ``{type: rows}`` as in :meth:`FEMesh.rows_of`; empty for a set of nodes.
+
+        Raises
+        ------
+        KeyError
+            If there is no such set.
+        """
+        return {k: r.copy() for k, r in self._set(entity)["elements"].items()}
+
+    def quality(self, X=None):
+        """Quality of the elements.
+
+        Parameters
+        ----------
+        X : numpy.ndarray, optional
+            Node coordinates. By default the initial ones.
+
+        Returns
+        -------
+        dict
+            ``{type: results}``, see :func:`structcad.elements.quality`. Without the exact normals of a shape, elements of surfaces that are folded over are not counted as inverted.
+        """
+        from .elements import quality
+        return quality(self._at(X), self.cells)
+
+    def field(self, values, dvalues=None):
+        """Refused: a field needs the shape."""
+        raise ValueError("field: this mesh was made by from_arrays() and has no shape, which is needed here")
+
+    def deformed(self, U, scale=1.0, dU=None, inner=None, steps=1):
+        """Refused: the deformed mesh follows a shape. Move the nodes instead: ``from_arrays(mesh.nodes + U, mesh.cells)``."""
+        raise ValueError("deformed: this mesh was made by from_arrays() and has no shape, which is needed here; for moved nodes use from_arrays(mesh.nodes + U, mesh.cells, sets)")
+
+
+def _numbers(x, n, what):
+    """Sorted numbers from 0 to n - 1, each once."""
+    x = np.ravel(np.asarray(x))
+    if x.size and (x.dtype.kind not in "iu" or not 0 <= x.min() <= x.max() < n):
+        raise ValueError(f"from_arrays(): {what}: whole numbers from 0 to {n - 1} are needed" + (f", not {x.dtype}" if x.dtype.kind not in "iu" else f", not {x.min() if x.min() < 0 else x.max()}"))
+    return np.unique(x.astype(int))
+
+
+def from_arrays(nodes, cells, sets=None):
+    """Make a mesh of nodes, elements and named sets, without a shape.
+
+    For meshes that come from somewhere else, such as a file of a solver or a program of your own, and have to be measured, checked or written here.
+
+    See :doc:`/guide/08_meshing`.
+
+    Parameters
+    ----------
+    nodes : array_like
+        Coordinates, shape (n_nodes, 3).
+    cells : dict
+        ``{type: connectivity}`` with the type names of :class:`FEMesh`, node indices from 0 and the node order of VTK and Abaqus; the middle node of a ``line3`` is the last one.
+        Elements of several dimensions are possible, as the faces of solids.
+    sets : dict, optional
+        ``{name: set}``. A set is an array of node indices; or ``{type: rows}``, the elements by their rows in `cells`, whose nodes belong to it too; or a dict with ``"nodes"`` and
+        ``"elements"``, as :func:`structcad.structural.mesh_sets` gives them.
+
+    Returns
+    -------
+    ArrayMesh
+        The mesh; its description says what works on it and what is refused.
+
+    Raises
+    ------
+    ValueError
+        If an array has the wrong shape, a type of element is unknown, or a number does not exist.
+    TypeError
+        If the name of a set is not a text.
+
+    See Also
+    --------
+    structcad.api.Shape.mesh : Mesh of a shape.
+    structcad.mesh_in.read_triangles : Triangles of a file, to make a shape of them.
+
+    Notes
+    -----
+    The arrays are copied and nothing is changed: nodes that lie at the same place stay apart. The elements are not looked at; :meth:`ArrayMesh.quality` does this.
+
+    Examples
+    --------
+    >>> from structcad.mesh import from_arrays
+    >>> mesh = from_arrays([(0, 0, 0), (2, 0, 0), (2, 1, 0), (0, 1, 0), (3, 0, 0)], {"quad4": [(0, 1, 2, 3)], "tri3": [(1, 4, 2)]},
+    ...                    sets={"skin": {"quad4": [0]}, "support": [0, 3]})
+    >>> mesh
+    <ArrayMesh 5 nodes, 1 quad4, 1 tri3>
+    >>> round(mesh.measure(), 9), mesh.nodes_of("skin").tolist()
+    (2.5, [0, 1, 2, 3])
+
+    The mesh of a shape as arrays, with its tags:
+
+    >>> import structcad as sc
+    >>> from structcad.structural import mesh_sets
+    >>> a = sc.Model().box(2, 1, 1).mesh(1.0, element="hex")
+    >>> b = from_arrays(a.nodes, {**a.solid_cells, **a.surface_cells}, {k: s for k, s in mesh_sets(a).items() if s["dim"] > 1})
+    >>> b.nodes_of("zmax").tolist() == a.nodes_of("zmax").tolist()
+    True
+    """
+    return ArrayMesh(nodes, cells, sets)
 
 
 from . import arguments as _arguments  # noqa: E402

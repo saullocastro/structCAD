@@ -1628,6 +1628,8 @@ def mesh_sets(mesh):
     >>> print(sorted(s)[:2], s["zmax"]["dim"], len(s["zmax"]["nodes"]) == len(mesh.nodes_of("zmax")))
     ['end', 'part:0'] 2 True
     """
+    if mesh._sets is not None:                                              # a mesh without a shape has its own
+        return {n: {**s, "nodes": s["nodes"].copy(), "elements": {k: r.copy() for k, r in s["elements"].items()}} for n, s in mesh._sets.items()}
     out = {}
 
     def collect(dim, blocks, names):

@@ -125,16 +125,7 @@ def measure_gradient(X, cells):
     X = np.asarray(X, float)
     G = np.zeros((len(X), 3))
     for c, _, dN, J, w in _gauss(X, cells):
-        d = J.shape[-1]
-        if d == 3:
-            C = np.stack([np.cross(J[..., 1], J[..., 2]), np.cross(J[..., 2], J[..., 0]), np.cross(J[..., 0], J[..., 1])], -1)
-        elif d == 2:
-            n = np.cross(J[..., 0], J[..., 1])
-            n = n / np.linalg.norm(n, axis=-1)[..., None]
-            C = np.stack([np.cross(J[..., 1], n), np.cross(n, J[..., 0])], -1)
-        else:
-            C = J / np.linalg.norm(J, axis=-2)[..., None, :]
-        np.add.at(G, c, np.einsum("q,eqik,qak->eai", w, C, dN))
+        np.add.at(G, c, np.einsum("q,eqik,qak->eai", w, _slope(J), dN))
     return G
 
 
