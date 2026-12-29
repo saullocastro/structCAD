@@ -34,7 +34,7 @@ class Near {
   int inside(const V3 &x, double tol) const;                 // 1 in, 0 on, -1 out of the solids; which of them: at
   mutable int at = -1;
   void sure(const V3 &x, const Foot &y, Pair &best) const; Pair nearest(const V3 &x, double limit = 1e300, double *low = nullptr);      // of a given point: b.x = x; low: proven lower bound
-  Pair closest_to(const V3 &x);                              // the same for a few points: from whole faces first
+  Pair closest_to(const V3 &x); bool tie = true;             // the same for a few points: from whole faces first; tie: another face may be as near, within the tolerance
   double ray(const V3 &x, const V3 &d, double tmin, Foot &q, double far = 1e300, bool any = false);// parameter of the first point of the boundary with tmin < t < far along x + t d, else far; any: of one such point
   double curvature(const Foot &q, const V3 &n) const;        // largest normal curvature towards the unit normal n
   std::vector<std::vector<Foot>> parts() const;              // some points of every connected part of the boundary, free sheets, wires and points

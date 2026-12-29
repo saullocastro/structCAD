@@ -1,7 +1,11 @@
 """Points inside or outside of solids, decided by formulas for the points closest to the boundary, where triangles cannot decide."""
+import sys
+from pathlib import Path
 import numpy as np
 import pytest
 import structcad as sc
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "verification" / "robust"))
+import tip_sides  # noqa: E402
 
 
 def box(x, a, b):
@@ -80,3 +84,38 @@ def test_foot_on_the_border_of_a_face():
         want = np.min([y[:, 0] - t, a - t - y[:, 0], y[:, 1] - t, b - t - y[:, 1], y[:, 2] - t, top], axis=0) > 0
         d = np.asarray(s.distances(y).value)
         assert ((d < 0) == want)[abs(d) > 1e-7].all()
+
+
+def test_beside_the_tip_of_a_cavity():
+    """The tip of a conical cavity is nearest, where no normal tells the side, and the outer wall is nearer than its triangles are to it: a ray through them gave the wrong side (rule.py 1701570)."""
+    m = sc.Model()
+    s = (m.cylinder(6, 22) + m.cone(3, 1, 19, origin=(4, -5, 3))).shell(1.3)
+    k, g = 2 / 19, np.random.default_rng(0)
+    tip = np.array([4, -5, 3 + (3 - 1.3 * np.hypot(1, k)) / k])
+    u = g.normal(size=(1500, 3))
+    x = tip + u / np.linalg.norm(u, axis=1)[:, None] * g.choice([1e-4, .1, .6, .68], 1500)[:, None]
+    x = np.concatenate([[(3.934, -5.553, 19.349)], x])
+    # in the wall unless in the cavity: the outer surface is 0.7 away
+    want = np.hypot(x[:, 0] - tip[0], x[:, 1] - tip[1]) > (tip[2] - x[:, 2]) * k
+    assert ([s.contains(tuple(p)) > 0 for p in x] == want).all() and ((np.asarray(s.distances(x).value) < 0) == want).all()
+    ball = m.sphere(.1, center=tuple(x[0]))                  # the same side decides in Booleans and distances of shapes
+    assert len((s - ball).faces) > len(s.faces) and (s & ball).volume == pytest.approx(ball.volume) and s.distance(ball).value == 0
+
+
+def test_beside_walls_that_touch_without_an_edge():
+    """Two cylinders of a cavity touch inside along a line where the body has no edge. Rounding tells which wall is the nearer one there, so the normal of the nearest face must not tell the side."""
+    m, wrong = sc.Model(), 0
+    for r, q, w in ((1.1, .7, .37), (1.3, .9, 1.23), (.9, .3, 2.71)):
+        n, a = np.array([np.cos(w), np.sin(w), 0]), np.array([0, 0, 1.])
+        s = m.cylinder(4, 8) - (m.cylinder(r, 4, origin=tuple(n * (3.5 - r) + 2 * a)) - m.cylinder(q, 9, origin=tuple(n * (3.5 - q))))
+        g = np.random.default_rng(1)
+        d = 10**g.uniform(-5, -1, 400) * g.choice([-1, 1], 400)
+        t = 10**g.uniform(-9, -4, 400)
+        x = n * (3.5 + d)[:, None] + a * g.uniform(2.5, 5.5, 400)[:, None] + np.cross(a, n) * t[:, None]      # wall outside, the rod in the cavity inside
+        assert (np.asarray(s.distances(x).value) < 0).all() and all(s.contains(tuple(p)) == 1 for p in x[:100])
+
+
+def test_random_bodies_with_sharp_places():
+    """A few of the bodies of verification/robust/tip_sides.py, where contains() or distances() had wrong sides."""
+    for seed in (268, 312, 315, 336, 342, 510, 10039, 10161, 10282, 10343, 10537):
+        assert tip_sides.sides(seed)[0] == "right"
