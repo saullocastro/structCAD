@@ -11,8 +11,9 @@
 <button type="button" id="share">Copy link</button><label id="results" hidden>Result <select></select></label>
 <a href="llms.html">For language models</a><a href="../web_viewer.html" id="help">Help</a></header>
 <main><section id="script" hidden aria-label="Script of the model"><p id="origin" hidden></p><textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Python script with the structCAD API"></textarea>
-<div><button type="button" id="run">Run</button><button type="button" id="stop" disabled>Stop</button><button type="button" id="save">Save script</button></div><p id="kernel">The first run loads the kernel (Python and structCAD in WebAssembly, <span id="size">about 17 MB</span>, less when compressed). It stays in the browser.</p><pre id="output" tabindex="0" aria-label="Output of the script"></pre></section>
+<div><button type="button" id="run">Run</button><button type="button" id="stop" disabled>Stop</button><button type="button" id="save">Save script</button></div><p id="kernel">The first run loads the kernel (Python and structCAD in WebAssembly, <span id="size">about 19 MB</span>, less when compressed). It stays in the browser.</p><pre id="output" role="region" tabindex="0" aria-label="Output of the script"></pre></section>
 <div id="view"><div id="welcome"><h2>Open a model</h2><p>Drop a file here, or choose one: <b>.scview</b>, <b>.step</b>, <b>.iges</b>, <b>.glb</b>, <b>.stl</b>, or a script <b>.py</b>.</p>
+<p>Nothing at hand? Try <button type="button" data-example="plate">a plate</button> <button type="button" data-example="hinge">an assembly</button> <button type="button" data-example="panel">stresses on a mesh</button></p>
 <p>The file stays on this computer: the page has no server, no cookies and no trackers. After the first visit it works without a network.</p>
 <p>Models are made with the <a href="../index.html">structCAD API</a> in Python. The script of a model can be read, changed and run here, by hand or by a language model.</p></div></div></main>
 <p id="news" role="status" hidden>A new version is ready. It is used when all pages of the viewer are closed and one is opened again.</p>

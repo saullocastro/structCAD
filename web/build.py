@@ -108,7 +108,7 @@ def page(out):
             if code is None:
                 code = []
             else:
-                body.append("<pre>" + html.escape("\n".join(code)) + "</pre>")
+                body.append("<pre tabindex=0>" + html.escape("\n".join(code)) + "</pre>")
                 code = None
         elif code is not None:
             code.append(l)

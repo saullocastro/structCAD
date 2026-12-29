@@ -3,7 +3,7 @@ Models in the browser
 
 `Open the viewer <app/index.html>`__. It shows structCAD models, STEP, IGES, glTF and STL files, and runs scripts of the API with their parameters as
 sliders. Nothing has to be installed. The page has no server behind it: files stay on the computer, there are no cookies and no trackers.
-After the first visit it works without a network. The kernel for scripts, STEP and IGES is loaded when it is needed for the first time, about 17 MB.
+After the first visit it works without a network. The kernel for scripts, STEP and IGES is loaded when it is needed for the first time, about 19 MB.
 
 The list *Example* has small parts to begin with, `a plate <app/index.html?example=plate>`__, `a bracket <app/index.html?example=bracket>`__, `an assembly <app/index.html?example=hinge>`__ and
 `stresses on a mesh <app/index.html?example=panel>`__, and the models of the :doc:`gallery`: `wing box <app/index.html?example=wing_box>`__, `fan blade <app/index.html?example=fan_blade>`__,
