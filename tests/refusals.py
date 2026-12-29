@@ -91,6 +91,8 @@ SHAPE = {                                                    # method: (shape, a
     "offset_wire": ("ring", lambda s: dict(distance=0.1), dict(distance="nonzero")),
     "fillet_corners": ("bend", lambda s: dict(radius=0.1), dict(radius="size")),
     "chamfer_corners": ("bend", lambda s: dict(length=0.1), dict(length="size")),
+    "between": ("curve", lambda s: dict(start=0.1, end=1.0), dict(start="number", end="number")),
+    "flip": ("sheet", lambda s: dict(faces=lambda f: True), dict(faces="select")),
     "trim": ("wire", lambda s: dict(start=0.1, end=0.1), dict(start="number+", end="number+")),
     "extend": ("wire", lambda s: dict(start=0.1, end=0.1), dict(start="number+", end="number+")),
     "fillet": ("box", lambda s: dict(radius=0.1), dict(radius="size")),

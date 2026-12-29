@@ -134,6 +134,11 @@ def length_or_point(x, what):
     (point if hasattr(x, "__len__") or hasattr(x, "__iter__") else value)(x, what)
 
 
+def _station_or_place(x, what):
+    if not hasattr(x, "binormal"):                                          # a structcad.stations.Station
+        length_or_point(x, what)
+
+
 def parting(x, what):
     """The neutral plane of a draft, or a parting surface."""
     from .api import Shape
@@ -320,6 +325,7 @@ SHAPE = dict(
     fill_hole=dict(continuity=whole(0), points=points()), free_form=dict(control=lambda x, what: _control(x, what), moves=lambda x, what: _moves(x, what)),
     fuse={"*": some, "into": whole(0), "seams": flag}, cut={"*": some, "seams": flag}, common={"*": some}, fragment={"*": some}, offset_wire=dict(distance=number, normal=direction), fillet_corners=dict(radius=positive),
     chamfer_corners=dict(length=positive, length2=positive), fillet=dict(radius=blend, between=several(point, 2, "points"), chain_angle=angle), chamfer=dict(length=lengths, length2=positive, angle=positive, chain_angle=angle),
+    between=dict(start=_station_or_place, end=_station_or_place),
     trim=dict(start=either(lambda x, what: None, lambda x, what: _end(x, what)), end=either(lambda x, what: None, lambda x, what: _end(x, what))),
     extend=dict(natural=flag, start=either(lambda x, what: None, lambda x, what: _end(x, what)), end=either(lambda x, what: None, lambda x, what: _end(x, what))),
     draft=dict(angle=number, neutral_plane=parting, direction=direction, other=number), section=dict(plane=plane),
