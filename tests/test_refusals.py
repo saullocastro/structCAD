@@ -10,7 +10,7 @@ ALLOWED = {*(("Model", f, i, "empty") for f in ("fuse", "fragment", "collect") f
            ("Shape", "control_points", "counts", "one")}                 # one control point in a direction is a constant
 FILES = {"read_step", "read_iges", "read_stl", "read_obj", "read_gltf", "from_triangles", "export"}       # the path is checked by the reader: test_import.py and others
 READ = {"names", "values", "area", "bbox", "centroid", "crossings", "degenerate_parameters", "dim", "edges", "faces", "free_form", "inertia", "length", "loops", "solids", "vertices", "volume"}     # no arguments, or only a flag
-OTHER = {"fill_hole": "test_fill.py", "fit": "test_fit.py", "min_thickness": "test_distance.py", "outline": "test_drawing.py", "show": "opens a window", "unify": "test_unify.py"}     # refusals tested there
+OTHER = {"carry": "test_public_calls.py", "fill_hole": "test_fill.py", "fit": "test_fit.py", "min_thickness": "test_distance.py", "outline": "test_drawing.py", "show": "opens a window", "unify": "test_unify.py"}     # refusals tested there
 
 
 @pytest.fixture(scope="module")

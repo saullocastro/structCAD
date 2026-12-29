@@ -861,6 +861,9 @@ def _slanted_tube(m):
 
 
 C.update({
+    "between-stations": (lambda m: (lambda w, s: w.between(s[6], s[1]))(m.ellipse(m["a"], m["b"]), m.ellipse(m["a"], m["b"]).stations(8)), dict(a=3., b=2.)),
+    "between-joints": (lambda m: (lambda w: w.between(m["a"], m["a"] + m["b"] + .5).extrude((0, 0, m["a"])).flip())(m.polyline([(0, 0, 0), (m["a"], 0, 0), (m["a"], m["b"], 0), (0, m["b"] + 1, 0)])), dict(a=3., b=2.)),
+    "wire-offset-left": (lambda m: m.ellipse(m["a"], 1).trim(end=m.line((0, 0, 0), (0, 3, 0))).offset_wire(m["d"] - .3).extrude((0, 0, 1)), dict(a=1.5, d=.1)),
     "stations-ellipse": (lambda m: _rib_section(m).repeat(at=m.ellipse(m["a"], m["b"]).stations(7)), dict(a=3., b=2., h=.3)),
     "stations-between-points": (lambda m: _rib_section(m).repeat(at=m.ellipse(m["a"], 2).stations(5, start=(0, 2, 0), end=(0, -2, 0), side="inside")[1:-1]), dict(a=3., h=.3)),
     "stations-spline": (lambda m: _rib_section(m).repeat(at=m.spline([(0, 0, 0), (1, m["b"], 0), (2, 0, 1), (4, 1, 0)]).stations([.2, .45, .9], up=(0, 0, 1))), dict(b=1., h=.3)),

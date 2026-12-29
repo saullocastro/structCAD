@@ -16,10 +16,11 @@ struct Hit { int a, b; double s, t; int v = -1; };
 struct Degenerate2 : std::invalid_argument { using std::invalid_argument::invalid_argument; };
 
 struct Plane2 {
-  Model &m; std::vector<HE> he; bool closed = false; std::vector<Arclen> arc; E3 n; V3 N, e1, e2; double size = 0;
+  Model &m; std::vector<HE> he; bool closed = false, turned = false; std::vector<Arclen> arc; E3 n; V3 N, e1, e2; double size = 0;
   explicit Plane2(Model &m_) : m(m_) {}
   std::string where(const V3 &x) const { char t[96]; std::snprintf(t, sizeof t, "(%.6g, %.6g, %.6g)", x.x, x.y, x.z); return t; }
   double cr(const V3 &a, const V3 &b) const { return dot(cross(a, b), N); }
+  static std::string num(double x) { char t[32]; std::snprintf(t, sizeof t, "%.6g", x); return t; }
   int count() const { return (int)he.size(); }
 
   // with: another wire in the same plane, or null; any: a straight wire needs no particular plane; space: neither does any other wire, only its ends are asked for
@@ -124,8 +125,8 @@ struct Plane2 {
     for (int i = 0; i < ne; i++) if (point(i)) z.insert((int)h.size() - 1); else { h.push_back(he[i]); a.push_back(arc[i]); }
     if ((int)h.size() == ne) return; if (h.empty() || (closed && h.size() < 2)) throw std::invalid_argument("nothing is left of the wire at this distance"); const int last = (int)h.size() - 1; if (closed) { if (z.erase(-1)) z.insert(last); } else { z.erase(-1); z.erase(last); } he.swap(h); arc.swap(a); shut.swap(z); }
 
-  std::vector<std::vector<int>> offset(const Expr &dist, int joint) {      // joint 0 round, 1 sharp, 2 natural; result: chains of edges
-    Expr d = dist; if (closed) { if (area() < 0) reverse(); } else if (d.c < 0) { reverse(); d = -d; } if (std::fabs(d.c) < 1e-9 * size) throw std::invalid_argument("the distance is zero"); simple(); without_points(d); const int ne = count(), nj = closed ? ne : ne - 1; const double tol = 1e-9 * size;
+  std::vector<std::vector<int>> offset(const Expr &dist, int joint) {      // joint 0 round, 1 sharp, 2 natural; result: chains of edges in the direction of the wire
+    Expr d = dist; turned = closed ? area() < 0 : d.c < 0; if (turned) reverse(); if (!closed && turned) d = -d; if (std::fabs(d.c) < 1e-9 * size) throw std::invalid_argument("the distance is zero"); simple(); without_points(d); const int ne = count(), nj = closed ? ne : ne - 1; const double tol = 1e-9 * size;
     std::vector<Moved> M; for (int i = 0; i < ne; i++) M.push_back(moved(i, d));
     enum { Smooth, Gap, Overlap }; std::vector<int> kind(ne, Smooth); std::vector<std::pair<E3, E3>> par; std::vector<int> at; for (int i = 0; i < nj; i++) { const int j = (i + 1) % ne; const V3 a = val(M[i].T1), b = val(M[j].T0); const double s = cr(a, b); if (norm(a - b) < 1e-7) { par.push_back({M[i].T1, M[j].T0}); at.push_back(j); continue; } if (std::fabs(s) < 1e-7) throw std::invalid_argument("the wire turns back on itself at " + where(val(arc[j].A))); kind[i] = s * d.c > 0 ? Gap : Overlap; }
     int bad = 0; const int q = parting(m, par, bad); if (q >= 0) throw std::invalid_argument("the wire is smooth at " + where(val(arc[at[q]].A)) + " only for the current value of parameter " + m.g.names[bad] + ": any change opens a corner");
@@ -159,14 +160,24 @@ struct Plane2 {
     std::vector<std::vector<std::array<double, 3>>> on(nc);      // along a piece: place, change of the winding number, crossing
     for (size_t k = 0; k < H.size(); k++) { const Hit &h = H[k]; const double s = cr(C[h.b].d(h.t), C[h.a].d(h.s)) > 0 ? 1 : -1; on[h.a].push_back({h.s, s, (double)k}); on[h.b].push_back({h.t, -s, (double)k}); } for (auto &q : on) std::sort(q.begin(), q.end());
     struct Part { int p; double a, b; int va, vb, w; }; std::vector<Part> part; int w = 0; for (int i = 0; i < nc; i++) { double a = 0; int va = -1; for (auto &q : on[i]) { part.push_back({i, a, q[0], va, (int)q[2], w}); w += (int)q[1]; a = q[0]; va = (int)q[2]; } part.push_back({i, a, 1, va, -1, w}); } if (w != 0) throw std::invalid_argument("the crossings of the moved edges could not be resolved near a point of contact; change the distance slightly");
-    // number of turns at the places of the chain that are farthest out: 1 on the left if it turns left there, else 0
-    std::vector<std::array<double, 2>> ring; std::vector<V3> rp; for (int i = 0; i < nc; i++) for (size_t k = 0; k + 1 < C[i].pts.size(); k++) { ring.push_back({(double)i, C[i].ts[k]}); rp.push_back(C[i].pts[k]); } int base = 0; bool known = false;
-    for (int z = 0; z < 8; z++) { const V3 u = e1 * std::cos(z * PI / 4 + 0.1234) + e2 * std::sin(z * PI / 4 + 0.1234); size_t k = 0; for (size_t i = 0; i < rp.size(); i++) if (dot(rp[i], u) > dot(rp[k], u)) k = i; const size_t nr = rp.size(); const double t = cr(rp[k] - rp[(k + nr - 1) % nr], rp[(k + 1) % nr] - rp[k]); int here = 0; for (auto &p : part) if (p.p == (int)ring[k][0] && ring[k][1] >= p.a) here = p.w; const int b = (t > 0 ? 1 : 0) - here; if (known && b != base) throw std::invalid_argument("the moved edges are too close together to be told apart; change the distance slightly"); base = b; known = true; }
+    // number of turns at the places of the chain that are farthest out: 1 on the left if it turns left there, else 0. The places are found on the curves, not among the points of their
+    // polygons: with a large radius and a small distance, the polygon of the wire itself reaches farther out here and there than that of the moved edges
+    int base = 0; bool known = false;
+    for (int z = 0; z < 8; z++) { const V3 u = e1 * std::cos(z * PI / 4 + 0.1234) + e2 * std::sin(z * PI / 4 + 0.1234); double far = -1e300, at = 0; int on_ = -1; V3 before, P, after;      // the farthest place, and the points of the chain before and after it
+      auto offer = [&](int i, double x, const V3 &a, const V3 &b) { const V3 q = C[i].at(x); const double v = dot(q, u); if (v > far) far = v, at = x, on_ = i, before = a, P = q, after = b; };
+      auto last = [&](int i) { return C[(i + nc - 1) % nc].pts.rbegin()[1]; }; auto next = [&](int i) { return C[(i + 1) % nc].pts[1]; };
+      for (int i = 0; i < nc; i++) offer(i, 0, last(i), C[i].pts[1]);
+      for (int i = 0; i < nc; i++) { const Pc &c = C[i]; const size_t np = c.pts.size(); for (size_t k = 0; k < np; k++) { const double v = dot(c.pts[k], u); if (v + 2 * c.sag < far || (k && dot(c.pts[k - 1], u) > v) || (k + 1 < np && dot(c.pts[k + 1], u) > v)) continue;
+          const size_t p = k ? k - 1 : 0, q = std::min(k + 1, np - 1); double lo = c.ts[p], hi = c.ts[q]; if (dot(c.d(lo), u) > 0 && dot(c.d(hi), u) < 0) { for (int it = 0; it < 60 && hi - lo > 1e-15; it++) { const double x = 0.5 * (lo + hi); (dot(c.d(x), u) > 0 ? lo : hi) = x; } offer(i, 0.5 * (lo + hi), k ? c.pts[p] : last(i), k + 1 < np ? c.pts[q] : next(i)); } else if (k && k + 1 < np) offer(i, c.ts[k], c.pts[p], c.pts[q]); } }
+      const double t = cr(P - before, after - P); if (std::fabs(t) <= 1e-12 * norm(P - before) * norm(after - P)) continue;      // both chords cannot lead farther out, so the sign is that of the turn, at corners and cusps too
+      int here = 0; for (auto &p : part) if (p.p == on_ && at >= p.a) here = p.w; const int b = (t > 0 ? 1 : 0) - here; if (known && b != base) throw std::invalid_argument("the moved edges are too close together to be told apart; change the distance slightly"); base = b; known = true; }
+    if (!known) throw std::invalid_argument("the moved edges are too close together to be told apart; change the distance slightly");
     // border between one and zero
     std::vector<Part> keep; for (auto &p : part) if (p.w + base == 1) { if (C[p.p].curve >= 0) keep.push_back(p); else if (closed) throw std::invalid_argument("the offset could not be closed near " + where(C[p.p].at(0.5 * (p.a + p.b)))); }
     if (keep.empty()) throw std::invalid_argument("nothing is left of the wire at this distance");
     std::map<int, int> hv; std::map<int, std::vector<int>> from; std::vector<std::array<int, 2>> ends; for (auto &p : keep) { auto vert = [&](int h, int v) { if (h < 0) return v; auto it = hv.find(h); if (it != hv.end()) return it->second; const Hit &x = H[h]; const Pc &a = C[x.a], &b = C[x.b]; if (a.curve < 0 || b.curve < 0) { throw std::invalid_argument("the moved wire runs into the wire itself or its ends at " + where(a.at(x.s)) + "; divide the wire"); } return hv[h] = on_two(a.at(x.s), a.curve, b.curve); }; const int a = vert(p.va, C[p.p].v0), b = vert(p.vb, C[p.p].v1); from[a].push_back((int)ends.size()); ends.push_back({a, b}); }
-    std::vector<std::vector<int>> out; std::vector<char> used(keep.size(), 0); std::set<int> into; for (auto &e : ends) into.insert(e[1]); for (int pass = 0; pass < 2; pass++) for (size_t i = 0; i < keep.size(); i++) { if (used[i] || (pass == 0 && into.count(ends[i][0]))) continue; std::vector<int> l; int k = (int)i; while (k >= 0 && !used[k]) { used[k] = 1; const Part &p = keep[k]; const Pc &c = C[p.p]; const double w = c.t1 - c.t0; l.push_back(m.add_edge(c.curve, ends[k][0], ends[k][1], c.t0 + w * p.a, c.t0 + w * p.b)); auto it = from.find(ends[k][1]); k = -1; if (it != from.end()) { if (it->second.size() > 1) throw std::invalid_argument("parts of the offset touch at " + where(m.V[it->first].x)); if (!used[it->second[0]]) k = it->second[0]; } } if (closed && ends[i][0] != m.E[l.back()].v1) throw std::invalid_argument("the offset could not be closed near " + where(m.V[m.E[l.back()].v1].x)); out.push_back(l); }
+    std::vector<std::vector<int>> out; std::vector<char> used(keep.size(), 0); std::set<int> into; for (auto &e : ends) into.insert(e[1]); for (int pass = 0; pass < 2; pass++) for (size_t i = 0; i < keep.size(); i++) { if (used[i] || (pass == 0 && into.count(ends[i][0]))) continue; std::vector<int> l; int k = (int)i; while (k >= 0 && !used[k]) { used[k] = 1; const Part &p = keep[k]; const Pc &c = C[p.p]; const double w = c.t1 - c.t0; const double ta = c.t0 + w * p.a, tb = c.t0 + w * p.b; l.push_back(turned ? m.add_edge(c.curve, ends[k][1], ends[k][0], tb, ta) : m.add_edge(c.curve, ends[k][0], ends[k][1], ta, tb)); auto it = from.find(ends[k][1]); k = -1; if (it != from.end()) { if (it->second.size() > 1) throw std::invalid_argument("parts of the offset touch at " + where(m.V[it->first].x)); if (!used[it->second[0]]) k = it->second[0]; } } const int stop = turned ? m.E[l.back()].v0 : m.E[l.back()].v1; if (closed && ends[i][0] != stop) throw std::invalid_argument("the offset could not be closed near " + where(m.V[stop].x)); if (turned) std::reverse(l.begin(), l.end());      // the result runs like the wire
+      out.push_back(l); }
     return out; }
 
   // ---- corners
@@ -190,6 +201,19 @@ struct Plane2 {
   int between(int i, int v0, int v1) {
     const Edge e = m.E[he[i].e]; double t0, t1; const int k = own(i, t0, t1); const Curve<double> c = m.ev().curve(k); auto par = [&](int v, double old, double other) { if (v < 0) return old; double g = 0.5 * (old + other); return project(c, m.V[v].x, c.type == CT::Ellipse ? &g : nullptr); }; const double a = par(v0, t0, t1), b = par(v1, t1, t0); if (v0 < 0) v0 = he[i].rev ? e.v1 : e.v0; if (v1 < 0) v1 = he[i].rev ? e.v0 : e.v1; const int r = m.add_edge(k, v0, v1, a, b); m.E[r].tags = e.tags; return r; }
 
+  // The part from the length a to the length b; on a closed wire b can lie beyond the first point. A place in a joint takes the vertex that is there and divides no edge.
+  std::vector<int> part(const Expr &a, const Expr &b) {
+    const int ne = count(); arc.clear(); for (auto &h : he) arc.emplace_back(m, h.e, (bool)h.rev, true);      // as exact as the stations are
+    std::vector<Expr> from{Expr(0.0)}; for (int i = 0; i < ne; i++) from.push_back(from[i] + arc[i].length()); const Expr all = from[ne]; const double tol = 1e-9 * all.c;
+    struct Place { int k, v; }; auto place = [&](const Expr &l, bool end) {      // the edge after the place, for the end before it, and the new vertex on it or -1
+      const bool next = l.c > all.c + tol; const Expr x = next ? l - all : l; int i = 0; while (i < ne && x.c > from[i + 1].c - tol) i++;      // the last joint that is not after x is from[i]
+      if (std::fabs(x.c - from[i].c) <= tol) { int p = -1; const Expr one = Expr(1.0) / Expr(all.c); parting(m, {{E3(x * one, Expr(0.0), Expr(0.0)), E3(from[i] * one, Expr(0.0), Expr(0.0))}}, p);
+        if (p >= 0) throw std::invalid_argument("the place at the length " + num(x.c) + ", " + where(val(i < ne ? arc[i].A : arc[ne - 1].B)) + ", lies " + (i % ne || closed ? "in a joint" : "at an end") + " of the wire only for the present value of the parameter '" + m.g.names[p] + "': a small change would divide another edge");
+        return Place{i - (end ? 1 : 0) + (next ? ne : 0), -1}; }
+      return Place{i + (next ? ne : 0), m.add_vertex(arc[i].along(x - from[i], nullptr))}; };
+    const Place A = place(a, false), B = place(b, true); std::vector<int> r;
+    for (int i = A.k; i <= B.k; i++) { const int x = i == A.k ? A.v : -1, y = i == B.k ? B.v : -1; r.push_back(x >= 0 || y >= 0 || (i == A.k && he[i % ne].rev) ? between(i % ne, x, y) : he[i % ne].e); } return r; }      // the first edge gives the direction
+
   // ---- ends of an open wire
   // crossing of edge i (or of its continuation) with another wire, nearest to the end where: 0 start, 1 end
   std::vector<int> cut_ends(const Expr *a, const Expr *b, const Body *wa, const Body *wb) {
@@ -212,6 +236,7 @@ struct Plane2 {
 Body mk_offset_wire(Model &m, const Body &w, const Expr &d, int joint, const E3 *normal, int &loops) { Plane2 p(m); p.read(w, normal); Body b; const auto r = p.offset(d, joint); loops = (int)r.size(); for (auto &l : r) b.edges.insert(b.edges.end(), l.begin(), l.end()); return b; }
 Body mk_corners(Model &m, const Body &w, const std::vector<int> &verts, const Expr &a, const Expr &b, bool chamfer) { Plane2 p(m); p.read(w, nullptr); Body r; r.edges = p.corners(verts, a, b, chamfer); return r; }
 Body mk_trim(Model &m, const Body &w, const Expr *a, const Expr *b, const Body *wa, const Body *wb) { Plane2 p(m); p.read(w, nullptr, wa ? wa : wb, true); Body r; r.edges = p.cut_ends(a, b, wa, wb); return r; }
+Body mk_part(Model &m, const Body &w, const Expr &a, const Expr &b) { Plane2 p(m); p.read(w, nullptr, nullptr, true, true); Body r; r.edges = p.part(a, b); return r; }
 Body mk_extend(Model &m, const Body &w, const Expr *a, const Expr *b, const Body *wa, const Body *wb, bool natural) { Plane2 p(m); p.read(w, nullptr, wa ? wa : wb, true, !wa && !wb); Body r; r.edges = p.extend(a, b, wa, wb, natural); return r; }
 E3 wire_normal(Model &m, const Body &w, const E3 *normal, double &area) { Plane2 p(m); p.read(w, normal); area = p.closed ? p.area() : 0; return p.n; }
 // The loops of a planar face: in its plane, simple, apart from each other, and the holes inside the outline but not inside each other.

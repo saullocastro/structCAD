@@ -160,12 +160,14 @@ Transformations
     Shape.translate
     Shape.rotate
     Shape.mirror
+    Shape.flip
     Shape.scale
     Shape.repeat
 
 .. automethod:: Shape.translate
 .. automethod:: Shape.rotate
 .. automethod:: Shape.mirror
+.. automethod:: Shape.flip
 .. automethod:: Shape.scale
 .. automethod:: Shape.repeat
 
@@ -181,12 +183,14 @@ See :doc:`../curves_fill`.
     Shape.fillet_corners
     Shape.chamfer_corners
     Shape.trim
+    Shape.between
     Shape.extend
 
 .. automethod:: Shape.offset_wire
 .. automethod:: Shape.fillet_corners
 .. automethod:: Shape.chamfer_corners
 .. automethod:: Shape.trim
+.. automethod:: Shape.between
 .. automethod:: Shape.extend
 
 Places along a wire

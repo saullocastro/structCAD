@@ -193,7 +193,13 @@ of one operand before. A patch for a load is therefore a tagged body, or a union
     >>> len((a + pad).faces), len((a + pad.tag('load')).faces), len(a.fuse(pad, seams=True).faces)
     (6, 8, 8)
 
-``unify()`` merges the rest of them, whatever tags they have.
+``unify()`` merges the rest of them, whatever tags they have. Between sheets the edge always stays, as it is the joint of two panels, even if they lie in one plane; there too ``unify()`` makes one face of them:
+
+.. code-block:: python
+
+    >>> two = m.rect(1, 1) + m.rect(1, 1, origin=(1, 0, 0))
+    >>> len(two.faces), len(two.unify().faces)
+    (2, 1)
 
 Limits
 ------

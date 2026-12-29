@@ -708,9 +708,14 @@ def _known(solver, mesh, names):
         raise ValueError(f"no {solver} element for {', '.join(bad)}: the file was not written")
 
 
-def _used(mesh):
+def _every(mesh):
+    """The elements that a file of Gmsh gets: those of a shape, also on the faces of solids, or all that a mesh without a shape has."""
+    return {**mesh.line_cells, **mesh.surface_cells, **mesh.solid_cells} if mesh._sets is not None else {**mesh.surface_cells, **mesh.solid_cells} or mesh.line_cells
+
+
+def _used(mesh, cells=None):
     """Nodes that belong to elements, and the map from node index to 0-based position in the file."""
-    u = np.unique(np.concatenate([c.ravel() for c in mesh.cells.values()]))
+    u = np.unique(np.concatenate([c.ravel() for c in (cells or mesh.cells).values()]))
     r = -np.ones(len(mesh.nodes), int)
     r[u] = np.arange(len(u))
     return u, r
@@ -725,6 +730,13 @@ def _tag_sets(mesh):
         for t in _names(e.tags):
             T.setdefault(t, []).append(e)
     return T
+
+
+def _node_sets(mesh):
+    """Indices of the nodes of every tag of the meshed entities, or of the sets of a mesh without a shape."""
+    if mesh._sets is not None:
+        return {t: s["nodes"] for t, s in mesh._sets.items()}
+    return {t: np.unique(np.concatenate([mesh.nodes_of(e) for e in ent])) for t, ent in _tag_sets(mesh).items()}
 
 
 def _labels(names, own, what):
@@ -770,6 +782,14 @@ def _around(solids):
     return out
 
 
+def _property_sets(mesh):
+    """The same for Nastran, where the only solid has a name as well."""
+    S, n = _element_sets(mesh)
+    if not S and mesh._sets is None and len(mesh.shape.solids) == 1:
+        S = {"part:0": np.arange(n)}
+    return S, n
+
+
 def _element_sets(mesh):
     """Numbers in the file, from 0, of the elements that belong to every tag of the meshed entities, or to every solid if there are several."""
     from .structural import mesh_sets
@@ -778,6 +798,8 @@ def _element_sets(mesh):
         start[t] = n
         n += len(c)
     dim = 3 if mesh.solid_cells else 2 if mesh.surface_cells else 1
+    if mesh._sets is not None:
+        return {k: np.sort(np.concatenate([start[t] + i for t, i in s["elements"].items()])) for k, s in mesh._sets.items() if s["dim"] == dim}, n
     sets = {k: s for k, s in mesh_sets(mesh).items() if s["dim"] == dim and _names([k])}
     if dim == 3:
         if len(sets) == 1:                                                # one solid: E_<TYPE> says the same
@@ -795,6 +817,132 @@ def _element_sets(mesh):
                 out.setdefault(t, []).extend(own[i])
         return {k: q if k in sets else np.sort(np.concatenate(q)) for k, q in out.items()}, n
     return {k: np.sort(np.concatenate([start[t] + i for t, i in s["elements"].items()])) for k, s in sets.items()}, n
+
+
+def _named_sets(mesh):
+    """Sets of nodes (indices) and of elements (places in the file, from 0) by tag, and their names for Abaqus."""
+    nodes, elements = _node_sets(mesh), _element_sets(mesh)[0]
+    return nodes, elements, _labels(nodes, {"NALL"}, "nodes"), _labels(elements, {f"E_{t.upper()}" for t in mesh.cells}, "elements of a type")
+
+
+def _group_names(mesh):
+    """Names of the physical groups of Gmsh in their order, with their dimensions."""
+    tags = {t: s["dim"] for t, s in mesh._sets.items() if s["dim"]} if mesh._sets is not None else {t: 2 if hasattr(e[0], "normal") else 1 for t, e in _tag_sets(mesh).items()}
+    if bad := [t for t in tags if '"' in t or not t.isprintable()]:
+        raise ValueError(f"the tag {bad[0]!r} cannot be the name of a physical group in Gmsh, which ends at a quotation mark or a line break: the file was not written")
+    return tags
+
+
+def _groups(mesh, tags):
+    """What goes into a file of Gmsh, in its order: (type, first row, end) in the arrays of elements, and the numbers of the physical group and of the entity."""
+    ids = {t: i + 1 for i, t in enumerate(tags)}
+    if mesh._sets is not None:                                              # an element has the first set that contains it
+        for cells in (mesh.line_cells, mesh.surface_cells, mesh.solid_cells):
+            for t, c in cells.items():
+                own = np.zeros(len(c), int)
+                for name, s in reversed(mesh._sets.items()):
+                    if t in s["elements"]:
+                        own[s["elements"][t]] = ids[name]
+                cut = [0, *(np.flatnonzero(np.diff(own)) + 1), len(c)]
+                yield from ((t, a, b, own[a], max(own[a], 1)) for a, b in zip(cut, cut[1:]))
+        return
+    dim = 3 if mesh._v else 2 if (mesh._t or mesh._q) else 1
+    for e in mesh.shape.faces if dim >= 2 else mesh.shape.edges:
+        names = _names(e.tags)
+        for t, a, b in mesh._places[min(dim, 2) - 1].get(e.index, ()):
+            yield t, a, b, ids[names[0]] if names else 0, e.index + 1
+    if dim == 3:
+        yield from ((t, 0, len(c), 0, 1) for t, c in mesh.solid_cells.items())
+
+
+def numbering(mesh, format=".inp"):
+    """Numbers and names that a mesh file gives to nodes, elements and sets.
+
+    For programs that add to such a file, for example loads, sections or ties, or that read results.
+
+    See :doc:`/guide/07_import_export`.
+
+    Parameters
+    ----------
+    mesh : FEMesh
+        Mesh.
+    format : {".inp", ".bdf", ".nas", ".vtk", ".msh"}, optional
+        Kind of file, Abaqus by default.
+
+    Returns
+    -------
+    dict
+        - ``"nodes"``: number of every node of ``mesh.nodes``, shape (n_nodes,); -1 for a node that is not written, as no element uses it;
+        - ``"elements"``: ``{type: numbers}``, the numbers of the elements in the order of ``mesh.cells``. In ``.msh`` files of solids the types of ``mesh.surface_cells`` too;
+        - ``"node_sets"`` and ``"element_sets"``: ``{tag: numbers}``, ascending;
+        - ``"node_set_names"`` and ``"element_set_names"``: ``{tag: name in the file}``. In ``.inp`` files a name that needs them has quotation marks.
+
+        Abaqus: with the sets that are always there, ``NALL`` and ``E_<TYPE>``. Nastran: the file has no sets; the element sets are those that ``pid`` of :func:`write_bdf` takes.
+        VTK: no sets, and all numbers begin at 0. Gmsh: the element sets are the physical groups, with the elements that belong to them.
+
+    Raises
+    ------
+    ValueError
+        If the format is unknown, or for a tag that the file cannot have as a name.
+
+    See Also
+    --------
+    write_inp, write_bdf, write_vtk, write_msh
+    structcad.mesh.FEMesh.numbers : The nodes in the order of the file, the inverse of ``"nodes"``.
+    structcad.mesh.FEMesh.reorder : Results in the order of the file.
+    structcad.mesh.FEMesh.rows_of : Elements of a face or a solid, as rows of ``mesh.cells``.
+
+    Notes
+    -----
+    The numbers follow from the mesh alone and are the same in every file of the same format. In ``.inp``, ``.bdf`` and ``.msh`` files nodes and elements are counted from 1.
+
+    Examples
+    --------
+    The elements of the face ``web`` and the name of its set:
+
+    >>> import structcad as sc
+    >>> from structcad.io import numbering
+    >>> m = sc.Model()
+    >>> tee = m.rect(4, 2).tag("skin").fragment(m.rect(4, 1, origin=(0, 1, 0), normal=(0, -1, 0)).tag("web no 1"))
+    >>> mesh = tee.mesh(1.0, element="quad")
+    >>> k = numbering(mesh)
+    >>> k["element_sets"]["web no 1"].tolist(), k["element_set_names"]["web no 1"]
+    ([1, 2, 3, 4], '"web no 1"')
+    >>> rows = mesh.rows_of("web no 1")["quad4"]
+    >>> k["elements"]["quad4"][rows].tolist()
+    [1, 2, 3, 4]
+    """
+    if format not in (".inp", ".bdf", ".nas", ".vtk", ".msh"):
+        raise ValueError(f"numbering: unknown mesh format {format!r} (use .inp, .bdf, .nas, .vtk or .msh)")
+    first = 0 if format == ".vtk" else 1
+    r = _used(mesh, _every(mesh) if format == ".msh" else None)[1]
+    nodes, elements, n = np.where(r < 0, -1, r + first), {}, first
+    written = lambda x: (lambda q: q[q >= 0])(nodes[x])
+    out = dict(nodes=nodes, elements=elements, node_sets={}, element_sets={}, node_set_names={}, element_set_names={})
+    if format == ".msh":
+        tags = _group_names(mesh)
+        every = _every(mesh)
+        elements.update({t: np.zeros(len(c), int) for t, c in every.items()})
+        groups = {}
+        for t, a, b, group, _ in _groups(mesh, tags):
+            elements[t][a:b] = np.arange(n, n + b - a)
+            groups.setdefault(group, []).append(elements[t][a:b])
+            n += b - a
+        out["element_sets"] = {t: np.concatenate(groups[i + 1]) for i, t in enumerate(tags) if i + 1 in groups}
+        out["element_set_names"] = {t: t for t in out["element_sets"]}
+        return out
+    for t, c in mesh.cells.items():
+        elements[t] = np.arange(n, n + len(c))
+        n += len(c)
+    if format == ".inp":
+        nset, eset, a, b = _named_sets(mesh)
+        out["node_sets"] = {"NALL": np.sort(written(slice(None))), **{t: q for t, x in nset.items() if len(q := written(x))}}
+        out["element_sets"] = {**{f"E_{t.upper()}": q.copy() for t, q in elements.items()}, **{t: q + 1 for t, q in sorted(eset.items())}}
+        out["node_set_names"], out["element_set_names"] = {t: a.get(t, t) for t in out["node_sets"]}, {t: b.get(t, t) for t in out["element_sets"]}
+    elif format != ".vtk":
+        out["element_sets"] = {t: q + 1 for t, q in _property_sets(mesh)[0].items()}
+        out["element_set_names"] = {t: t for t in out["element_sets"]}
+    return out
 
 
 def write_inp(mesh, path, types=None, sets=True):
@@ -835,9 +983,7 @@ def write_inp(mesh, path, types=None, sets=True):
     ab = {**_ABQ, **(types or {})}
     _known("Abaqus", mesh, ab)
     u, r = _used(mesh)
-    nodes, elements = (_tag_sets(mesh), _element_sets(mesh)[0]) if sets else ({}, {})
-    node_name = _labels(nodes, {"NALL"}, "nodes")
-    element_name = _labels(elements, {f"E_{t.upper()}" for t in mesh.cells}, "elements of a type")
+    nodes, elements, node_name, element_name = _named_sets(mesh) if sets else ({},) * 4
     with open(path, "w") as f:
         f.write("*HEADING\nstructCAD\n*NODE, NSET=NALL\n")
         f.writelines("%d, %.12g, %.12g, %.12g\n" % (i + 1, *mesh.nodes[n]) for i, n in enumerate(u))
@@ -848,8 +994,8 @@ def write_inp(mesh, path, types=None, sets=True):
                 k += 1
                 w = [k, *row]
                 f.write(",\n ".join(", ".join(map(str, w[i:i + 15])) for i in range(0, len(w), 15)) + "\n")
-        for name, ent in nodes.items():
-            n = r[np.unique(np.concatenate([mesh.nodes_of(e) for e in ent]))]
+        for name, n in nodes.items():
+            n = r[n]
             n = n[n >= 0] + 1
             if len(n):
                 f.write(f"*NSET, NSET={node_name[name]}\n")
@@ -910,9 +1056,7 @@ def write_bdf(mesh, path, pid=1):
     u, r = _used(mesh)
     own = None
     if isinstance(pid, dict):
-        S, n = _element_sets(mesh)
-        if not S and len(mesh.shape.solids) == 1:
-            S = {"part:0": np.arange(n)}
+        S, n = _property_sets(mesh)
         own = np.zeros(n, int)
         for t, q in reversed(pid.items()):
             if t not in S:
@@ -1009,29 +1153,18 @@ def write_msh(mesh, path):
     Every tag is a physical group. An element has the group of the first tag of its face or edge only, as the format allows one
     group per element. Solid elements have no group.
     """
-    u, r = _used(mesh)
-    tags = _tag_sets(mesh)
+    every = _every(mesh)
+    u, r = _used(mesh, every)
+    tags = _group_names(mesh)
     ids = {t: i + 1 for i, t in enumerate(tags)}
-    if bad := [t for t in tags if '"' in t or not t.isprintable()]:
-        raise ValueError(f"the tag {bad[0]!r} cannot be the name of a physical group in Gmsh, which ends at a quotation mark or a line break: the file was not written")
     rows = []
-    dim = 3 if mesh._v else 2 if (mesh._t or mesh._q) else 1
-
-    def put(cells, phys, ent):
-        for t, c in cells.items():
-            for row in (r[c] + 1)[:, _GPERM.get(t, slice(None))]:
-                rows.append(f"{_GMSH[t]} 2 {phys} {ent} " + " ".join(map(str, row)))
-    for f in mesh.shape.faces if dim >= 2 else ():
-        put(mesh.cells_of(f), ids[_names(f.tags)[0]] if _names(f.tags) else 0, f.index + 1)
-    if dim == 3:
-        put(mesh.solid_cells, 0, 1)
-    if dim == 1:
-        for e in mesh.shape.edges:
-            put(mesh.cells_of(e), ids[_names(e.tags)[0]] if _names(e.tags) else 0, e.index + 1)
+    for t, a, b, phys, ent in _groups(mesh, tags):
+        for row in (r[every[t][a:b]] + 1)[:, _GPERM.get(t, slice(None))]:
+            rows.append(f"{_GMSH[t]} 2 {phys} {ent} " + " ".join(map(str, row)))
     with open(path, "w") as f:
         f.write("$MeshFormat\n2.2 0 8\n$EndMeshFormat\n")
         if ids:
-            f.write(f"$PhysicalNames\n{len(ids)}\n" + "".join(f'{2 if hasattr(tags[t][0], "normal") else 1} {i} "{t}"\n' for t, i in ids.items()) + "$EndPhysicalNames\n")
+            f.write(f"$PhysicalNames\n{len(ids)}\n" + "".join(f'{tags[t]} {i} "{t}"\n' for t, i in ids.items()) + "$EndPhysicalNames\n")
         f.write(f"$Nodes\n{len(u)}\n")
         f.writelines("%d %.16g %.16g %.16g\n" % (i + 1, *mesh.nodes[n]) for i, n in enumerate(u))
         f.write(f"$EndNodes\n$Elements\n{len(rows)}\n" + "".join(f"{i + 1} {q}\n" for i, q in enumerate(rows)) + "$EndElements\n")

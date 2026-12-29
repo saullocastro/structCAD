@@ -106,6 +106,32 @@ The sheets and solids come copy after copy, in the order of the stations.
 
 The result is one shape whose copies are not joined, as from :meth:`structcad.api.Model.collect`. Use ``skin.fragment(r)`` for common edges and nodes.
 
+The part between two places
+---------------------------
+
+``between`` cuts a wire at two places and gives what lies between them. A place is a station, a length from the start or a point on the wire. On a closed wire the part may run over the first point:
+
+.. code-block:: python
+
+    >>> ring = m.circle(2.0)
+    >>> s = ring.stations(8)
+    >>> print('%.6f' % (ring.between(s[7], s[1]).length / 3.141592653589793))
+    1.000000
+
+``trim`` takes lengths off the ends instead, or stops at another wire. It refuses a cut in a corner, because after a small change of the parameters the cut would be on another edge. ``between`` knows
+whether this can happen: if the place stays in the corner for all parameters, the part ends with the edge, and no edge is divided. Otherwise it is refused as well, with the name of the parameter:
+
+.. code-block:: python
+
+    >>> k = sc.Model(w=4.0)
+    >>> u = k.polyline([(0, 3, 0), (0, 0, 0), (k["w"], 0, 0), (k["w"], 3, 0)])
+    >>> u.between(3.0, 3 + k["w"])                                # the floor of the U
+    <Shape solids=0 faces=0 edges=1 vertices=2>
+    >>> u.between(3.0, 7.0)
+    Traceback (most recent call last):
+    ...
+    ValueError: between(): the place at the length 7, (4, 0, 0), lies in a joint of the wire only for the present value of the parameter 'w': a small change would divide another edge
+
 The side of a sheet
 -------------------
 
@@ -126,6 +152,8 @@ The rule is a direction, or ``away`` or ``towards`` with a point or an axis. A f
 * ``faces=`` leaves such faces out, or gives them a rule of their own in a second call;
 * another direction, e.g. ``(1, 1, 0)`` for the web and the flanges of one profile;
 * ``whole=True`` first makes connected faces agree and then decides each connected sheet by the area that looks to the chosen side minus the area that looks away. If both are the same, this is refused as well.
+
+``flip`` turns the normals without a rule, of all faces or of those with a tag: ``tube.flip()``. A mirrored sheet needs it, as ``mirror`` turns the normals: the image of a tube with normals outwards has them inwards.
 
 ``heal(orient=True)`` makes neighbours agree, but does not choose the side. Orient a profile before it is repeated: one decision then holds for all copies, as they are turned and not mirrored.
 
