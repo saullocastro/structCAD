@@ -25,17 +25,17 @@
     </style>
   </noscript>
   
-  <!-- Loaded before other Sphinx assets -->
-  <link href="../_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
-<link href="../_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+  
+  <link href="../_static/styles/theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
 
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
   
-  <!-- So that users can add custom icons -->
-  <script defer src="../_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
-  <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
-<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+  
+  <script defer src="../_static/scripts/fontawesome.js?digest=366ec14ee10bffa6bf17"></script>
+  
+  <link rel=preload as=script href="../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
+<link rel=preload as=script href="../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
     <script src="../_static/documentation_options.js?v=3ce10a4d"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
@@ -45,7 +45,7 @@
     <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'api/model';</script>
     <script>
-        DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
+        DOCUMENTATION_OPTIONS.theme_version = '0.26.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://saullocastro.github.io/structCAD/versions.json';
         DOCUMENTATION_OPTIONS.theme_switcher_version_match = 'main';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
@@ -81,7 +81,8 @@
   
   
   
-  <dialog id="pst-search-dialog">
+  
+  <dialog id="pst-search-dialog" tabindex="-1">
     
 <form class="bd-search d-flex align-items-center"
       action="../search.html"
@@ -96,7 +97,7 @@
          autocorrect="off"
          autocapitalize="off"
          spellcheck="false"/>
-  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+  <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
 </form>
   </dialog>
 
@@ -756,10 +757,10 @@
         <div class="navbar-item navbar-persistent--container">
           
 
-<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
- <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
 </button>
         </div>
       
@@ -772,15 +773,15 @@
     data-bs-toggle="dropdown"
     aria-haspopup="listbox"
     aria-controls="pst-version-switcher-list-2"
-    aria-label="Version switcher list"
+    aria-label="Documentation version: Choose version"
   >
-    Choose version  <!-- this text may get changed later by javascript -->
+    Choose version  <!-- this text may get changed later by JavaScript -->
     <span class="caret"></span>
   </button>
   <div id="pst-version-switcher-list-2"
     class="version-switcher__menu dropdown-menu list-group-flush py-0"
     role="listbox" aria-labelledby="pst-version-switcher-button-2">
-    <!-- dropdown will be populated by javascript on page load -->
+    <!-- dropdown will be populated by JavaScript on page load -->
   </div>
 </div></div>
       
@@ -806,10 +807,10 @@
   
     <div class="navbar-persistent--mobile">
 
-<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
- <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
 </button>
     </div>
   
@@ -1457,15 +1458,15 @@
     data-bs-toggle="dropdown"
     aria-haspopup="listbox"
     aria-controls="pst-version-switcher-list-3"
-    aria-label="Version switcher list"
+    aria-label="Documentation version: Choose version"
   >
-    Choose version  <!-- this text may get changed later by javascript -->
+    Choose version  <!-- this text may get changed later by JavaScript -->
     <span class="caret"></span>
   </button>
   <div id="pst-version-switcher-list-3"
     class="version-switcher__menu dropdown-menu list-group-flush py-0"
     role="listbox" aria-labelledby="pst-version-switcher-button-3">
-    <!-- dropdown will be populated by javascript on page load -->
+    <!-- dropdown will be populated by JavaScript on page load -->
   </div>
 </div></div>
         
@@ -2903,11 +2904,12 @@ circle, half the angle of a tooth at the radius <span class="math notranslate no
 <div class="math notranslate nohighlight">
 \[\begin{split}\\theta(r) = \\frac{s}{m z} + \\mathrm{inv}\\,\\alpha - \\mathrm{inv}\\,\\arccos\\frac{r_b}{r} , \\qquad \\mathrm{inv}\\,x = \\tan x - x .\end{split}\]</div>
 <p>DIN 5480 has <span class="math notranslate nohighlight">\(\\alpha = 30°\)</span> and reaches the reference diameter <span class="math notranslate nohighlight">\(d_B\)</span> by the shift <span class="math notranslate nohighlight">\(x m = (d_B - m z - 1.1 m) / 2\)</span>, so <span class="math notranslate nohighlight">\(s = m (\\pi / 2 + 2 x \\tan\\alpha)\)</span>. Shaft: from
-<span class="math notranslate nohighlight">\(d_B - 2.2 m\)</span> to <span class="math notranslate nohighlight">\(d_B - 0.2 m\)</span>; hub: from <span class="math notranslate nohighlight">\(d_B - 2 m\)</span> to <span class="math notranslate nohighlight">\(d_B\)</span>; fillets of <span class="math notranslate nohighlight">\(0.16 m\)</span>. ISO 4156 has no shift. The diameters are the nominal ones of its class H/h, and the
+<span class="math notranslate nohighlight">\(d_B - 2.2 m\)</span> to <span class="math notranslate nohighlight">\(d_B - 0.2 m\)</span>; hub: from <span class="math notranslate nohighlight">\(d_B - 2 m\)</span> to <span class="math notranslate nohighlight">\(d_B\)</span>; fillets of <span class="math notranslate nohighlight">\(0.16 m\)</span>. The root is that of a broach, <span class="math notranslate nohighlight">\(0.55 m\)</span>
+below the pitch line; a hob leaves <span class="math notranslate nohighlight">\(0.6 m\)</span>, a shaft <span class="math notranslate nohighlight">\(0.1 m\)</span> smaller there. The shift is -0.05 to 0.45, and up to 0.88 for eleven sizes of the standard, as W50x0.8x60. ISO 4156 has no shift. The diameters are the nominal ones of its class H/h, and the
 minor diameter of the hub is the form diameter of the shaft and <span class="math notranslate nohighlight">\(0.2 m\)</span>. The fillets are arcs, as those of the basic rack, not the curve that a hob leaves. Each flank is one polynomial of
 degree 9 in the angle of roll, within <span class="math notranslate nohighlight">\(10^{-9} r_b\)</span> of the involute. Below the base circle it goes on as a line to the axis.</p>
-<p>Proportions of DIN 5480: manuals of eAssistant (chapter 16) and HEXAGON (info letter 187); the diameters agree with those in the catalogue of Maedler. ISO 4156: roymech.co.uk, and the open sample of
-ISO 4156-1:2021 at iteh.ai for the major diameters. Tolerances, fits and tip chamfers are not included.</p>
+<p>Proportions of DIN 5480: manuals of eAssistant (chapter 16) and HEXAGON (info letter 187); the diameters agree with those in the catalogue of Maedler. All 697 sizes of an open table of the series (files.engineering.com) can be made, with its reference diameters less the parts of the module given above.
+ISO 4156: roymech.co.uk, and the open samples at iteh.ai: ISO 4156-1:2021 for the major diameters, ISO 4156:1981 for the minor ones, the form heights and the radii at the root. Tolerances, fits and tip chamfers are not included.</p>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">b</span><span class="o">=</span><span class="mf">30.0</span><span class="p">)</span>
@@ -4043,7 +4045,8 @@ one operation together. The number of operations is the number of groups, which 
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>*shapes</strong><span class="classifier">Shape</span></dt><dd><p>Shapes of this model, at least one, or one list of them. Shapes whose bounding boxes are apart are joined together.</p>
+<dt><strong>*shapes</strong><span class="classifier">Shape</span></dt><dd><p>Shapes of this model, at least one, or one list of them. Shapes whose bounding boxes are apart are joined together. Every shape is taken as it is: parts that
+<a class="reference internal" href="#structcad.api.Model.collect" title="structcad.api.Model.collect"><code class="xref py py-meth docutils literal notranslate"><span class="pre">collect()</span></code></a> has put into one shape get nothing in common with each other.</p>
 </dd>
 </dl>
 </dd>
@@ -4148,7 +4151,8 @@ the materials. Sheets, wires and points of the shapes are not used.</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><dl class="simple">
-<dt>Shape</dt><dd><p>All bodies of the shapes.</p>
+<dt>Shape</dt><dd><p>All bodies of the shapes. The weld seams of the shapes, <code class="docutils literal notranslate"><span class="pre">info[&quot;welds&quot;]</span></code>, are listed together. <a class="reference internal" href="#structcad.api.Model.fragment" title="structcad.api.Model.fragment"><code class="xref py py-meth docutils literal notranslate"><span class="pre">fragment()</span></code></a> joins shapes with each other, and not the parts of one collected
+shape: give it the parts themselves.</p>
 </dd>
 </dl>
 </dd>
@@ -4946,9 +4950,9 @@ Vision - ECCV’98</em>, LNCS 1406, 671-686, Springer, 1998. doi:10.1007/BFb0055
     </div>
   </div>
   
-  <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
-<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+  
+  <script defer src="../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17"></script>
 
   <footer class="bd-footer">
 <div class="bd-footer__inner bd-page-width">
@@ -4981,7 +4985,7 @@ Vision - ECCV’98</em>, LNCS 1406, 671-686, Springer, 1998. doi:10.1007/BFb0055
         <div class="footer-item">
 <p class="theme-version">
   <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
-  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.26.0.
 </p></div>
       
     </div>

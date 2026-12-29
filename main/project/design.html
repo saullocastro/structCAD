@@ -25,17 +25,17 @@
     </style>
   </noscript>
   
-  <!-- Loaded before other Sphinx assets -->
-  <link href="../_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
-<link href="../_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+  
+  <link href="../_static/styles/theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
 
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
   
-  <!-- So that users can add custom icons -->
-  <script defer src="../_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
-  <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
-<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+  
+  <script defer src="../_static/scripts/fontawesome.js?digest=366ec14ee10bffa6bf17"></script>
+  
+  <link rel=preload as=script href="../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
+<link rel=preload as=script href="../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
     <script src="../_static/documentation_options.js?v=3ce10a4d"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
@@ -43,7 +43,7 @@
     <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'project/design';</script>
     <script>
-        DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
+        DOCUMENTATION_OPTIONS.theme_version = '0.26.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://saullocastro.github.io/structCAD/versions.json';
         DOCUMENTATION_OPTIONS.theme_switcher_version_match = 'main';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
@@ -78,7 +78,8 @@
   
   
   
-  <dialog id="pst-search-dialog">
+  
+  <dialog id="pst-search-dialog" tabindex="-1">
     
 <form class="bd-search d-flex align-items-center"
       action="../search.html"
@@ -93,7 +94,7 @@
          autocorrect="off"
          autocapitalize="off"
          spellcheck="false"/>
-  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+  <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
 </form>
   </dialog>
 
@@ -753,10 +754,10 @@
         <div class="navbar-item navbar-persistent--container">
           
 
-<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
- <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
 </button>
         </div>
       
@@ -769,15 +770,15 @@
     data-bs-toggle="dropdown"
     aria-haspopup="listbox"
     aria-controls="pst-version-switcher-list-2"
-    aria-label="Version switcher list"
+    aria-label="Documentation version: Choose version"
   >
-    Choose version  <!-- this text may get changed later by javascript -->
+    Choose version  <!-- this text may get changed later by JavaScript -->
     <span class="caret"></span>
   </button>
   <div id="pst-version-switcher-list-2"
     class="version-switcher__menu dropdown-menu list-group-flush py-0"
     role="listbox" aria-labelledby="pst-version-switcher-button-2">
-    <!-- dropdown will be populated by javascript on page load -->
+    <!-- dropdown will be populated by JavaScript on page load -->
   </div>
 </div></div>
       
@@ -803,10 +804,10 @@
   
     <div class="navbar-persistent--mobile">
 
-<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
- <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
 </button>
     </div>
   
@@ -1454,15 +1455,15 @@
     data-bs-toggle="dropdown"
     aria-haspopup="listbox"
     aria-controls="pst-version-switcher-list-3"
-    aria-label="Version switcher list"
+    aria-label="Documentation version: Choose version"
   >
-    Choose version  <!-- this text may get changed later by javascript -->
+    Choose version  <!-- this text may get changed later by JavaScript -->
     <span class="caret"></span>
   </button>
   <div id="pst-version-switcher-list-3"
     class="version-switcher__menu dropdown-menu list-group-flush py-0"
     role="listbox" aria-labelledby="pst-version-switcher-button-3">
-    <!-- dropdown will be populated by javascript on page load -->
+    <!-- dropdown will be populated by JavaScript on page load -->
   </div>
 </div></div>
         
@@ -1653,7 +1654,10 @@ if it has a tag, if the tags given to its faces differ (colours are tags; the na
 <li><p>face node: (u,v)(p) = (u,v)_0 + harmonic extension (frozen weights) of the chart displacement of the boundary; X=S(u,v;p);</p></li>
 <li><p>solid node: X = X_0 + harmonic extension of the boundary displacement.
 dX/dp is the exact derivative of this map, so it can be checked by finite differences of <code class="docutils literal notranslate"><span class="pre">mesh.morph(p)</span></code>.
-Forward (dX/dp) and adjoint (dJ/dX -&gt; dJ/dp) products are both provided.</p></li>
+Forward (dX/dp) and adjoint (dJ/dX -&gt; dJ/dp) products are both provided.
+<em>Sides of a curved edge</em> (<code class="docutils literal notranslate"><span class="pre">Mesher::bends</span></code>, audit6). A face is divided inside of the straight sides of its edges. A half circle on one side is its diameter, and nodes of the face beside a rim smaller than <code class="docutils literal notranslate"><span class="pre">min_size</span></code> lay beyond
+the rim. So an edge has a side for every 120 degrees at least. Triangles of sheets are compared with the normals of the chart before they get their nodes, which costs less than can be measured; those of tetrahedra need no such look, as the
+volume of each is known.</p></li>
 </ul>
 <section id="sizes-from-the-curvature-quadrilaterals-and-equal-sides-src-mesh-cpp">
 <h3>Sizes from the curvature, quadrilaterals and equal sides (<code class="docutils literal notranslate"><span class="pre">src/mesh.cpp</span></code>)<a class="headerlink" href="#sizes-from-the-curvature-quadrilaterals-and-equal-sides-src-mesh-cpp" title="Link to this heading">#</a></h3>
@@ -2599,6 +2603,10 @@ coefficients of Bernstein across a strip, which are followed at stations along i
 <li><p><strong>Drafts</strong> (<code class="docutils literal notranslate"><span class="pre">Drafter::embedded</span></code>). A closed boundary without crossings is that of a solid if its volume is positive. Two faces cannot cross if their boxes are apart, if one lies on one side of the plane of the other and touches it in common edges and corners only, or if they lie side by side on one cone. If a pair is none of these, the turns of the triangulated boundary are counted as before.</p></li>
 </ul>
 <p>Corner patches are still slower than in OCCT where three radii meet or the floor of a pocket has a larger radius than its corners.</p>
+<p><code class="docutils literal notranslate"><span class="pre">survey.py</span> <span class="pre">--old</span> <span class="pre">OLD</span></code> asks the other question: did anything get slower that nobody looked at? Some 280 ordinary parts and calls (<code class="docutils literal notranslate"><span class="pre">survey_parts.py</span></code>), each at two or three sizes, go through the whole
+interface; <code class="docutils literal notranslate"><span class="pre">--missing</span></code> lists methods without a case. Every run is a fork of a process that holds the prepared parts, so it starts from nothing and its peak memory is its own. Processor time on one thread
+is compared, the versions take turns, and whatever exceeds the limit is measured again before it is reported. The results are compared too: a call can be quick because it is wrong. Without <code class="docutils literal notranslate"><span class="pre">--old</span></code> it
+prints the growth with the size and the slowest calls. A new method gets a case there.</p>
 <section id="primitives-and-large-models">
 <h3>Primitives and large models<a class="headerlink" href="#primitives-and-large-models" title="Link to this heading">#</a></h3>
 <ul class="simple">
@@ -2801,6 +2809,11 @@ on: a wide plate that ends on a narrow web.</p></li>
 <li><p><em>Tags.</em> Two edges on one place become one piece, which has the tags of both. If that piece is an edge of an operand, a copy takes its place, because the operand and its other uses keep their tags.</p></li>
 <li><p><em>Parts of one operand that touch</em> share no vertex on an edge that passes through the contact. If this vertex lies on the other operand, the edge is divided there at the start; before, the crossing got a second vertex on the
 same place. And where the curves on a face kiss, an edge that was whole until then is replaced by its pieces; before, the outline held both. Both ended in “inconsistent loops in face splitting”.</p></li>
+<li><p><em>Lines of contact last</em> (audit6, December 2026). <code class="docutils literal notranslate"><span class="pre">mk_seamless</span></code> and <code class="docutils literal notranslate"><span class="pre">mk_unify</span></code> ask <code class="docutils literal notranslate"><span class="pre">Lines</span></code> first: the faces on both sides of such a line are one surface, but if they became one face the line would lie inside of it, and
+the two solids would no longer share it. The question is transitive, as three faces in a row can be joined pairwise. Chamfer and draft make the plate anew without the line; <code class="docutils literal notranslate"><span class="pre">_touching_again</span></code> runs the fragment once more, only
+if the operand had a line and the result has none.</p></li>
+<li><p><em>Gaps below the tolerance.</em> An edge of the contact that has no faces of its own is compared with the faces within the tolerance, not within the rounding; before, the two end points alone became common.</p></li>
+<li><p><em>Bound of a fuse.</em> The volume that is lost is at most the merged distance times the smaller area. It is told only from 1e-9 of the volume on, and where the overlap is less than ten times this volume.</p></li>
 </ul>
 </section>
 <section id="details-by-name-details-py">
@@ -2819,6 +2832,24 @@ for all twelve sizes, and the depths of centre holes B are those of A and the he
 would be poor there. The factors are constant: the control points depend on module, diameter and clearance as the points do.</p></li>
 <li><p>A fillet circle of the radius q has its centre on the involute parallel to the flank, which is the same involute begun q / r_b farther round the base circle. At the root it touches the flank q before its own length of roll,
 at the tip q after it. If that is below the base circle, it touches the line to the axis. No equation has to be solved.</p></li>
+</ul>
+</section>
+<section id="what-the-survey-of-speed-found-props-cpp-distance-cpp-topo-cpp-mesh-cpp-offset-cpp">
+<h2>What the survey of speed found (<code class="docutils literal notranslate"><span class="pre">props.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">distance.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">topo.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">mesh.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">offset.cpp</span></code>)<a class="headerlink" href="#what-the-survey-of-speed-found-props-cpp-distance-cpp-topo-cpp-mesh-cpp-offset-cpp" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><em>Measures with many parameters</em> (<code class="docutils literal notranslate"><span class="pre">Moving</span></code> in <code class="docutils literal notranslate"><span class="pre">props.cpp</span></code>). Derivatives go through the integrals in blocks of 8 parameters. A block only integrates the faces and outlines that depend on it; the others have zero derivatives.</p></li>
+<li><p><em>The nearest point of a long edge</em> (<code class="docutils literal notranslate"><span class="pre">Edge::nearest</span></code>). A tree over the polyline, made at the first question and kept with the edge, gives the same place as the search of all its points.</p></li>
+<li><p><em>Bounds of swept sections</em> (<code class="docutils literal notranslate"><span class="pre">rings</span></code> in <code class="docutils literal notranslate"><span class="pre">distance.cpp</span></code>). A tube along a helix is a product: its points are S = sum A_k(u) C_k(v) with the few functions C_k of the section. Bounds of the second derivatives
+of A_k and C_k add up to much closer bounds than those of the control net, so a coil needs fewer triangles. Pieces are divided until their deviation is small against the <em>width</em> of the faces, not only
+against the part: a wire is thousands of times thinner than its coil is long.</p></li>
+<li><p><em>Limits of a search count from the size.</em> The search of <code class="docutils literal notranslate"><span class="pre">contact</span></code> may go through every piece of both parts before its limit starts. That of <code class="docutils literal notranslate"><span class="pre">crossings</span></code> looks, when its limit is reached, once more at 2000 candidates
+spread over all of them; before, it had only seen one end of two long faces. Both limits stay what they were for small parts. A search that ends at a limit is no proof that nothing is there.</p></li>
+<li><p><em>A plane and a torus.</em> The bound of their distance had left out the radius of the tube: a ring through a plate did not interfere. It is now the distance of the plane from the centre less both radii in its direction.</p></li>
+<li><p><em>Sizes across thin parts</em> (<code class="docutils literal notranslate"><span class="pre">across</span></code> in <code class="docutils literal notranslate"><span class="pre">mesh.cpp</span></code>). The nearest walls are asked first, and every node of the tree knows the smallest size below it: what cannot make the size smaller is left out. The nodes stay the same.</p></li>
+<li><p><em>A sheet that comes back to its own end</em> (<code class="docutils literal notranslate"><span class="pre">mk_thicken</span></code>). Only triangles that the wall can reach are asked.</p></li>
+<li><p><em>Ends of long faces</em> (<code class="docutils literal notranslate"><span class="pre">own</span></code> in <code class="docutils literal notranslate"><span class="pre">face_int</span></code>). An edge at the far end of a blend starts its integrals at the knot before it, and a rectangle makes up for it. The rectangle has two rows for every knot
+along v; where the edge has no more, as the tip of a wing, it is left out.</p></li>
+<li><p><em>Seeds of offset surfaces</em> are evaluated by the patches, as the search that follows; blends make hundreds of offset surfaces.</p></li>
 </ul>
 </section>
 </section>
@@ -2936,6 +2967,7 @@ at the tip q after it. If that is below the base circle, it touches the line to 
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#touching-parts-and-tags-of-edges-in-booleans-boolean-cpp-showcase3">Touching parts and tags of edges in Booleans (<code class="docutils literal notranslate"><span class="pre">boolean.cpp</span></code>, showcase3)</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#details-by-name-details-py">Details by name (<code class="docutils literal notranslate"><span class="pre">details.py</span></code>)</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#involute-splines-toothed-py">Involute splines (<code class="docutils literal notranslate"><span class="pre">toothed.py</span></code>)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#what-the-survey-of-speed-found-props-cpp-distance-cpp-topo-cpp-mesh-cpp-offset-cpp">What the survey of speed found (<code class="docutils literal notranslate"><span class="pre">props.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">distance.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">topo.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">mesh.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">offset.cpp</span></code>)</a></li>
 </ul>
   </nav></div>
 
@@ -2960,9 +2992,9 @@ at the tip q after it. If that is below the base circle, it touches the line to 
     </div>
   </div>
   
-  <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
-<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+  
+  <script defer src="../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17"></script>
 
   <footer class="bd-footer">
 <div class="bd-footer__inner bd-page-width">
@@ -2995,7 +3027,7 @@ at the tip q after it. If that is below the base circle, it touches the line to 
         <div class="footer-item">
 <p class="theme-version">
   <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
-  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.26.0.
 </p></div>
       
     </div>

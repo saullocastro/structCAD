@@ -32,6 +32,7 @@ Edge
 .. autoproperty:: Edge.vertices
 .. autoproperty:: Edge.midpoint
 .. autoproperty:: Edge.length
+.. autoproperty:: Edge.curvature
 .. autoproperty:: Edge.angle
 .. autoproperty:: Edge.smooth
 .. autoproperty:: Edge.concave
@@ -39,6 +40,8 @@ Edge
 .. autoproperty:: Edge.tangent
 .. automethod:: Edge.point_at
 .. automethod:: Edge.tangent_at
+.. automethod:: Edge.curvature_at
+.. automethod:: Edge.curvature_expr_at
 .. automethod:: Edge.expr_at
 .. automethod:: Edge.tag
 

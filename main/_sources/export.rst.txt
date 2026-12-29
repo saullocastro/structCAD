@@ -20,6 +20,9 @@ outline, and the reader has to find out which copies are the same edge. This is 
 (:doc:`distance`). structCAD writes lines, circles, ellipses and splines without error, and other intersection curves within
 about :math:`10^{-9}` of their length, so the copies agree far better than any usual tolerance.
 
+The solids of a :meth:`~structcad.Shape.fragment` share faces, and shapes that touch share edges. STEP and IGES write every solid with faces of its own, so this is lost, and a mesh
+of the parts that are read is not joined. ``part = m.read_step(path)`` and then ``m.fragment(part.solids)`` makes the common faces, edges and vertices again.
+
 An outline can be given twice, in space and in the parameters of the surface. The two should agree, but a program uses only
 one of them, and files exist where they differ. structCAD writes both from the same edge.
 

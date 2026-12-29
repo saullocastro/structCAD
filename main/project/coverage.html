@@ -25,17 +25,17 @@
     </style>
   </noscript>
   
-  <!-- Loaded before other Sphinx assets -->
-  <link href="../_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
-<link href="../_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+  
+  <link href="../_static/styles/theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
 
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
   
-  <!-- So that users can add custom icons -->
-  <script defer src="../_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
-  <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
-<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+  
+  <script defer src="../_static/scripts/fontawesome.js?digest=366ec14ee10bffa6bf17"></script>
+  
+  <link rel=preload as=script href="../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
+<link rel=preload as=script href="../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
     <script src="../_static/documentation_options.js?v=3ce10a4d"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
@@ -43,7 +43,7 @@
     <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'project/coverage';</script>
     <script>
-        DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
+        DOCUMENTATION_OPTIONS.theme_version = '0.26.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://saullocastro.github.io/structCAD/versions.json';
         DOCUMENTATION_OPTIONS.theme_switcher_version_match = 'main';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
@@ -79,7 +79,8 @@
   
   
   
-  <dialog id="pst-search-dialog">
+  
+  <dialog id="pst-search-dialog" tabindex="-1">
     
 <form class="bd-search d-flex align-items-center"
       action="../search.html"
@@ -94,7 +95,7 @@
          autocorrect="off"
          autocapitalize="off"
          spellcheck="false"/>
-  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+  <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
 </form>
   </dialog>
 
@@ -754,10 +755,10 @@
         <div class="navbar-item navbar-persistent--container">
           
 
-<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
- <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
 </button>
         </div>
       
@@ -770,15 +771,15 @@
     data-bs-toggle="dropdown"
     aria-haspopup="listbox"
     aria-controls="pst-version-switcher-list-2"
-    aria-label="Version switcher list"
+    aria-label="Documentation version: Choose version"
   >
-    Choose version  <!-- this text may get changed later by javascript -->
+    Choose version  <!-- this text may get changed later by JavaScript -->
     <span class="caret"></span>
   </button>
   <div id="pst-version-switcher-list-2"
     class="version-switcher__menu dropdown-menu list-group-flush py-0"
     role="listbox" aria-labelledby="pst-version-switcher-button-2">
-    <!-- dropdown will be populated by javascript on page load -->
+    <!-- dropdown will be populated by JavaScript on page load -->
   </div>
 </div></div>
       
@@ -804,10 +805,10 @@
   
     <div class="navbar-persistent--mobile">
 
-<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
- <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
 </button>
     </div>
   
@@ -1455,15 +1456,15 @@
     data-bs-toggle="dropdown"
     aria-haspopup="listbox"
     aria-controls="pst-version-switcher-list-3"
-    aria-label="Version switcher list"
+    aria-label="Documentation version: Choose version"
   >
-    Choose version  <!-- this text may get changed later by javascript -->
+    Choose version  <!-- this text may get changed later by JavaScript -->
     <span class="caret"></span>
   </button>
   <div id="pst-version-switcher-list-3"
     class="version-switcher__menu dropdown-menu list-group-flush py-0"
     role="listbox" aria-labelledby="pst-version-switcher-button-3">
-    <!-- dropdown will be populated by javascript on page load -->
+    <!-- dropdown will be populated by JavaScript on page load -->
   </div>
 </div></div>
         
@@ -1682,87 +1683,91 @@
 <td><p>done</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p>Minimum distance between shapes</p></td>
+<tr class="row-odd"><td><p>Curvature of edges</p></td>
+<td><p>done</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Edge.curvature</span></code>, <code class="docutils literal notranslate"><span class="pre">curvature_at()</span></code>: from the curve or, on intersections, from both surfaces, refused where these are tangent; <code class="docutils literal notranslate"><span class="pre">curvature_expr_at()</span></code> with <strong>exact derivatives</strong> for lines, circles and whole splines</p></td>
+</tr>
+<tr class="row-even"><td><p>Minimum distance between shapes</p></td>
 <td><p>done</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">distance()</span></code>, <code class="docutils literal notranslate"><span class="pre">distances()</span></code> (many points, signed), <code class="docutils literal notranslate"><span class="pre">interferes()</span></code>, <code class="docutils literal notranslate"><span class="pre">Model.clearance()</span></code>, <code class="docutils literal notranslate"><span class="pre">thickness()</span></code>: nearest points, all solutions, lower bound, <strong>exact derivatives</strong>. The bound is a strict proof for faces with exact second-derivative bounds; edges and offset NURBS faces use sampled bounds</p></td>
 </tr>
-<tr class="row-even"><td><p>Shape healing</p></td>
+<tr class="row-odd"><td><p>Shape healing</p></td>
 <td><p>done</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">check()</span></code>, <code class="docutils literal notranslate"><span class="pre">heal()</span></code>: sewing, vertices, tiny edges, slivers, orientation of closed shells, gaps closed by exact intersections; on request holes (plane or tangent patch), sides of open sheets, small features, faces that run through each other if exactly one closed part is left (<code class="docutils literal notranslate"><span class="pre">crossings()</span></code> gives the curves); cavities outside of their solid and outlines outside of their face are found; <code class="docutils literal notranslate"><span class="pre">info[&quot;changes&quot;]</span></code> lists all. Missing: repair of wrong surfaces</p></td>
 </tr>
-<tr class="row-odd"><td><p>Defeaturing (OCCT: <code class="docutils literal notranslate"><span class="pre">BRepAlgoAPI_Defeaturing</span></code>)</p></td>
+<tr class="row-even"><td><p>Defeaturing (OCCT: <code class="docutils literal notranslate"><span class="pre">BRepAlgoAPI_Defeaturing</span></code>)</p></td>
 <td><p>done</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">defeature()</span></code>: holes, pockets, bosses, blends and nets of blends, by selection or size, with derivatives. Refused: grooves around a shaft, neighbours that are splines and would have to be longer</p></td>
 </tr>
-<tr class="row-even"><td><p>Dimensions of shapes without parameters (no counterpart in OCCT)</p></td>
+<tr class="row-odd"><td><p>Dimensions of shapes without parameters (no counterpart in OCCT)</p></td>
 <td><p>done</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">dimension()</span></code>: distances of planes, axes and centres, radii of holes and blends, on imported or recognised shapes; same topology only</p></td>
 </tr>
-<tr class="row-odd"><td><p>STEP</p></td>
+<tr class="row-even"><td><p>STEP</p></td>
 <td><p>done</p></td>
 <td><p>export and import (<code class="docutils literal notranslate"><span class="pre">Model.read_step</span></code>, <code class="docutils literal notranslate"><span class="pre">docs/DESIGN.md</span></code>): AP203/214/242 B-rep solids and sheets, all analytic and spline surfaces, assemblies, units; names, colours and layers as tags. Export of assemblies with placements. Volume, area and centroid can be written and are compared when a file states them. Not read: colours of single uses of a part in an assembly, tessellated shapes. Edges that are lines, conics or iso curves are written as such, others as splines to 1e-9 of their length; the error is returned. Imported dimensions are numbers, so derivatives start with the features added to them</p></td>
 </tr>
-<tr class="row-even"><td><p>IGES</p></td>
+<tr class="row-odd"><td><p>IGES</p></td>
 <td><p>done</p></td>
 <td><p>import: <code class="docutils literal notranslate"><span class="pre">Model.read_iges</span></code>: solids, shells, trimmed and untrimmed surfaces (sewn), instances, groups, units, names as tags; limits in <code class="docutils literal notranslate"><span class="pre">docs/DESIGN.md</span></code>; colours are not read. Export (<code class="docutils literal notranslate"><span class="pre">iges_out.py</span></code>): solids (186), trimmed (144) and bounded (143) surfaces, names, colours, numbered levels, assemblies as subfigures; edges as in STEP</p></td>
 </tr>
-<tr class="row-odd"><td><p>glTF, OBJ, VRML</p></td>
+<tr class="row-even"><td><p>glTF, OBJ, VRML</p></td>
 <td><p>done</p></td>
 <td><p>export: shaded models with the normals of the exact surfaces, chosen deflection and angle, colours by tag, assemblies. Import of glTF, GLB and OBJ as triangles, see below; no import of VRML, no Draco compression</p></td>
 </tr>
-<tr class="row-even"><td><p>STL</p></td>
+<tr class="row-odd"><td><p>STL</p></td>
 <td><p>done</p></td>
 <td><p>export: watertight, chosen deflection and angle. Import: text and binary, see below</p></td>
 </tr>
-<tr class="row-odd"><td><p>Triangles to exact faces (no counterpart in OCCT)</p></td>
+<tr class="row-even"><td><p>Triangles to exact faces (no counterpart in OCCT)</p></td>
 <td><p>done</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">read_stl()</span></code>, <code class="docutils literal notranslate"><span class="pre">read_obj()</span></code>, <code class="docutils literal notranslate"><span class="pre">read_gltf()</span></code>, <code class="docutils literal notranslate"><span class="pre">from_triangles()</span></code>: planes, cylinders, cones, spheres, tori with standard deviations and doubts, tangent neighbours exactly tangent; smooth regions with four sides as splines. Noise with a standard deviation up to 1/200 of the smallest radius, 1/80 without corners where several blends meet (8 parts, 30 to 100 seeds each; table in <code class="docutils literal notranslate"><span class="pre">doc/source/mesh_import.rst</span></code>). Beyond that a message or plane triangles</p></td>
 </tr>
-<tr class="row-even"><td><p>Deformed shapes from finite element results (no counterpart in OCCT)</p></td>
+<tr class="row-odd"><td><p>Deformed shapes from finite element results (no counterpart in OCCT)</p></td>
 <td><p>done</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">mesh.field()</span></code>, <code class="docutils literal notranslate"><span class="pre">mesh.deformed()</span></code>, <code class="docutils literal notranslate"><span class="pre">Shape.deformed()</span></code>, <code class="docutils literal notranslate"><span class="pre">imperfection()</span></code>, <code class="docutils literal notranslate"><span class="pre">jig_shape()</span></code>: solids, sheets and wires of all face types, same topology and tags; rigid and linear maps exact, others as splines of degree 5 with measured errors, <strong>exact or total derivatives</strong>. One smooth map for the whole part: not for slits that open; self-contact is only warned about</p></td>
 </tr>
-<tr class="row-odd"><td><p>Parameters from a target (no counterpart in OCCT)</p></td>
+<tr class="row-even"><td><p>Parameters from a target (no counterpart in OCCT)</p></td>
 <td><p>done</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Shape.fit()</span></code>: least squares to deformed meshes, fields, points and other shapes, with bounds, rigid motion, weights and regularisation; remaining distances, standard deviations, parameters that cannot be told apart, <strong>exact derivatives with respect to the target</strong>. A local method: far starts can end in another minimum</p></td>
 </tr>
-<tr class="row-even"><td><p>Free-form deformation (no counterpart in OCCT)</p></td>
+<tr class="row-odd"><td><p>Free-form deformation (no counterpart in OCCT)</p></td>
 <td><p>done</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Shape.control_points()</span></code>, <code class="docutils literal notranslate"><span class="pre">Shape.free_form()</span></code>: box or patch of B-spline control points on top of the design parameters, sides where the displacement fades out, sparse matrix that drives mesh nodes, <strong>exact derivatives</strong>. The net is a box, not a curved lattice</p></td>
 </tr>
-<tr class="row-odd"><td><p>Faces as B-splines for isogeometric analysis (OCCT: <code class="docutils literal notranslate"><span class="pre">BRepBuilderAPI_NurbsConvert</span></code>, without quadrature)</p></td>
+<tr class="row-even"><td><p>Faces as B-splines for isogeometric analysis (OCCT: <code class="docutils literal notranslate"><span class="pre">BRepBuilderAPI_NurbsConvert</span></code>, without quadrature)</p></td>
 <td><p>done</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Face.spline()</span></code>, <code class="docutils literal notranslate"><span class="pre">splines()</span></code>: one rational patch per face, exact except for offsets of splines (measured error), positive weights; elements inside, outside and cut, <code class="docutils literal notranslate"><span class="pre">trimmed_quadrature()</span></code> with positive weights, on request with as few points as there are polynomials and with derivatives of the weights, <code class="docutils literal notranslate"><span class="pre">edge_quadrature()</span></code> for joints of any number of faces, <strong>with derivatives</strong>. Not: outlines around a whole cylinder without a seam, patches fitted to several faces</p></td>
 </tr>
-<tr class="row-even"><td><p>Still pictures</p></td>
+<tr class="row-odd"><td><p>Still pictures</p></td>
 <td><p>done</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">structcad.render.Scene</span></code>: shapes, assemblies, meshes and nodal fields with shading, soft shadows, ambient occlusion, edges, transparent parts, legends and labels; numpy, with matplotlib and Pillow for text and files. No textures, reflections or refraction; transparent parts cast no shadow</p></td>
 </tr>
-<tr class="row-odd"><td><p>Viewer</p></td>
+<tr class="row-even"><td><p>Viewer</p></td>
 <td><p>done</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">show()</span></code> of shapes, assemblies and meshes: a self-contained page for notebooks and browsers, with tags, exact measures, section with caps, hidden lines, exploded parts, fields on quadratic elements, deformed shapes, <strong>motion of the surface for a parameter</strong></p></td>
 </tr>
-<tr class="row-even"><td><p>Viewer on the web (no counterpart in OCCT)</p></td>
+<tr class="row-odd"><td><p>Viewer on the web (no counterpart in OCCT)</p></td>
 <td><p>done</p></td>
 <td><p>static application <code class="docutils literal notranslate"><span class="pre">web/</span></code>: <code class="docutils literal notranslate"><span class="pre">.scview</span></code>, glTF, STL; STEP, IGES and scripts with the kernel in WebAssembly, parameters as sliders. No editing with the mouse, no drawings, no textures, no Draco compression; needs WebGL 2</p></td>
 </tr>
-<tr class="row-odd"><td><p>Hidden-line removal</p></td>
+<tr class="row-even"><td><p>Hidden-line removal</p></td>
 <td><p>done</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">project()</span></code> of shapes and assemblies, parallel and perspective: exact visible and hidden pieces of sharp and smooth edges and outlines, <strong>with derivatives</strong>. Solids that overlap are reported, their common curve is not drawn</p></td>
 </tr>
-<tr class="row-even"><td><p>Drawings (OCCT has only the hidden lines and the symbols of dimensions on the screen)</p></td>
+<tr class="row-odd"><td><p>Drawings (OCCT has only the hidden lines and the symbols of dimensions on the screen)</p></td>
 <td><p>done</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Drawing</span></code>: standard, section, half, broken-out, detail, auxiliary and shortened views, several sheets; dimensions measured on the model with chains, baselines and ordinates, callouts of holes, chamfers and marked threads found on the faces, thin circles of threads in end views, bend lines of blanks, centre lines, tolerances, fits and the general class, geometric tolerances with datums, surface texture, welds, balloons and parts list; free places are found. SVG, PDF, DXF R12, dimensions as DIMENSION objects if wanted. Not: stepped sections, thin lines of threads in side views, automatic dimensioning</p></td>
 </tr>
-<tr class="row-odd"><td><p>Annotations of the model (XCAF GD&amp;T, materials)</p></td>
+<tr class="row-even"><td><p>Annotations of the model (XCAF GD&amp;T, materials)</p></td>
 <td><p>done</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Pmi</span></code>: sizes, distances, angles, deviations, fits, datums, geometric tolerances, notes, materials, measured on the faces, written to and read from STEP AP242. Not: annotations of edges, composite tolerances, datum targets, graphic annotations</p></td>
 </tr>
-<tr class="row-even"><td><p>Assemblies, colours, layers</p></td>
+<tr class="row-odd"><td><p>Assemblies, colours, layers</p></td>
 <td><p>done</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Assembly</span></code>: placements, or constraints (<code class="docutils literal notranslate"><span class="pre">mate</span></code>, <code class="docutils literal notranslate"><span class="pre">align</span></code>, <code class="docutils literal notranslate"><span class="pre">coaxial</span></code>, <code class="docutils literal notranslate"><span class="pre">distance</span></code>, <code class="docutils literal notranslate"><span class="pre">angle</span></code>) solved <strong>with derivatives</strong> of the positions, masses, distances and common volumes; parts list, interference, exploded positions; colours and layers are tags of faces, kept through operations. No joints with limits, no undo or document framework</p></td>
 </tr>
-<tr class="row-odd"><td><p>Surface triangulation</p></td>
+<tr class="row-even"><td><p>Surface triangulation</p></td>
 <td><p>done</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">tessellate()</span></code> for display: closed, exact normals, proven deflection (measured on offsets of splines and on free edges), derivatives of the nodes; also at ends of folds, cusps and edges that nearly coincide, and every loop is bounded (<code class="docutils literal notranslate"><span class="pre">verification/tess/random_parts.py</span></code>); quality meshes with <code class="docutils literal notranslate"><span class="pre">mesh()</span></code></p></td>
 </tr>
@@ -1803,7 +1808,7 @@ Gmsh (“Frontal-Delaunay for quads”, recombined, same numbers of elements) 0.
 <li><p>layers of swept solids: number, ratio, given heights (plies), by solid; <code class="docutils literal notranslate"><span class="pre">swept_parts()</span></code> divides plates with bosses and pads, flanges, tees and brackets into parts for hexahedra, or cuts where told.
 Not: automatic cuts other than planes and cylinders of faces; side faces with more than four edges need a cut</p></li>
 <li><p>rows of elements along edges and around holes (<code class="docutils literal notranslate"><span class="pre">rows</span></code>): number, first height, ratio; refused if they do not fit</p></li>
-<li><p>sizes from the curvature stop at a tenth of <code class="docutils literal notranslate"><span class="pre">size</span></code> (less on small faces, not below 1/40) unless <code class="docutils literal notranslate"><span class="pre">min_size</span></code> is given, with a warning where elements turn by more than one radian</p></li>
+<li><p>sizes from the curvature stop at a tenth of <code class="docutils literal notranslate"><span class="pre">size</span></code> (less on small faces, not below 1/40) unless <code class="docutils literal notranslate"><span class="pre">min_size</span></code> is given, with a warning where elements turn by more than one radian; an edge has at least one side for every 120 degrees at any size, and with <code class="docutils literal notranslate"><span class="pre">min_size</span></code> a warning tells triangles of sheets that stand square to their surface or are folded over</p></li>
 <li><p>equal meshes on opposite faces (<code class="docutils literal notranslate"><span class="pre">periodic</span></code>), by a translation or a rotation: all element types; for sheets also edges</p></li>
 <li><p>sheets, edges and vertices inside a solid are kept by tetrahedra; a sheet that ends inside a sweep or lies across it is refused for hexahedra</p></li>
 <li><p>a ring of solids that are swept into each other all the way round is refused for one of them</p></li>
@@ -1897,9 +1902,9 @@ Gmsh’s HXT: 2.5 and 1.4 s for the block, 2.7 and 1.6 s for the casting, 14 and
     </div>
   </div>
   
-  <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
-<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+  
+  <script defer src="../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17"></script>
 
   <footer class="bd-footer">
 <div class="bd-footer__inner bd-page-width">
@@ -1932,7 +1937,7 @@ Gmsh’s HXT: 2.5 and 1.4 s for the block, 2.7 and 1.6 s for the casting, 14 and
         <div class="footer-item">
 <p class="theme-version">
   <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
-  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.26.0.
 </p></div>
       
     </div>

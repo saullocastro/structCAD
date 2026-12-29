@@ -68,6 +68,23 @@ Every answer of this kind is checked before it is given: the volumes of :math:`A
 :math:`A \cup B` have to add up to those of the operands, and points of the space have to be on the right side. If no tolerance passes
 the check, the operation raises an error that names the faces. It does not return a wrong solid.
 
+Parts that touch along a line
+-----------------------------
+
+A round bar on a plate has one line in common with it. ``fragment``, ``fuse`` and ``cells`` make this line an edge of both, so a mesh has common nodes there. A gap or an overlap below the tolerance
+is joined too, and ``fragment`` says so with a warning. The line stays when a later cut, chamfer, fillet or :meth:`.Shape.unify` changes the parts elsewhere:
+
+.. code-block:: python
+
+    >>> m = sc.Model()
+    >>> bar = m.cylinder(2, 10, center=(0, 5, 2), axis=(0, 1, 0))
+    >>> both = m.box(20, 20, 3, origin=(-10, 0, -3)).fragment(bar)
+    >>> line = lambda s: [round(e.length, 6) for e in s.edges if len(e.faces) > 2]
+    >>> line(both), line(both.chamfer(0.5, lambda e: e.midpoint == (10, 10, 0)))
+    ([10.0], [10.0])
+
+A STEP or IGES file does not hold it: each solid has its own edges there. ``m.fragment(part.solids)`` joins them again after reading.
+
 Advice
 ------
 
