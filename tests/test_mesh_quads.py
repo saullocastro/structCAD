@@ -222,3 +222,32 @@ def test_a_line_that_ends_in_a_face_has_sides_of_elements():
                 sides[up] |= {tuple(sorted((int(r[k]), int(r[(k + 1) % n])))) for k in range(n)}
         line = {q for q in sides[1] if (abs(X[list(q), 2]) < 1e-9).all()}
         assert line and line <= sides[0], i
+
+
+BEAMS = {      # webs of floor beams, height, holes (x, y, r), notches in the upper side (x, width, depth), lines across, sizes
+    "holes and ribs": (814.4, 136.5, [(65.6 + 109.33 * i, 68.25, 37.1) for i in range(7)], [], [120.3 + 109.33 * i for i in range(7)], 18.95),
+    "holes": (1500., 110., [(100. + 200 * i, 55., 30.) for i in range(7)], [], [], 14.5),
+    "holes and notches": (1500., 110., [(140. + 320 * i, 50., 18.) for i in range(5)], [(300. + 480 * i, 42., 30.) for i in range(3)], [], 13.5)}
+
+
+def web(m, L, H, holes, notches, lines):
+    s = m.rect(L, H)
+    for x, y, r in holes:
+        s = s - m.disk(r, (x, y, 0.))
+    for x, a, b in notches:
+        s = s - m.rect(a, 2 * b, origin=(x - a / 2, H - b, 0.))
+    return s.fragment(*[m.line((x, 0, 0), (x, H, 0)).extrude((0, 0, 20.)) for x in lines]) if lines else s
+
+
+@pytest.mark.parametrize("name", BEAMS)
+def test_few_corners_below_45_degrees_in_floor_beams(name):
+    # Abaqus names elements distorted that have a corner below 45 or above 135 degrees. Median and sum of sizes in small steps: one mesh alone hangs on rounding.
+    *shape, h = BEAMS[name]
+    s, bad, n = web(sc.Model(), *shape), [], 0
+    for k in range(9):
+        J = scaled(s.mesh(h * (1 + .004 * (k - 4)), element="quad"))
+        bad.append(int((J < np.sin(np.pi / 4)).sum()))
+        n += len(J)
+        assert J.min() > .3
+    print(name, bad, n)
+    assert sum(bad) < LIMIT * n
