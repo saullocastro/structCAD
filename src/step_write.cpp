@@ -65,7 +65,7 @@ struct StepPart {                                            // faces of one sha
     std::string t = "EDGE_CURVE('e" + std::to_string(e) + "',"; const int a = V(d.v0), b = V(d.v1); s.ref(t, a); t += ','; s.ref(t, b); t += ','; s.ref(t, id); t += same ? ",.T.)" : ",.F.)"; return edge[e] = s.add(std::move(t), true); }
   std::unordered_map<int, OutCurve> curves; const OutCurve &curve(int e) { auto it = curves.find(e); return it != curves.end() ? it->second : curves.emplace(e, edge_curve(m, e)).first->second; }
   // Axis and zero direction of a sphere in the file. Any do in theory, but a reader fits a curve in the chart of the sphere to every edge that is neither a parallel nor a meridian, and divides edges that cross the
-  // seam (OCCT with an error of 1e-5 of the radius). So the axis that makes the longest part of the outline parallels and meridians, not running over a pole, and a seam along the first edge beside a gap, or through a vertex if the face goes all round.
+  // seam (OCCT with an error of 1e-5 of the radius). So the axis that makes parallels and meridians of the outline, not running over a pole, or else keeps its other edges away from the poles, and a seam along the first edge beside a gap, or through a vertex if the face goes all round.
   void ball_frame(Surf<double> &s, int f) {
     std::vector<int> on; for (auto &l : m.F[f].loops) for (auto &h : l) if (std::find(on.begin(), on.end(), h.e) == on.end()) on.push_back(h.e);
     struct Ring { const Curve<double> *c; V3 n; double len; bool great; }; std::vector<Ring> ring;
@@ -73,8 +73,17 @@ struct StepPart {                                            // faces of one sha
     std::vector<V3> way{s.ez}; for (auto &r : ring) way.push_back(r.n);
     for (size_t i = 0; i < std::min<size_t>(ring.size(), 8); i++) for (size_t j = 0; j < i; j++) if (ring[i].great && ring[j].great) if (const V3 d = cross(ring[i].n, ring[j].n); norm(d) > 1e-3) way.push_back(unit(d));
     auto over = [&](const Curve<double> &c, const V3 &d) { const double a = std::min(c.t0, c.t1), b = std::max(c.t0, c.t1), t = std::atan2(dot(d, c.ey), dot(d, c.ex)), w = t - a - 2 * PI * std::floor((t - a) / (2 * PI)); return w > 1e-7 && w < b - a - 1e-7 && w < 2 * PI - 1e-7; };
-    double most = -1; V3 z = s.ez;
-    for (auto &d : way) { double sum = 0; for (auto &r : ring) if (norm(cross(r.n, d)) < 1e-9 || (r.great && std::fabs(dot(r.n, d)) < 1e-9 && !over(*r.c, d) && !over(*r.c, d * -1.0))) sum += r.len; if (sum > most * (1 + 1e-9) + 1e-12 * s.a) most = sum, z = d; }
+    // The fitted curve is the worse the closer its edge comes to a pole, where the azimuth turns quickly: 7e-5 of the volume at 0.05 of the radius, 2e-8 far away. Where the edges cannot all be parallels and
+    // meridians, directions between their axes compete too
+    if (std::any_of(on.begin(), on.end(), [&](int e) { const auto &c = curve(e).c; return c.type != CT::Ellipse || c.a != c.b; }) || ring.size() > 1) {
+      const size_t n = std::min<size_t>(ring.size(), 6); for (size_t i = 0; i < n; i++) for (size_t j = 0; j < i; j++) for (int g : {1, -1}) if (const V3 d = ring[i].n + ring[j].n * (double)g; norm(d) > 1e-3) way.push_back(unit(d));
+      for (int i = -1; i < 2; i++) for (int j = -1; j < 2; j++) for (int k = 0; k < 2; k++) if (k || j > 0 || (j == 0 && i > 0)) way.push_back(unit(s.ex * i + s.ey * j + s.ez * k)); }
+    std::vector<std::vector<V3>> dots; for (int e : on) { const auto &c = curve(e).c; dots.emplace_back(); for (int i = 0; i <= 32; i++) dots.back().push_back((c.eval(c.t0 + (c.t1 - c.t0) * i / 32) - s.o) * (1 / s.a)); }
+    double least = 1e300; V3 z = s.ez;
+    for (auto &d : way) { double sum = 0; size_t k = 0;
+      for (size_t i = 0; i < on.size() && sum < least; i++) { const auto &c = curve(on[i]).c; const Ring *r = c.type == CT::Ellipse && c.a == c.b ? &ring[k++] : nullptr; if (r && (norm(cross(r->n, d)) < 1e-9 || (r->great && std::fabs(dot(r->n, d)) < 1e-9 && !over(c, d) && !over(c, d * -1.0)))) continue;
+        double gap = 1; for (auto &q : dots[i]) gap = std::min(gap, norm(cross(q, d))); gap = std::max(gap, 1e-3); sum += m.E[on[i]].len / (gap * gap * gap); }
+      if (sum < least * (1 - 1e-9)) least = sum, z = d; }
     V3 x = std::fabs(dot(s.ex, z)) < .9 ? s.ex : s.ey; x = unit(x - z * dot(x, z)); const V3 y = cross(z, x); std::vector<std::pair<double, double>> part;      // azimuths that the edges cover
     auto turn = [&](const V3 &p, double &a) { const V3 r = p - s.o; const double u = dot(r, x), v = dot(r, y); if (std::hypot(u, v) < 1e-6 * s.a) return false; a = std::atan2(v, u); return true; };
     double first = 0; bool have = false;
