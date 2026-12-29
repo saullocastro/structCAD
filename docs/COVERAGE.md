@@ -32,6 +32,8 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
 | Surface filling, N-sided patches | done | `fill()`, `fill_hole()`: position, tangency, curvature, inner points (up to 20); up to 128 corners, 8 with continuity of the curvature, none that turns inwards. Curvature is approximate near corners; no curves inside the patch as constraints |
 | Transformations | done | non-uniform scaling for planar and NURBS geometry |
 | Mass properties | done | **plus exact parameter derivatives** |
+| Points at equal lengths (`GCPnts_UniformAbscissa`), copies in a pattern | done | `stations()`: by number, spacing or fractions, between lengths or points, over several edges, with tangent, normal and binormal, **as expressions with exact derivatives**; `repeat()`: copies in a row or at stations, with a tag for each. No copies that bend with the curve |
+| Side of the normals of sheets (OCCT: `Reverse()` of single faces) | done | `orient()`: by a direction, a point or an axis, for each face or for connected sheets by their area; faces without a clear side are refused by name |
 | Point classification, bounding box | done | |
 | Curvature of edges | done | `Edge.curvature`, `curvature_at()`: from the curve or, on intersections, from both surfaces, refused where these are tangent; `curvature_expr_at()` with **exact derivatives** for lines, circles and whole splines |
 | Minimum distance between shapes | done | `distance()`, `distances()` (many points, signed), `interferes()`, `Model.clearance()`, `thickness()`: nearest points, all solutions, lower bound, **exact derivatives**. The bound is a strict proof for faces with exact second-derivative bounds; edges and offset NURBS faces use sampled bounds |

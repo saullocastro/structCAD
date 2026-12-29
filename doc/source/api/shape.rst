@@ -161,11 +161,13 @@ Transformations
     Shape.rotate
     Shape.mirror
     Shape.scale
+    Shape.repeat
 
 .. automethod:: Shape.translate
 .. automethod:: Shape.rotate
 .. automethod:: Shape.mirror
 .. automethod:: Shape.scale
+.. automethod:: Shape.repeat
 
 Planar wires
 ------------
@@ -187,15 +189,29 @@ See :doc:`../curves_fill`.
 .. automethod:: Shape.trim
 .. automethod:: Shape.extend
 
+Places along a wire
+-------------------
+
+See :doc:`../stations`; the classes of the result are in :doc:`stations`.
+
+.. autosummary::
+    :nosignatures:
+
+    Shape.stations
+
+.. automethod:: Shape.stations
+
 Open sheets
 -----------
 
 .. autosummary::
     :nosignatures:
 
+    Shape.orient
     Shape.outline
     Shape.fill_hole
 
+.. automethod:: Shape.orient
 .. automethod:: Shape.outline
 .. automethod:: Shape.fill_hole
 

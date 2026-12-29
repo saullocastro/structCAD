@@ -2850,10 +2850,10 @@ class Shape:
 
         the second equation by the implicit function theorem. With `n` places :math:`l_i = l_a + (l_b - l_a)\,i / (n - 1)`, where the length of the wire depends on the parameters as well.
         On lines and circles all this is a formula. On other curves the points and the speed are Chebyshev polynomials of degree 16 on pieces that
-        are halved until the last coefficients are below 1e-12 of the length, and :math:`S` is the exact integral of the polynomial of the speed.
+        are halved until the last coefficients of both are below 1e-12, relative to the length and to the mean speed, and :math:`S` is the exact integral of the polynomial of the speed.
 
-        The expressions hold for other values of the parameters too, for :meth:`structcad.mesh.FEMesh.morph` for instance, as long as every place stays on its edge. :meth:`rebuild` finds
-        the places anew. The number of places by `spacing` is a whole number and has no derivative.
+        The expressions hold for other values of the parameters too, for :meth:`structcad.mesh.FEMesh.morph` for instance, as long as every place stays on its edge: on an ellipse whose axes change by
+        30 % they are exact to 1e-10 of the size. On an intersection of two surfaces this holds near the present values only. :meth:`rebuild` finds the places anew, whatever the change. The number of places by `spacing` is a whole number and has no derivative.
 
         On a plane wire with the plane normal :math:`m` the normal to the right is :math:`t \times m`. The binormal :math:`t \times n` is then :math:`m` for normals to the left, and for those
         outside a wire that runs clockwise about :math:`m`; else it is :math:`-m`.
