@@ -160,6 +160,7 @@ def test_damaged_file_ends_in_time(tmp_path):
     assert time.process_time() - t < 6                                                       # 0.3 s
 
 
+@pytest.mark.skipif(sys.platform == "emscripten", reason="needs other processes, which WebAssembly does not have")
 def test_damaged_file_does_not_crash(tmp_path):
     """An arc whose centre is moved: a point at the start of the first strip of a face was put before it, outside the memory."""
     m = sc.Model()
