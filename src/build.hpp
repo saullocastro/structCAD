@@ -30,6 +30,7 @@ Body mk_revolve(Model &m, const Body &b, const E3 &p, const E3 &axis, const Expr
 struct EndSlope { enum { Free, Vector, Normal, Faces } kind = Free; E3 v; Expr k{1.0}; Body b; };      // slope of a loft at one end: dX/dv, perpendicular to the section, or tangent to faces of b
 struct LoftOptions { bool ruled = false, solid = true, closed = false; EndSlope end[2]; };
 Body mk_loft(Model &m, const std::vector<Body> &sections, const LoftOptions &o);
+bool loft_is_simple(const Model &m, const Body &b);      // true: proved that this loft does not cross itself; false: not known
 struct SweepOptions {
   enum { Minimal, Frenet, Upright, Fixed, Guide } frame = Minimal; E3 up; Body guide; bool contact = false, bylength = false;      // up: direction that stays in the section; contact: the section is scaled so that it stays on the guide
   bool close = false, round = false, hasbend = false; Expr bend;                               // close: the twist that closes the path; round: corners as revolved sections; bend: radius of the path at kinks

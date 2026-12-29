@@ -189,4 +189,73 @@ struct Lofter {
 };
 }  // namespace
 Body mk_loft(Model &m, const std::vector<Body> &sec, const LoftOptions &o) { Lofter l(m, o); return l.run(sec); }
+
+// ---------------------------------------------------------------- a proof that a loft does not cross itself
+// For sections in parallel planes. If every row j of control points lies in a plane of this direction, and all rows have the same weights, the height depends on v alone; if it grows with v,
+// points of different v never meet, and only the outline at each v has to be simple. It is the sum of N_j(v) C_j(u), where C_j is the curve of the row j: the vector between two of its points
+// is a mean, with weights >= 0, of those in the rows. So a direction d that has a positive product with all vectors from the control points of a piece A to those of a piece B, in every row, keeps A and
+// B apart at every v; one that has it with all legs of the polygons of a piece shows that this piece runs forwards. Pieces of which this is not found are halved, or the rows are divided at the
+// spans of v. True is a proof, up to rounding; false says nothing: then the full search decides.
+namespace {
+struct Simple {
+  struct Piece { int p, a, b, depth; std::vector<V2> x; std::vector<double> w; int kid = -1; };      // Bezier piece of all rows, p + 1 points for each; a, b: its joints
+  std::vector<Piece> P; std::vector<int> S; int pv = 1, lo = 0, hi = 0, joints = 0; double size = 0; long work = 0, most = 0;      // S: last row of each span of v; rows lo..hi - 1 are not points
+  struct Cone { V2 a, b; bool any = false;      // all vectors so far lie between a and b, less than half a turn apart
+    bool add(const V2 &q) { if (!any) { a = b = q; any = q.u != 0 || q.v != 0; return any; } const double x = cross2(a, q), y = cross2(q, b); if (x >= 0 && y >= 0) return x > 0 || y > 0 || a.u * q.u + a.v * q.v > 0; if (x < 0) { a = q; return y > 0; } b = q; return x > 0; }
+    V2 mid() const { const V2 p = a * (1 / std::hypot(a.u, a.v)), q = b * (1 / std::hypot(b.u, b.v)), s = p + q; return s * (1 / std::max(std::hypot(s.u, s.v), 1e-300)); } };
+  static double dot2(const V2 &a, const V2 &b) { return a.u * b.u + a.v * b.v; }
+  bool forward(const V2 &d, const V2 &q) const { const double z = dot2(d, q); return z > 1e-12 * size && z * z > 1e-12 * dot2(q, q); }
+  int halves(int i) { if (P[i].kid >= 0) return P[i].kid; const int p = P[i].p, R = (int)P[i].x.size() / (p + 1); Piece c[2]; for (int s : {0, 1}) { c[s] = P[i]; c[s].depth++; } c[0].b = c[1].a = joints++; std::vector<double> w = P[i].w; std::vector<V2> y(p + 1);
+    for (int r = 0; r < R; r++) { std::copy_n(&P[i].x[r * (p + 1)], p + 1, y.begin()); w = P[i].w; for (int l = 0; l <= p; l++) { c[0].x[r * (p + 1) + l] = y[0]; c[0].w[l] = w[0]; c[1].x[r * (p + 1) + p - l] = y[p - l]; c[1].w[p - l] = w[p - l];
+        for (int k = 0; k < p - l; k++) { const double g = w[k] + w[k + 1]; y[k] = (y[k] * w[k] + y[k + 1] * w[k + 1]) * (1 / g); w[k] = g / 2; } } }
+    const int k = (int)P.size(); P.push_back(std::move(c[0])); P.push_back(std::move(c[1])); return P[i].kid = k; }
+  // the vectors of a row that must go forwards: legs of A (B < 0); from A to the joint and on to B; or from A to B
+  template <class F> bool vectors(int A, int B, bool joined, int r, const F &f) const { const Piece &a = P[A]; const V2 *x = &a.x[r * (a.p + 1)]; if (B < 0) { bool any = false; for (int k = 0; k < a.p; k++) { const V2 q = x[k + 1] - x[k]; if (dot2(q, q) < 1e-28 * size * size) continue; if (!f(q)) return false; any = true; } return any; }
+    const Piece &b = P[B]; const V2 *y = &b.x[r * (b.p + 1)]; if (joined) { for (int k = 0; k < a.p; k++) if (!f(x[a.p] - x[k])) return false; for (int k = 1; k <= b.p; k++) if (!f(y[k] - y[0])) return false; return true; }
+    for (int k = 0; k <= a.p; k++) for (int l = 0; l <= b.p; l++) if (!f(y[l] - x[k])) return false; return true; }
+  bool holds(const V2 &d, int A, int B, bool joined, int r0, int r1) const { if (B < 0 || joined) { for (int r = r0; r < r1; r++) if (!vectors(A, B, joined, r, [&](const V2 &q) { return forward(d, q); })) return false; return true; }
+    const Piece &a = P[A], &b = P[B]; for (int r = r0; r < r1; r++) { const V2 *x = &a.x[r * (a.p + 1)], *y = &b.x[r * (b.p + 1)]; double s = -1e300, t = 1e300; for (int k = 0; k <= a.p; k++) s = std::max(s, dot2(d, x[k])); for (int k = 0; k <= b.p; k++) t = std::min(t, dot2(d, y[k])); if (!(t - s > 1e-6 * size)) return false; } return true; }      // so near the full search has tolerances
+  bool found(int A, int B, bool joined, int r0, int r1, int step) { Cone c; for (int r = r0;; r = std::min(r + step, r1 - 1)) { work += B < 0 || joined ? P[A].p + 4 : (P[A].p + 1) * (P[B].p + 1); if (!vectors(A, B, joined, r, [&](const V2 &q) { return c.add(q); })) return false; if (r == r1 - 1) break; } work += 2 * (r1 - r0); return holds(c.mid(), A, B, joined, r0, r1); }
+  // piece A against piece B, or within itself (B < 0), in the spans s0..s1 - 1 of v
+  bool prove(int A, int B, int s0, int s1) {
+    bool joined = false; if (B >= 0) { if (P[B].b == P[A].a) std::swap(A, B); joined = P[A].b == P[B].a; } const bool ring = B < 0 ? P[A].a == P[A].b : joined && P[B].b == P[A].a;      // both ends in common: not in one direction
+    const int r0 = std::max(S[s0] - pv, lo), r1 = std::min(S[s1 - 1] + 1, hi), n = r1 - r0; if (n < 1 || work > most) return false;
+    if (!ring) { if (n > 3 && found(A, B, joined, r0, r1, (n + 1) / 2)) return true; if (found(A, B, joined, r0, r1, 1)) return true; const int r = (r0 + r1) / 2, s = (s0 + s1) / 2; if (s1 - s0 > 1 && found(A, B, joined, r, r + 1, 1)) return prove(A, B, s0, s) && prove(A, B, s, s1); }
+    const int c = B < 0 || P[A].depth <= P[B].depth ? A : B; if (P[c].depth > 5) return false; const int k = halves(c); if (B < 0) return prove(k, -1, s0, s1) && prove(k + 1, -1, s0, s1) && prove(k, k + 1, s0, s1);
+    const int o = c == A ? B : A; return prove(k, o, s0, s1) && prove(k + 1, o, s0, s1); }
+  // runs of pieces that follow each other, with their extents in 8 directions in every row: most pairs of pieces are far apart, and need no look of their own
+  struct Run { int a, b, kid = -1; std::vector<double> lo, hi; }; std::vector<Run> T;
+  void fill(int i) { const int a = T[i].a, b = T[i].b, R = hi - lo; std::vector<double> l(8 * R, 1e300), h(8 * R, -1e300); work += 4 * R;
+    if (b - a > 1) { const int k = T[i].kid = (int)T.size(), c = (a + b) / 2; T.push_back({a, c}); T.push_back({c, b}); fill(k); fill(k + 1); for (int s : {k, k + 1}) for (int j = 0; j < 8 * R; j++) l[j] = std::min(l[j], T[s].lo[j]), h[j] = std::max(h[j], T[s].hi[j]); }
+    else for (int m = 0; m < 8; m++) { const V2 d{std::cos(m * PI / 8), std::sin(m * PI / 8)}; const int p = P[a].p; for (int r = 0; r < R; r++) for (int k = 0; k <= p; k++) { const double z = dot2(d, P[a].x[(lo + r) * (p + 1) + k]); l[m * R + r] = std::min(l[m * R + r], z); h[m * R + r] = std::max(h[m * R + r], z); } }
+    T[i].lo.swap(l); T[i].hi.swap(h); }
+  bool apart(const Run &x, const Run &y) { const int R = hi - lo; for (int m = 0; m < 8; m++) for (const auto &q : {std::make_pair(&x, &y), std::make_pair(&y, &x)}) { const double *h = &q.first->hi[m * R], *l = &q.second->lo[m * R]; int r = 0; while (r < R && l[r] - h[r] > 1e-6 * size) r++; work += r / 8 + 1; if (r == R) return true; } return false; }
+  bool all(int x, int y) { const int k = T[x].kid, n = (int)S.size(); if (work > most) return false; if (x == y) return k < 0 ? prove(T[x].a, -1, 0, n) : all(k, k) && all(k + 1, k + 1) && all(k, k + 1);
+    if (apart(T[x], T[y])) return true; const int l = T[y].kid; if (k < 0 && l < 0) return prove(T[x].a, T[y].a, 0, n); if (l < 0 || (k >= 0 && T[x].b - T[x].a >= T[y].b - T[y].a)) return all(k, y) && all(k + 1, y); return all(x, l) && all(x, l + 1); }
+};
+}  // namespace
+bool loft_is_simple(const Model &m, const Body &b) {
+  std::vector<int> F = b.faces; for (auto &s : b.solids) for (auto &h : s.shells) for (auto &u : h) F.push_back(u.f); std::vector<const Surf<double> *> N, caps; BBox bb; if (b.solids.size() > 1 || (b.solids.size() == 1 && b.solids[0].shells.size() > 1)) return false;
+  for (int f : F) { const auto &s = m.ev().surf(m.F[f].surf); if (s.type == ST::Plane) { caps.push_back(&s); continue; } if (s.type != ST::Nurbs || s.hasoff) return false; N.push_back(&s); for (auto &x : s.cp) bb.add(x); }
+  const double size = bb.diag(); if (N.empty() || !(size > 0)) return false; V3 z;
+  // the direction across the ends, or across the first row that is not a point: from two far points of it
+  if (!caps.empty()) z = unit(cross(caps[0]->ex, caps[0]->ey)); else for (int r : {0, 1}) { const V3 o = N[0]->cp[r]; V3 a, n; for (auto *s : N) for (int i = 0; i < s->nu; i++) { const V3 q = s->cp[i * s->nv + r] - o; if (dot(q, q) > dot(a, a)) a = q; } for (auto *s : N) for (int i = 0; i < s->nu; i++) { const V3 q = cross(a, s->cp[i * s->nv + r] - o); if (dot(q, q) > dot(n, n)) n = q; } if (norm(n) > 1e-6 * size * norm(a) && norm(a) > 1e-6 * size) { z = unit(n); break; } }
+  if (norm(z) == 0) return false; if (dot(z, N[0]->cp[N[0]->nv - 1] - N[0]->cp[0]) < 0) z = -z; const V3 ex = unit(cross(z, std::fabs(z.x) < 0.6 ? V3(1, 0, 0) : V3(0, 1, 0))), ey = cross(z, ex), O = bb.lo; struct Strip { std::vector<double> h; std::vector<const Surf<double> *> s; }; std::vector<Strip> T;
+  for (auto *s : N) { std::vector<double> h(s->nv); for (int j = 0; j < s->nv; j++) h[j] = dot(z, s->cp[j] - O); Strip *t = nullptr; for (auto &q : T) if (std::fabs(q.h[0] - h[0]) < 1e-9 * size) t = &q; if (!t) { T.push_back({h, {}}); t = &T.back(); } t->s.push_back(s); if (*s->kv != *t->s[0]->kv || s->pv != t->s[0]->pv) return false; }
+  // ruled lofts: a strip between each two sections, which share the section
+  std::sort(T.begin(), T.end(), [](const Strip &a, const Strip &b) { return a.h[0] < b.h[0]; }); for (size_t i = 0; i + 1 < T.size(); i++) if (std::fabs(T[i].h.back() - T[i + 1].h[0]) > 1e-9 * size) return false;
+  for (auto *p : caps) { const double h = dot(z, p->o - O); if (std::fabs(dot(z, unit(p->ex))) > 1e-9 || std::fabs(dot(z, unit(p->ey))) > 1e-9 || std::min(std::fabs(h - T[0].h[0]), std::fabs(h - T.back().h.back())) > 1e-9 * size) return false; }
+  for (auto &t : T) { Simple q; q.size = size; q.pv = t.s[0]->pv; q.lo = 0; const int nv = q.hi = t.s[0]->nv; const auto &kv = *t.s[0]->kv; for (int j = q.pv; j < nv; j++) if (kv[j + 1] > kv[j]) q.S.push_back(j);
+    double off = 0, rate = 0; for (int j = 0; j + 1 < nv; j++) if (!(t.h[j + 1] - t.h[j] > 1e-6 * size)) return false;
+    bool tip[2]; for (int e : {0, 1}) { const int j = e ? nv - 1 : 0; tip[e] = true; for (auto *s : t.s) for (int i = 0; i < s->nu && tip[e]; i++) tip[e] = norm(s->cp[i * nv + j] - t.s[0]->cp[j]) < 1e-12 * size; } std::vector<V2> y; std::vector<std::array<int, 2>> ends; std::vector<std::vector<V2>> col;
+    for (auto *s : t.s) { const int nu = s->nu, p = s->pu; y.resize(nu * nv); for (int i = 0; i < nu; i++) for (int j = 0; j < nv; j++) { const V3 x = s->cp[i * nv + j] - O; y[i * nv + j] = {dot(ex, x), dot(ey, x)}; off = std::max(off, std::fabs(dot(z, x) - t.h[j])); if (!s->w.empty()) { const double g = s->w[i * nv], w = s->w[i * nv + j]; if (!(g > 0)) return false; off = std::max(off, 4 * size * std::fabs(w / g - 1)); }
+        if (j) { const V2 d = y[i * nv + j] - y[i * nv + j - 1]; rate = std::max(rate, std::hypot(d.u, d.v) / (t.h[j] - t.h[j - 1])); } }
+      std::array<int, 2> id{-1, -1}; for (int e : {0, 1}) { std::vector<V2> c(y.begin() + (e ? (nu - 1) * nv : 0), y.begin() + (e ? nu * nv : nv)); for (size_t k = col.size(); k-- > 0 && id[e] < 0;) { bool same = true; for (int j = nv - 1; j >= 0 && same; j--) same = std::hypot(col[k][j].u - c[j].u, col[k][j].v - c[j].v) < 1e-10 * size; if (same) id[e] = (int)k; } if (id[e] < 0) { id[e] = (int)col.size(); col.push_back(c); } } ends.push_back(id);
+      Patches::Dir D; D.init(*s->ku, p, nu); const size_t first = q.P.size(); for (int k = p; k < nu; k++) { if (D.at[k] < 0) continue; D.extract(*s->ku, k); const double *E = &D.E[D.at[k] * (p + 1) * (p + 1)]; Simple::Piece c; c.p = p; c.depth = 0; c.a = c.b = -1; c.w.assign(p + 1, 0); c.x.resize(nv * (p + 1));
+        for (int l = 0; l <= p; l++) { double g[16]; for (int i = 0; i <= p; i++) c.w[l] += g[i] = E[l * (p + 1) + i] * (s->w.empty() ? 1 : s->w[(k - p + i) * nv]); for (int i = 0; i <= p; i++) if (g[i] != 0) { const V2 *Y = &y[(k - p + i) * nv]; const double f = g[i] / c.w[l]; for (int j = 0; j < nv; j++) { V2 &x = c.x[j * (p + 1) + l]; x = x + Y[j] * f; } } } q.P.push_back(std::move(c)); }
+      q.P[first].a = -2 - id[0]; q.P.back().b = -2 - id[1]; for (size_t k = first; k + 1 < q.P.size(); k++) q.P[k].b = q.P[k + 1].a = q.joints++; }
+    if (off * (1 + rate) > 1e-8 * size) return false; if (tip[0]) q.lo++; if (tip[1]) q.hi--;
+    std::vector<int> begins(col.size(), 0), stops(col.size(), 0); for (auto &e : ends) if (begins[e[0]]++ || stops[e[1]]++) return false;      // three pieces meet: two corners in one place
+    q.most = 4000000; q.T.push_back({0, (int)q.P.size()}); q.fill(0); if (!q.all(0, 0)) return false; }
+  return true; }
 }  // namespace sc

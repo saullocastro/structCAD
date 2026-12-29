@@ -9,7 +9,7 @@ SEARCH = "bounds of the deviation of the facets and trees of boxes, where the wh
 FINISHED = "more accurate rule: panels are refined until the integral over every face changes by less than the tolerance; most of the time goes to evaluating surfaces and closest points on edges"
 SWEPT = "interpolating the sections with expressions, which carry the derivatives, by spline surfaces whose pieces are halved (first with plain numbers) until the error is below 1e-11 of the size; OCCT approximates the tube more coarsely, see the errors"
 MEASURED = "the integral itself, refined until it changes by less than the tolerance, and the triangles of all faces, to check the volume in a second way"
-SIGN = "the volume inside the coarse facets is too uncertain to orient the solid, so the exact volume is integrated for that; evaluating the spline surfaces takes most of it"
+LOFTED = "interpolating the sections with expressions, which carry the derivatives; a quarter to a third is the proof, from the control points, that the loft does not cross itself, which OCCT does not look for"
 PATCH = "the corner patches: four tenths of the time make their control points as expressions, which carry the derivatives, a fifth checks that they are smooth and free of folds, and a seventh that no other face is in their way; OCCT makes neither derivatives nor these checks"
 REASONS = {
     "pocket larger floor": PATCH, "corner three radii": PATCH, "corner six two radii": PATCH,
@@ -25,9 +25,9 @@ REASONS = {
     "boss inclined": "the blend along the curved foot, which is computed on spline surfaces, and the check that the outlines of the new faces are sound, which evaluates these surfaces again and takes about a third of the time",
     "casting boss": "the draft: outlines are tested for crossings and pairs of faces are proved to stay apart; only where that does not decide are the turns of all facets counted around sample points, which takes longer",
     "boss half in wall": "the general method: it evaluates the spline surfaces of the blends and searches closest points on them, for the chains of rolling balls, the corners where the foot meets the wall, and the checks of the new faces",
-    "wing, loft of n sections": SIGN, "tube along a spline": SWEPT,
+    "wing, loft of n sections": LOFTED, "tube along a spline": SWEPT,
     "spring, 5 turns": SWEPT,
-    "cylinder, open at the top": "checking that the moved walls do not run into each other, with triangles of all faces", "frustum, ruled loft": FACETS, "pipe with a bend": FACETS, "star with n corners, revolved": FACETS + ". For many small faces the exact volume is integrated as well",
+    "cylinder, open at the top": "checking that the moved walls do not run into each other, with triangles of all faces", "frustum, ruled loft": "finding the places of the edges in the charts of the new spline faces, by projection", "pipe with a bend": FACETS, "star with n corners, revolved": FACETS + ". For many small faces the exact volume is integrated as well",
     "spline through n points": "the equations are solved with expressions, which carry the derivatives",
     "mass properties, torus with a skew hole": FINISHED, "mass properties, wing": FINISHED, "mass properties, wing with 3 holes": FINISHED,
     "mass properties, joint rounded": MEASURED, "mass properties, block rounded": MEASURED,
