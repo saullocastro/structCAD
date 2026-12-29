@@ -1503,6 +1503,11 @@ class Shape:
         RuntimeError
             If the result could not be put together.
 
+        Warns
+        -----
+        UserWarning
+            If sheets are joined whose normals are on different sides, with the place. All faces keep their normals; ``heal(orient=True)`` turns them to one side.
+
         See Also
         --------
         fuse, cut, common
@@ -2931,6 +2936,11 @@ class Shape:
         ValueError
             If a size is not positive, the widening is not wider than the hole or deeper than it, or the hole does not meet
             the body.
+
+        Warns
+        -----
+        UserWarning
+            If the counterbore breaks out of the side of the body, with the place. A counterbore that opens into another hole or pocket gives no warning.
 
         Notes
         -----
@@ -8333,6 +8343,8 @@ class Model:
         r = r if seams or op > 1 else self._m.seamless(r, [s._b for s in shapes])
         if op == 0 and r.n_solids:
             self._warn_thin(r, shapes)
+        if op == 3 and getattr(self, "_src", None) is None and sum(bool(s._b.free_faces) for s in shapes) > 1:      # not again in every rebuild
+            self._warn_turned(r, shapes)
         return r
 
     def _warn_thin(self, r, shapes, advice="Let the parts overlap, or use fragment() or an Assembly if they are meant to stay apart"):
@@ -8363,6 +8375,13 @@ class Model:
             pinched = r.n_solids < 2 or any(any(self._m.thin_contacts(s._b)) for s in Shape(self, r).solids)
             _warn(f"the union touches only {what} at {_place((new[0] or new[1])[0])}" + (f" and at {len(new[0]) + len(new[1]) - 1} other places" if len(new[0]) + len(new[1]) > 1 else "")
                   + ": nothing is carried over there, and " + ("the solid is not sound (not manifold)" if pinched else "the parts stay separate solids") + ". " + advice)
+
+    def _warn_turned(self, r, shapes):
+        """Say where sheets that were joined have their normals on different sides."""
+        q = _core.turned_sheets(self._m, r, [s._b for s in shapes])
+        if q:
+            _warn(f"fragment: sheets with their normals on different sides now share an edge at {_place(q[0][2])}" + (f" and at {len(q) - 1} other place{'s' * (len(q) > 2)}" if len(q) > 1 else "")
+                  + ": every face keeps its normal, so a pressure, an offset or a thickness changes its side there. heal(orient=True) turns the faces to one side")
 
     def _boolean_(self, a, b, op, seams=False): return self._seamless(self._m.boolean(a._b, b._b, op), op, (a, b), seams)
 
@@ -8981,7 +9000,33 @@ class Model:
         if tag is not None:                                                       # a counterbore is a wider cylinder
             wide = {f.index: _math.hypot(*_np.cross(_np.subtract(f.point, [_val(c) for c in o]), [_val(c) for c in n])) for f in Shape(self, tool).faces if f.type == "cylinder"}
             tool = self._m.tagged(tool, tag, [i for i, w in wide.items() if w < 1.000001 * min(wide.values())])
+        if bore is not None:
+            self._warn_open_bore(s, *([_val(c) for c in q] for q in (o, n, x, y)), _val(r), *map(_val, bore))
         return self._removed(s._b, tool, "hole")
+
+    def _warn_open_bore(self, s, o, n, x, y, r, R, h):
+        """Say where the wall of a counterbore leaves the side of the part; a wall that opens into another hole or pocket, with material behind it, is meant so."""
+        o, n, x, y = map(_np.array, (o, n, x, y))
+        k = 180
+        ray = [_math.cos(a) * x + _math.sin(a) * y for a in (2 * _math.pi * (i + .5) / k for i in range(k))]
+        solid = lambda p: self._m.classify(s._b, tuple(map(float, p))) > 0
+        h *= 1 - 1e-6                                                   # just above the floor
+        out = [i for i in range(k) if not solid(o + h * n + R * (1 + 1e-6) * ray[i])]
+        if not out or not any(solid(o + h * n + (r + (R - r) * w) * ray[i]) for i in range(0, k, 5) for w in (.01, .5)):
+            return                                                      # closed, or no floor at all: the part is thinner than the counterbore is deep
+        far = R + self._size(s._b)
+        out = [i for i in out if not any(solid(o + h * n + (R + (far - R) * (j / 40)**2) * ray[i]) for j in range(1, 41))]
+        if out:
+            # the middle of the longest run of open directions
+            first = next((i for i in out if (i - 1) % k not in out), out[0])
+            runs = [[first]]
+            for i in (q % k for q in range(first + 1, first + k)):
+                if i in out:
+                    runs[-1].append(i) if (i - 1) % k == runs[-1][-1] else runs.append([i])
+            q = max(runs, key=len)
+            p = o + h * n + R * ray[q[len(q) // 2]]
+            _warn(f"hole: the counterbore of radius {R:.6g} breaks out of the side of the part near {_place(p)}" + (", all round" if len(out) == k else f", over {360 * len(out) / k:.0f} of 360 degrees")
+                  + ": it has no wall there. If this is not meant, move the hole inwards or take a smaller counterbore")
 
     def _flange_(self, s, *a):
         from .bending import flange

@@ -1,4 +1,5 @@
 """Faults left before the first release (review faults4)."""
+import warnings
 import numpy as np
 import pytest
 import structcad as sc
@@ -165,3 +166,52 @@ def test_step_writes_spheres_along_their_edges(tmp_path):
                 assert parallel or meridian, "an edge of a sphere is neither a parallel nor a meridian"
         assert abs(sc.read_step(p).volume / b.volume - 1) < 1e-12
     assert seen >= 8
+
+
+def test_offset_keeps_the_hollow_of_every_boss():
+    """Three bosses that run into each other: the hollow of the cone was missing without a word, closed by a wide flat face on which the checks found nothing wrong. Moving the cone away from the others only changes where they overlap."""
+    t, V = 2.5353283599199945, []
+    for c in ((20.347, 20.5363), (20.347, 24)):
+        m = sc.Model()
+        s = m.box(32.5677, 30.8887, 9.9809) + m.cone(4.0458, 0, 16.9101, origin=(*c, 9.9809)) + m.cylinder(4.9968, 17.96, (15.6502, 15.8657, 9.9809)) + m.cylinder(4.2941, 12.15, (24.3169, 13.0631, 9.9809))
+        r = s.offset(-t, joints="sharp")
+        assert abs(s.distances([(*c, 12.5)]).value[0]) > 1.2 * t and r.contains((*c, 12.5)) == 1
+        V.append(r.volume)
+    assert abs(V[0] / V[1] - 1) < 1e-9                      # the hollows of the bosses do not touch each other
+
+
+def said(make):
+    with warnings.catch_warnings(record=True) as w:
+        warnings.simplefilter("always")
+        r = make()
+    return r, [str(x.message) for x in w]
+
+
+def test_fragment_says_where_normals_change_sides():
+    m = sc.Model(b=1.)
+    a, c = m.rect(1, 1), m.rect(1, 1, origin=(2, 0, 0))
+    turned = m.rect(m["b"], 1, origin=(1, -1, 0)).rotate(pi, (1, 0, 0))
+    s, w = said(lambda: a | turned)
+    assert len(w) == 1 and "(1, 0.5, 0)" in w[0] and "heal(orient=True)" in w[0]
+    assert said(lambda: s | m.rect(1, 1, origin=(5, 5, 0)))[1] == []      # it was said before
+    assert said(lambda: s.rebuild(b=1.))[1] == []
+    assert len(said(lambda: m.fragment(a, turned, c))[1]) == 1
+    good, w = said(lambda: s.heal(orient=True))
+    assert w == [] and good.check() == [] and said(lambda: good | m.rect(1, 1, origin=(0, 1, 0)))[1] == []
+    assert said(lambda: m.rect(2, 2) | m.rect(2, 2, origin=(0, -1, 0)).rotate(pi / 2, (1, 0, 0)))[1] == []       # a T has no sides
+    assert said(lambda: m.box(1, 1, 1) | m.box(1, 1, 1, origin=(1, 0, 0)))[1] == []
+
+
+def test_counterbore_that_breaks_out_of_the_side():
+    m = sc.Model()
+    b = m.box(20, 20, 10)
+    drill = lambda s, *o: said(lambda: s.hole(2, o, counterbore=(4, 3)))
+    s, w = drill(b, 17, 10, 10)
+    assert len(w) == 1 and "breaks out of the side" in w[0] and "near (2" in w[0] and s.check() == []
+    a = np.degrees(2 * np.arccos(3 / 4))                    # the share of the circle beyond the side
+    assert abs(float(w[0].split("over ")[1].split()[0]) - a) < 3
+    assert drill(m.cylinder(3.5, 10), 0, 0, 10)[1][0].count("all round") == 1
+    assert drill(b, 10, 10, 10)[1] == [] and drill(b, 15.9, 10, 10)[1] == []
+    assert drill(b - m.box(6, 6, 6, origin=(12, 7, 5)), 9, 10, 10)[1] == []        # opens into a pocket
+    assert drill(m.cylinder(10, 40, axis=(1, 0, 0)), 20, 0, 10)[1] == []           # a flat seat on a shaft
+    assert said(lambda: b.hole(2, (1, 10, 10)))[1] == []                           # a plain hole at the edge is a notch

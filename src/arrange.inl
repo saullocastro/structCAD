@@ -106,6 +106,16 @@ struct Arranged : Offset {
       if (ok && F.type == ST::Plane) for (auto &q : sg) { if (t(q.first) || m.ev().surf(m.F[q.first].surf).type != ST::Plane) continue; const Facets &T = m.facets(u.f); bool on = true; for (int i : T.t[0]) on = on && std::fabs(high(q.first, T.x[i])) < tol; if (!on) continue;
         spread(u, 60, [&](const V3 &X) { double D = 3 * dmax, w; for (auto &l : lo[q.first]) for (auto &h : l) D = std::min(D, m.eproject(h.e, X, w, D)); return !(D < 3 * dmax); }); break; } }
     ends = keep; judging = false; return ok; }
+  // The other way round: a piece that is missing leaves no face of its own, only a hole that nobody cut into a large face (the hollow of a boss, closed at its foot). So places at the distance from
+  // every moved face of the part itself, a little before and behind it, have to be on the side of r that the definition gives them.
+  bool complete(const Body &r, V3 &bad, int n) {
+    const auto keep = ends; ends.clear(); judging = true; bool ok = true; const double step = std::min(2e-3 * L, 0.05 * dmax);
+    for (auto &q : sg) { const double d = t(q.first); if (!d || !ok) continue; const Facets &T = m.facets(q.first); const auto &F = m.ev().surf(m.F[q.first].surf); std::vector<double> A{0}; for (auto &k : T.t) A.push_back(A.back() + norm(cross(T.x[k[1]] - T.x[k[0]], T.x[k[2]] - T.x[k[0]])));
+      for (int i = 0; i < n && ok; i++) { const double w = std::fmod(0.5 + i * 0.6180339887, 1) * A.back(); const auto &k = T.t[std::min(A.size() - 2, size_t(std::upper_bound(A.begin(), A.end(), w) - A.begin()) - 1)]; double a = std::fmod(0.5 + i * 0.7548776662, 1), b = std::fmod(0.5 + i * 0.5698402910, 1); if (a + b > 1) a = 1 - a, b = 1 - b;
+        const V2 c = T.uv[k[0]] * (1 - a - b) + T.uv[k[1]] * a + T.uv[k[2]] * b; const V3 X = F.eval<double>(c.u, c.v), N = F.normal(c.u, c.v) * double(q.second * z);
+        for (double h : {-step, step}) { const V3 Y = X + N * (d + h); int now = -1; for (auto &s : r.solids) now = std::max(now, m.classify(s, Y, tol)); if (now == 0) continue; const bool in = now > 0; if (in == (z > 0) && sure(Y)) continue;
+          const int say = says(Y); if (say == 1 || in == (z > 0 ? say == 2 : say == 0) || undivided(Y, say)) continue; bad = Y; ok = false; break; } } }
+    ends = keep; judging = false; return ok; }
   // the pieces between a cell that is covered and one that is not
   std::vector<int> between_cells(Cut &c, bool reading) {
     holes = c.holes; ends = c.ends; more = c.more; strict = reading; last = V3(1e300, 0, 0); std::map<int, int> nr; std::vector<int> fs; struct Use { int f; double a; bool rev; }; std::map<int, std::vector<Use>> at_edge;
@@ -259,7 +269,7 @@ struct Arranged : Offset {
     struct Way { double far; int more, cut; }; std::vector<Way> ways{{3, 0, -1}, {9, 0, -1}}; if (open) ways.push_back({3, 1, -1}), ways.push_back({3, 2, -1}); Body found;
     auto say = [&](const std::exception &e) { why = e.what(); if (why.rfind("offset: ", 0) == 0) why = why.substr(8); };
     auto pick = [&](Way &w, bool alone) { more = w.more; single = alone; if (w.cut == -2) return false; try { if (w.cut < 0) { w.cut = -2; rims(); if (more == 2 && ways[2].cut >= 0) { const Cut &o = done[ways[2].cut]; done.push_back({o.b, o.B, more, holes, ends, {}}); } else divide(w.far * dmax); w.cut = (int)done.size() - 1; }
-        Cut &c = done[w.cut]; holes = c.holes; ends = c.ends; const Body raw = choose(c); V3 at; const bool ok = honest(raw, at, 30); if (!ok) { c.wrong[alone] = true; why = "the moved faces do not close " + where(at); return false; }
+        Cut &c = done[w.cut]; holes = c.holes; ends = c.ends; const Body raw = choose(c); V3 at; const bool ok = honest(raw, at, 30) && complete(raw, at, 16); if (!ok) { c.wrong[alone] = true; why = "the moved faces do not close " + where(at); return false; }
         found = mk_unify(m, raw); const std::vector<Defect> R = defects(m, found, 1e-6 * m.bbox(found).diag()); if (R.empty()) return true; why = "a defect " + where(R[0].at); } catch (const Empty &) { fail("the distance is too large: nothing is left"); } catch (const std::exception &e) { say(e); } return false; };
     // Read as cells. Where the definition leaves a choice, rounding must not make it: all divisions, both readings and other steps have to give one volume. Smaller steps only confirm.
     // 1: found, 0: no body, 2: more than one. Whether layers end at the plane of an open face (kind) is a choice too, and never mixed
@@ -268,7 +278,7 @@ struct Arranged : Offset {
       for (auto &c : done) { if (c.more != kind || c.wrong[alone]) continue; int good = 0; std::vector<int> no; for (int k = 0; k < 4 && !two && (k < 2 || good); k++) { eps = step * (k > 1 ? 0.2 : 1);
           try { const std::vector<int> now = between_cells(c, k % 2); if (now == same) { good++; continue; } if (now == no) continue; const Body raw = mk_solid(m, now); const double v = props(m, raw, 3, V3(0, 0, 0), false).v[0]; if (!same.empty() && std::fabs(v / V - 1) <= 1e-9) { good++; continue; }
             if (std::any_of(given_up.begin(), given_up.end(), [&](double w) { return std::fabs(v / w - 1) <= 1e-9; })) continue; Body r; 
-            if (V3 at; !honest(raw, at) || (r = mk_unify(m, raw), !agrees(r)) || !honest(r, at, 100) || !defects(m, r, 1e-6 * m.bbox(r).diag()).empty()) { no = now; given_up.push_back(v); continue; }
+            if (V3 at; !honest(raw, at) || !complete(raw, at, 16) || (r = mk_unify(m, raw), !agrees(r)) || !honest(r, at, 100) || !defects(m, r, 1e-6 * m.bbox(r).diag()).empty()) { no = now; given_up.push_back(v); continue; }
             good++; if (same.empty()) found = r, V = v, same = now; else two = true; } catch (const std::exception &) {} } }
       eps = step; return two ? 2 : same.empty() ? 0 : 1; };
     // the faces at an edge alone, as long as this gives a body

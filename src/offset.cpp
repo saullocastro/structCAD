@@ -750,7 +750,7 @@ static std::string refusal(const std::vector<std::string> &why, bool round) {
   return "offset: " + (asked ? s : (s.rfind("the distance is", 0) == 0 ? "" : head) + s + (round ? "; a smaller distance, sharp joints or a part without its small faces there may work" : "; a smaller distance or a part without its small faces there may work")); }
 
 // Is r the offset of the solid b? Its faces are compared with the definition, which knows nothing of how r was made; `at`: a place that is wrong
-static bool holds(Model &m, const Body &b, const std::map<int, Expr> &d, bool round, const Body &r, V3 &at) { Arranged g(m, b, d); g.joints = round; g.read_all(b.solids.at(0)); return g.honest(r, at); }
+static bool holds(Model &m, const Body &b, const std::map<int, Expr> &d, bool round, const Body &r, V3 &at) { Arranged g(m, b, d); g.joints = round; g.read_all(b.solids.at(0)); return g.honest(r, at) && g.complete(r, at, 16); }
 
 // A pipe around an edge that bends as sharply as the distance can miss its neighbours: every edge has to lie on its faces
 static void on_faces(Model &m, const Solid &s, double tol) {
