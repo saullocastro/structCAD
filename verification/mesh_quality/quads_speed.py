@@ -1,6 +1,6 @@
 """python quads_speed.py OUT.json [words...]: time and quality of quadrilateral meshes of flat sheets, from some hundred elements to a hundred thousand.
 python quads_speed.py --compare BEFORE.json AFTER.json: the table of both.
-python quads_speed.py --gmsh IN.json OUT.json: the same faces with Gmsh, with its size changed until the number of elements is that of IN.json (environment structcad_ref).
+python quads_speed.py --gmsh IN.json OUT.json [words...]: the same faces with Gmsh, with its size changed until the number of elements is that of IN.json (environment structcad_ref).
 
 Rings like the frames of a fuselage (whole, half, with notches, with holes), polygons with 5 to 200 corners, plates with holes, and the faces of `quads.py` and of the tests.
 The quality is measured in `quads.summary`, without the mesher: the scaled Jacobian is the smallest sine at a corner. The time is the least of up to three runs on one processor."""
@@ -111,15 +111,17 @@ def measure(words):
     return R
 
 
-def gmsh(R):
+def gmsh(R, words):
     from quads_gmsh import run
     out = {}
     for name, r in R.items():
+        if words and not any(w in name for w in words):
+            continue
         h = r["size"]
         for _ in range(5):
             t = time.perf_counter()
             try:
-                q = run(name[7:] if name.startswith("quads: ") else name, h, 1)
+                q = run(name, h, 1)
             except Exception as e:
                 print("Gmsh refuses", name, e)
                 break
@@ -149,7 +151,7 @@ if __name__ == "__main__":
     if A[0] == "--compare":
         compare(*(json.load(open(f)) for f in A[1:3]))
     elif A[0] == "--gmsh":
-        json.dump(gmsh(json.load(open(A[1]))), open(A[2], "w"))
+        json.dump(gmsh(json.load(open(A[1])), A[3:]), open(A[2], "w"))
     else:
         sys.path.insert(0, os.path.join(here, "../../python"))
         os.environ.setdefault("OMP_NUM_THREADS", "1")

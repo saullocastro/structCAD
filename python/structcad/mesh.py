@@ -658,6 +658,13 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     parallelogram. This is the condition number of the corner [8]_ and is 1 for a square. A face with four corners gets a regular grid if the numbers on opposite sides are equal
     or nearly so, and the grid has good elements of the right size.
 
+    A plane ring between two closed lines that run nearly parallel gets rows of elements, and so does a strip with four corners whose sides consist of several edges, as where ribs end on it. The numbers of
+    elements along the two sides are made equal, with at most a quarter more on the shorter one, if the lines across are then nearly at right angles to both. A grid that leans is compared with the free mesh and used only if
+    the smallest and the mean sine at the corners are at least as large.
+
+    The time for quadrilaterals of plane faces grows with the number of elements. A plane face whose nodes on the borders are those of an earlier one after a rigid motion, to :math:`10^{-10}` of its size, gets a copy of that mesh,
+    as the copies of :meth:`~structcad.api.Shape.repeat`. Mirrored and curved faces are meshed on their own.
+
     *Rows.* The nodes of a row lie on lines at right angles to the edge at the given heights, exactly for plane faces. At a corner below 135 degrees the rows end on the next edge, which is divided at these heights;
     at a re-entrant corner they go around it. The first height belongs to the parameters of the mesh and moves with it like all nodes, see :class:`FEMesh`.
 

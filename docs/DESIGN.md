@@ -104,6 +104,13 @@ volume of each is known.
   which can be divided so that the triangle lies at any side.
   `clean_quads` accepts a change only if the shapes around get better after the nodes have settled; at sharp corners two changes are tried together. `even` solves for the parities of the numbers on the edges, modulo 2.
   Concave elements that stay (`mend_quads`) are divided into two triangles.
+* **Time of quadrilaterals** (`verification/mesh_quality/quads_speed.py`). The points are packed with a grid that finds the neighbours, whose cells have the size of the smallest element. The three auxiliary nodes of the
+  triangulation, with the size 1, were counted: in millimetres with elements of 15, a new point looked into 23^3 cells instead of 27, 0.7 ms for each element, and the same part in metres was fast. Now they are left out, and in a plane the cells are squares. The meshes are
+  the same, bit for bit. Nothing else grew faster than the number of elements, except the places along the sides of mapped faces, which were added up again for every node.
+* **Rows in rings and strips** (`find_strip`, `annulus`). `even` predicts the grid from the places of the nodes before it changes a number, so a face that does not suit costs its neighbours nothing. The added elements go to the edge that is farthest behind the
+  division of the opposite side. If both sides have the same number of edges these become one class each. These faces stay in the equations modulo 2, so the free mesh can take over without a triangle if the grid does not hold what was predicted.
+  Below a sine of 0.98, or a mean of 0.995, both meshes are made and compared (`better_of`): with ribs that do not stand opposite to each other a grid had 0.957 where the free mesh had 0.990.
+* **Equal faces** (`find_equal`). Decided from the nodes on the borders, not from the recipe: a neighbour can divide an edge of one copy. Only plane faces without rows, inner points or a field of sizes, where nothing but the borders and the size decides.
 * **Rows** (`lay_rows`). Strips are made before the face is triangulated and their inner borders take the place of the loops, so all else is unchanged. The area in the chart tells whether strips overlap.
 * `twins`: the motion must take every vertex, edge and face of one side to a partner. The edges are linked first, over all pairs at once, so a corner of a cube has one origin. A follower gets the
   moved nodes, projected to its own surface, and the elements with the turning sense of its face.
