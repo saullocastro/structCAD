@@ -181,3 +181,90 @@ def test_ends_of_a_path_may_face_each_other():
     ring = m.arc(2, 0, 2 * pi - .01)
     s = m.sweep(m.disk(.3, (2, 0, 0), normal=(0, 1, 0)), ring)
     assert s.volume == pytest.approx(pi * .09 * 2 * (2 * pi - .01), rel=1e-9) and not s.check()
+
+
+# ---------------------------------------------------------------- arguments that no test used, against formulas
+def unit(v):
+    return np.array(v, float) / np.linalg.norm(v)
+
+
+def test_curves_in_a_frame():
+    m, C, A = sc.Model(), np.array((3., -2, 1)), unit((1, 2, .5))
+    N = unit(np.cross(A, (1, 0, 0)))
+    y = np.cross(N, A)
+    e = m.hyperbola(2, 1.5, -.8, 1.1, center=tuple(C), axis=tuple(3 * A), normal=tuple(2 * N)).edges[0]
+    P = np.array([e.point_at(t) for t in np.linspace(0, 1, 9)]) - C
+    assert np.allclose((P @ A / 2)**2 - (P @ y / 1.5)**2, 1) and np.allclose(P @ N, 0) and np.allclose((P @ y)[[0, -1]], [-.8, 1.1])
+    for left in (False, True):
+        w = m.helix(1.5, .7, 2.3, origin=tuple(C), axis=tuple(2 * A), xdir=tuple(N), left=left)
+        X = np.array([g.point_at(t) for g in w.edges for t in np.linspace(0, 1, 7)]) - C
+        t = X @ A / .7 * 2 * pi * (-1 if left else 1)
+        assert np.allclose(X, 1.5 * (np.outer(np.cos(t), N) + np.outer(np.sin(t), np.cross(A, N))) + np.outer(X @ A, A), atol=1e-7)
+
+
+@pytest.mark.parametrize("degree", [1, 2, 4, (2, 4), (3, 1)])
+def test_degree_of_surfaces_through_points(degree):
+    G = [[(a, b, sin(a) * cos(b)) for b in np.linspace(0, 1.5, 9)] for a in np.linspace(0, 2, 12)**1.2]
+    s = sc.Model().surface_through(G, degree=degree)
+    assert np.abs(s.distances([q for r in G for q in r], signed=False).value).max() < 1e-9
+    assert tuple(s.faces[0].spline().degrees) == (degree if isinstance(degree, tuple) else (degree, degree))
+
+
+def test_scene_of_a_shape_with_options():
+    m = sc.Model(r=2., h=3.)
+    s = m.box(10, 8, m["h"]).tag("block") - m.cylinder(m["r"], m["h"], origin=(5, 4, 0))
+    d = s.show(colors={"block": "#c08030"}, color="#010203", view="-y", motion=True, ranges={"r": (.5, 3.5)}, units="mm", name="T").data
+    assert (d["view"], d["name"], d["units"]) == ("-y", "T", "mm") and d["params"][0] == dict(name="r", value=2., min=.5, max=3.5)
+    F, k = d["layers"][0], d["radius"]
+    X, n = F["x"] * k + np.array(d["bodies"][0]["mid"]), F["n"]
+    assert {tuple(c) for c in F["color"]} == {(1, 2, 3), (192, 128, 48)}
+    wall = (abs(np.hypot(X[:, 0] - 5, X[:, 1] - 4) - 2) < 1e-4) & (abs(n[:, 2]) < .1)
+    dr, dh = (np.einsum("ij,ij->i", F["d"][p] * k, n) for p in "rh")
+    assert np.allclose(dr, np.where(wall, -1, 0), atol=1e-5) and np.allclose(dh, n[:, 2] > .9, atol=1e-5)
+
+
+def test_field_at_points_faces_and_edges():
+    m = sc.Model()
+    s = m.box(6, 5, 4) - m.cylinder(2, 4, origin=(3, 0, 0))
+    M, a = s.mesh(1.2, order=2), np.array([1., 2, 3])
+    f, rng = M.field(M.nodes @ a - 4), np.random.default_rng(0)
+    X = np.r_[rng.uniform((.2, 3, .2), (5.8, 4.8, 3.8), (20, 3)), [[9, 9, 9.]]]
+    i, j, v = f.matrix(X, outside="nan")
+    assert 20 not in i and np.allclose(np.bincount(i, v * f.values[j]), X[:20] @ a - 4) and np.isnan(f(X, outside="nan")[20])
+    J, U = rng.normal(size=20), rng.normal(size=len(M.nodes))
+    assert f.vjp(X[:20], J) @ U == pytest.approx(J @ M.field(U)(X[:20]), rel=1e-12)
+    assert np.isnan(f([(6.05, 2, 2)], outside="nan", near=0.)[0]) and f([(6.05, 2, 2)])[0] == pytest.approx(12.05)       # near: the element is continued
+    c = next(q for q in s.faces if q.type == "cylinder")
+    u0, u1, v0, v1 = f.chart(c)
+    uv = np.c_[u0 + (u1 - u0) * rng.uniform(.1, .9, 9), v0 + (v1 - v0) * rng.uniform(.1, .9, 9)]
+    P = M.field(M.nodes).on_face(c, uv)
+    n = np.c_[(P[:, :2] - [3, 0]) / 2, 0 * uv[:, 0]]
+    assert np.allclose(f.on_face(c, uv, gradient=True), a - (n @ a)[:, None] * n, atol=2e-2)
+
+
+@pytest.mark.parametrize("units, metre", [("mm", 1e-3), ("in", .0254), ("um", 1e-6)])
+@pytest.mark.parametrize("up", ["y", "z"])
+def test_gltf_with_units_and_axis(tmp_path, units, metre, up):
+    m = sc.Model()
+    s = m.box(10, 8, 3) - m.cylinder(2, 3, origin=(5, 4, 0))
+    s.export(tmp_path / "a.glb", units=units, up=up, name="part")
+    q = sc.Model().read_gltf(tmp_path / "a.glb", units="m", up=up)
+    assert np.allclose(np.array(q.bbox) / metre, s.bbox, atol=1e-5) and q.volume / metre**3 == pytest.approx(s.volume, rel=1e-6)
+    b = (tmp_path / "a.glb").read_bytes()
+    assert b'"name":"part"' in b
+
+
+def test_grooves_and_blank_with_options():
+    m = sc.Model(z=12., k=.3)
+    g = m.cylinder(10, 40).ring_groove(lambda f: f.type == "cylinder", at=(10, 0, m["z"]), size="DIN 471")
+    z = [v.point[2] for f in g.faces if "groove" in f.tags for e in f.edges for v in e.vertices]
+    assert (min(z), max(z)) == pytest.approx((11.35, 12.65))                      # 1.3 wide, for a shaft of 20 mm
+    b = m.box(100, 100, 20)
+    V = [b.volume - b.oring_groove("zmax", "AS568-214", at=(50, 50, 20), medium=q).volume for q in ("liquid", "gas")]
+    depth, R = 2.6416, 24.99 / 2 + 3.53                                           # AS568: 0.984 x 0.139 inch
+    assert V == pytest.approx([pi * depth * (R**2 - (R - w)**2) for w in (4.6228, 4.0894)], rel=1e-3)
+    p = m.rect(40, 25).thicken(2)
+    e = next(e for e in p.edges if e.type == "line" and abs(e.midpoint[0] - 40) < 1e-9 and abs(e.midpoint[1] - 12.5) < 1e-9 and e.midpoint[2] > 0)
+    u = p.flange([e], 15., 3., 1.1).unfold(neutral=m["k"])
+    assert float(u.info["bends"][0]["allowance"]) == pytest.approx(1.1 * (3 + .3 * 2))
+    assert dict(zip(m.names, u.measure()["d_measure"]))["k"] == pytest.approx(25 * 2 * 1.1)
