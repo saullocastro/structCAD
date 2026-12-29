@@ -1466,7 +1466,8 @@ class Shape:
 
         Notes
         -----
-        The algorithm and the tolerance are those of :meth:`fuse`.
+        The algorithm and the tolerance are those of :meth:`fuse`. Where the common part is about as thin as this tolerance, the volume can depend on the order of the two shapes, as slivers are left out in one order and not in the other:
+        both answers lie within the bound given there, the gap times the area of the smaller operand.
 
         Examples
         --------

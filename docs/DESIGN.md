@@ -1200,3 +1200,12 @@ It is worked out only where something was taken for the same, so other cuts cost
 - *Chords beside a common corner* (`beside` in `meets_itself`). They were left out, which was mostly hidden because other near chords led to the exact search. Two arcs from one corner lie in cones about their chords, with four times the sagitta over
   the length as the angle. Cones that are apart prove it; else both arcs are halved towards the corner, and what is still open after eight steps goes to the exact search.
 - *Solver of the notebooks* (`notebooks/solid_fem.py`). Factors by nested dissection with dense matrices in single precision, as preconditioner of conjugate gradients that end at 1e-10.
+
+## Near fits, blanks and eight corners (repairs1, December 2026)
+- *Parts a little out of their sockets* (`cleared` in `contact`, `distance.cpp`). Two surfaces of one kind that nearly coincide were divided until the limit of steps, up to 17 s for a ring, and the answer then was what had been found so far. The height of
+  one over the other is as smooth as the surfaces and no larger than their distance (`same_surface`), so on a piece it is a quadratic function up to a small part of that distance. Its Bernstein coefficients at six points prove that the piece does not cross, or, as long as no
+  contact is known, that it does not touch. Of 460 random near fits the time fell from 201 to 38 s, and all searches of one kind of surface end by themselves.
+- *Overlaps that were called contacts.* The dozen questions whether a point lies deep in the other part were all asked at neighbouring pieces, where the parts can stand clear of each other: `spread` asks once all over both faces. And a wall that was moved by
+  much more than the tolerance lies near no face of the other part: `within` asks points of every face against the whole part, after 4000 steps or at the end. Ten of the 460 pairs were wrong before, up to 4e5 tolerances deep. The points are samples: an overlap in a small corner can still be missed.
+- *Which thickness `unfold` means* (`_thinner` in `bending.py`). A sheet of the thickness h taken for a plate of its width w has walls of the thickness h with the area 2 L w beside a plate of the area L h. Thinner walls with more area than the plate therefore
+  say that the largest plane face is a cut face. The next candidate is the largest plane one among them, so the thickness falls each time and the search ends.

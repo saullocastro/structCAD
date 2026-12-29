@@ -78,3 +78,39 @@ def test_a_grating_needs_its_face():
         s.unfold()
     with pytest.warns(UserWarning, match="as the face says"):
         assert s.unfold(face="zmax").area == pytest.approx(18 * 18 - 4 * 36)
+
+
+def socket(m, a, top):
+    """Block around the lower part of a, up to the height `top`, without a."""
+    lo, hi = a.bbox
+    return m.box(hi[0] - lo[0] + 2, hi[1] - lo[1] + 2, top - lo[2] + 1, origin=(lo[0] - 1, lo[1] - 1, lo[2] - 1)) - a
+
+
+@pytest.mark.parametrize("move", [2.7e-3, 3.3e-6, 1.1e-7])
+def test_an_eighth_of_a_ball_moved_in_its_socket_overlaps(move):
+    """The moved wall lies deep in the ball and near no face of it, and its rim runs along the other walls: this was called a contact."""
+    m = sc.Model()
+    a = m.sphere(1.24) & m.box(3, 3, 3)
+    b = socket(m, a, .44).translate(move, 0, 0)
+    assert a.interferes(b) and b.interferes(a)
+    for p, q in ((a, b), (b, a)):
+        s = sc.Assembly().add(p, "p").add(q, "q")
+        assert len(s.interference()) == 1 and s.contacts() == []
+
+
+@pytest.mark.parametrize("move, overlap", [(2e-7, True), (-2e-7, False), (1e-9, False)])
+def test_a_ring_a_little_out_of_its_socket(move, overlap):
+    """The socket ends below the middle of the ring: moved up it runs into the ring by `move`, moved down it only touches at most."""
+    m = sc.Model()
+    a = m.torus(3, .8)
+    b = socket(m, a, -.2).translate(0, 0, move)
+    assert a.interferes(b) == overlap and b.interferes(a) == overlap
+
+
+def test_a_rounded_block_out_of_its_pocket_by_a_few_tolerances():
+    m = sc.Model()
+    a = m.box(4, 3, 3).fillet(.3)
+    b = socket(m, a, 1.3)
+    for move, overlap in (((0, 0, 0), False), ((0, 0, -4e-6), False), ((0, 0, 5e-8), True), ((-5e-8, 0, 0), True)):
+        c = b.translate(*move)
+        assert a.interferes(c) == overlap and c.interferes(a) == overlap

@@ -409,14 +409,17 @@ static bool meet(Near &A, Near &B, int i, int j, double tol, const Spot &w, Meet
 // Do two shapes only touch? Two faces of solids that cross at an angle inside their outlines have material in common next to the crossing, and
 // so have coincident faces with the material on the same side. Faces that run beside each other, as the flanks of a nut that is a little too high on its bolt, do not cross: there a point of one
 // boundary that lies deeper than the tolerance in the other solid is the proof. sure: the search came to its end.
-// Two faces of solids on one plane, cylinder, cone or sphere with the material on different sides, as a bolt that fills its hole: wherever they meet they only touch. far: how far both surfaces are
-// apart at most within the boxes of the faces. It has to be a tenth of the tolerance, so no point of one face lies deeper than the tolerance behind the other, and their normals cannot tell a crossing.
+// Two faces of solids on one plane, cylinder, cone, sphere or torus with the material on different sides, as a bolt that fills its hole: wherever they meet they only touch. same_surface: how far both surfaces are
+// apart at most within the boxes of the faces, 1e300 if they are of different kinds. It has to be a tenth of the tolerance, so no point of one face lies deeper than the tolerance behind the other, and their normals cannot tell a crossing.
+static double same_surface(const Near &A, int f, const Near &B, int g) {
+  const Surf<double> &F = A.m.ev().surf(A.m.F[f].surf), &G = B.m.ev().surf(B.m.F[g].surf); if (F.type != G.type || F.hasoff || G.hasoff || !A.closed(f) || !B.closed(g)) return 1e300; BBox box = A.m.fbox(f); const BBox &other = B.m.fbox(g); box.add(other.lo); box.add(other.hi); const V3 c = (box.lo + box.hi) * 0.5; const double r = 0.5 * box.diag();
+  if (F.type == ST::Sphere) return norm(F.o - G.o) + std::fabs(F.a - G.a);
+  if (F.type == ST::Plane) { const V3 n = F.normal(0, 0), k = G.normal(0, 0) * (dot(n, G.normal(0, 0)) < 0 ? -1. : 1.); return std::fabs(dot(c - F.o, n) - dot(c - G.o, k)) + r * norm(n - k); }
+  if (F.type == ST::Cone) { const double s = dot(F.ez, G.ez) < 0 ? -1 : 1, h = dot(c - F.o, F.ez), k = dot(c - G.o, G.ez); return norm(F.o + F.ez * h - G.o - G.ez * k) * (1 + std::fabs(F.b)) + std::fabs(F.a + F.b * h - G.a - G.b * k) + r * (norm(F.ez - G.ez * s) * (1 + std::fabs(F.b)) + std::fabs(F.b - s * G.b)); }
+  if (F.type == ST::Torus) return norm(F.o - G.o) + std::fabs(F.a - G.a) + std::fabs(F.b - G.b) + F.a * norm(F.ez - G.ez * (dot(F.ez, G.ez) < 0 ? -1. : 1.));
+  return 1e300; }
 static bool facing(const Near &A, int f, const Near &B, int g, double tol) {
-  const Surf<double> &F = A.m.ev().surf(A.m.F[f].surf), &G = B.m.ev().surf(B.m.F[g].surf); if (F.type != G.type || F.hasoff || G.hasoff || !A.closed(f) || !B.closed(g)) return false; BBox box = A.m.fbox(f); const BBox &other = B.m.fbox(g); box.add(other.lo); box.add(other.hi); const V3 c = (box.lo + box.hi) * 0.5; const double r = 0.5 * box.diag(); double far = 1e300;
-  if (F.type == ST::Sphere) far = norm(F.o - G.o) + std::fabs(F.a - G.a);
-  else if (F.type == ST::Plane) { const V3 n = F.normal(0, 0), k = G.normal(0, 0) * (dot(n, G.normal(0, 0)) < 0 ? -1. : 1.); far = std::fabs(dot(c - F.o, n) - dot(c - G.o, k)) + r * norm(n - k); }
-  else if (F.type == ST::Cone) { const double s = dot(F.ez, G.ez) < 0 ? -1 : 1, h = dot(c - F.o, F.ez), k = dot(c - G.o, G.ez); far = norm(F.o + F.ez * h - G.o - G.ez * k) * (1 + std::fabs(F.b)) + std::fabs(F.a + F.b * h - G.a - G.b * k) + r * (norm(F.ez - G.ez * s) * (1 + std::fabs(F.b)) + std::fabs(F.b - s * G.b)); }
-  if (!(far <= 0.1 * tol)) return false; Foot x, y; x.kind = y.kind = 2; x.id = f; y.id = g; x.uv = A.m.interior_uv(f); x.x = F.eval<double>(x.uv.u, x.uv.v); y.uv = project(G, x.x); y.x = G.eval<double>(y.uv.u, y.uv.v); return dot(A.outward(x), B.outward(y)) < -0.99; }
+  if (!(same_surface(A, f, B, g) <= 0.1 * tol)) return false; const Surf<double> &F = A.m.ev().surf(A.m.F[f].surf), &G = B.m.ev().surf(B.m.F[g].surf); Foot x, y; x.kind = y.kind = 2; x.id = f; y.id = g; x.uv = A.m.interior_uv(f); x.x = F.eval<double>(x.uv.u, x.uv.v); y.uv = project(G, x.x); y.x = G.eval<double>(y.uv.u, y.uv.v); return dot(A.outward(x), B.outward(y)) < -0.99; }
 // A plane face f and a face g on a plane, cylinder or cone cannot cross inside of their outlines if one lies on one side of the surface of the other: they have parts of their outlines in common at most, as
 // the head of a bolt and the hole below it. Heights over the plane are linear along the straight lines of g, which end at its outline; distances from an axis have their largest value on the outline of a plane
 // face, and in a plane across the axis the smallest one too, unless the axis passes through the face.
@@ -446,24 +449,50 @@ Contact contact(Near &A, Near &B, double tol, Pair &hit, bool *sure) {
   const auto rests = [&](int a, int b) { const int ka = A.c[a].kind, kb = B.c[b].kind; if (ka == 0 || kb == 0 || (ka == 1 && kb == 1)) return true; return ka == 2 && kb == 2 ? level(A.c[a].id, B.c[b].id) || silent(A.c[a].id, B.c[b].id) : ka == 1 ? lies(A, A.c[a].id, B, B.c[b].id, false) : lies(B, B.c[b].id, A, A.c[a].id, true); };
   auto add = [&](int a, int b) { if (box_gap(A.box(a), B.box(b)) > tol || faces(a, b) > tol || (R == Contact::Touch && rests(a, b))) return; Item i; i.a = a; i.b = b; i.leaf = true; i.w = closest(A.c[a], B.c[b]); const double dev = A.c[a].dev + B.c[b].dev; if (i.w.d <= dev + tol) (dev > 0.02 * whole && i.w.d > 0.1 * dev ? late : st).push_back(i); };
   auto nodes = [&](int a, int b) { if (box_gap(A.tree.n[a].box, B.tree.n[b].box) > tol) return; Item i; i.a = a; i.b = b; i.leaf = false; st.push_back(i); }; nodes(0, 0);
-  const auto deep = [&](const Near &P, int p, const double *w, const Near &Q, int q, Pair &z, bool turn) {      // the point of the piece p of P, behind the face of the piece q
-    if (Q.body.solids.empty() || P.body.solids.empty()) return false; Foot x = P.foot(p, w); if (x.kind != 2 || !P.on(x, true)) return false; Foot y; y.kind = 2; y.id = Q.c[q].id; const Surf<double> &S = Q.m.ev().surf(Q.m.F[y.id].surf); y.uv = project(S, x.x); y.x = S.eval<double>(y.uv.u, y.uv.v); const double d = norm(x.x - y.x);
-    if (d <= tol || d > Q.c[q].dev + P.c[p].dev + tol || !Q.closed(y.id) || !Q.on(y, true) || !(dot(x.x - y.x, Q.outward(y)) < -0.99 * d) || Q.inside(x.x, tol) != 1) return false; z.a = turn ? y : x; z.b = turn ? x : y; return true; };
+  const auto behind = [&](const Near &P, int p, const double *w, const Near &Q, int g, double far, Pair &z, bool turn) {      // the point of the piece p of P, at most far behind the face g of Q
+    if (Q.body.solids.empty() || P.body.solids.empty()) return false; Foot x = P.foot(p, w); if (x.kind != 2 || !P.on(x, true)) return false; Foot y; y.kind = 2; y.id = g; const Surf<double> &S = Q.m.ev().surf(Q.m.F[g].surf); y.uv = project(S, x.x); y.x = S.eval<double>(y.uv.u, y.uv.v); const double d = norm(x.x - y.x);
+    if (d <= tol || d > far || !Q.closed(g) || !Q.on(y, true) || !(dot(x.x - y.x, Q.outward(y)) < -0.99 * d) || Q.inside(x.x, tol) != 1) return false; z.a = turn ? y : x; z.b = turn ? x : y; return true; };
+  const double mid[3] = {1 / 3.0, 1 / 3.0, 1 / 3.0};
+  const auto deep = [&](const Near &P, int p, const Near &Q, int q, Pair &z, bool turn) { return behind(P, p, mid, Q, Q.c[q].id, Q.c[q].dev + P.c[p].dev + tol, z, turn); };
+  // The dozen pieces of a pair of faces that are asked first lie beside each other, where a part moved by a few tolerances can stand clear of its socket. So points from all over both faces are asked once, before the search divides them to the end.
+  std::map<int, std::vector<int>> pieces_of[2]; const auto pieces = [&](const Near &P, bool turn) { auto &of = pieces_of[turn]; if (of.empty()) for (size_t i = 0; i < P.c.size(); i++) if (P.c[i].kind == 2) of[P.c[i].id].push_back((int)i); };
+  const auto spread = [&](const Near &P, int f, const Near &Q, int g, Pair &z, bool turn) {
+    pieces(P, turn); const auto &v = pieces_of[turn][f]; const size_t n = std::min<size_t>(v.size(), 24); for (size_t k = 0; k < n; k++) if (behind(P, v[(2 * k + 1) * v.size() / (2 * n)], mid, Q, g, 1e300, z, turn)) return true; return false; };
+  // Two parts of which one was moved along a common wall by much more than the tolerance: the new place of the wall lies deep in the other part and near no face of it, and its rim runs along the other faces. No pair of pieces
+  // tells that, so points of every face are asked against the whole other part; the one that is found has to be farther than the tolerance from its boundary.
+  const auto within = [&](const Near &P, Near &Q, Pair &z, bool turn) {
+    if (Q.body.solids.empty() || P.body.solids.empty()) return false; pieces(P, turn); const auto &of = pieces_of[turn]; BBox room = Q.whole; room.grow(-tol); const size_t most = std::min<size_t>(24, 1 + 400 / of.size());
+    for (auto &v : of) { if (!P.closed(v.first)) continue; const size_t n = std::min(v.second.size(), most); for (size_t k = 0; k < n; k++) { const Foot x = P.foot(v.second[(2 * k + 1) * v.second.size() / (2 * n)], mid); if (x.kind != 2 || !room.has(x.x) || !P.on(x, true) || Q.inside(x.x, tol) != 1) continue; const Pair q = Q.closest_to(x.x); if (!(q.d > tol)) continue; z.a = turn ? q.a : x; z.b = turn ? x : q.a; return true; } }
+    return false; };
   // A small piece of P that lies on the outer side of the surface of a piece of Q, as faces that only have a line in common: nothing crosses there. Its corners and the middles of its sides are asked.
   const auto outside = [&](const Near &P, int p, const Near &Q, int q) {
     const Piece &z = Q.c[q]; if (!Q.closed(z.id)) return false; const Surf<double> &S = Q.m.ev().surf(Q.m.F[z.id].surf); V2 at = (z.uv[0] + z.uv[1] + z.uv[2]) * (1 / 3.0); static const double W[6][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}, {0.5, 0.5, 0}, {0, 0.5, 0.5}, {0.5, 0, 0.5}};
     for (auto &w : W) { const V3 x = P.foot(p, w).x; Foot y; y.kind = 2; y.id = z.id; y.uv = at = project(S, x, S.type == ST::Nurbs ? &at : nullptr); y.x = S.eval<double>(at.u, at.v); if (!(dot(x - y.x, Q.outward(y)) >= -tol)) return false; } return true; };      // also beside a spline that ends before: over the plane at its border
+  // Two surfaces of one kind that nearly coincide, as a part a little out of its socket, are near each other everywhere, and dividing never ends. The height of the one over the other is a function as smooth as the surfaces and not
+  // larger than their distance `far`. On a piece that turns by the angle s it is the quadratic function through its values at the corners and the middles of the sides, but for less than 0.05 far s^3 (on a line far s^3 / 125),
+  // and that function is nowhere below its smallest Bernstein coefficient. Where this is not deeper than the tolerance, on the outer side of a face that looks the other way, the faces do not cross.
+  // As long as no contact is known they must not touch either: the function has to stay above the tolerance.
+  std::map<std::pair<int, int>, double> far_apart; const auto clear = [&](const Near &P, int p, const Near &Q, int q, double far) {
+    const Piece &u = P.c[p]; const Surf<double> &F = P.m.ev().surf(P.m.F[u.id].surf), &S = Q.m.ev().surf(Q.m.F[Q.c[q].id].surf); static const double W[6][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}, {0.5, 0.5, 0}, {0, 0.5, 0.5}, {0.5, 0, 0.5}}; double h[6], least = 0; Foot x, y; x.kind = y.kind = 2; x.id = u.id; y.id = Q.c[q].id;
+    for (int k = 0; k < 6; k++) { x.uv = u.uv[0] * W[k][0] + u.uv[1] * W[k][1] + u.uv[2] * W[k][2]; x.x = F.eval<double>(x.uv.u, x.uv.v); y.uv = project(S, x.x); y.x = S.eval<double>(y.uv.u, y.uv.v); const V3 n = Q.outward(y);
+      if (k == 0) { const V3 l = P.outward(x); const double s2 = 8 * u.dev * std::max(P.curvature(x, l), P.curvature(x, -l)); if (!(dot(l, n) < -0.99) || !(s2 <= 0.5)) return false; least = 0.05 * far * s2 * std::sqrt(s2) + (R == Contact::None ? tol : -tol); }
+      h[k] = dot(x.x - y.x, n); if (!(h[k] >= least)) return false; }
+    for (int k = 0; k < 3; k++) if (!(2 * h[3 + k] - 0.5 * (h[k] + h[(k + 1) % 3]) >= least)) return false; return true; };
+  const auto cleared = [&](int a, int b) { const int f = A.c[a].id, g = B.c[b].id; const auto q = far_apart.emplace(std::make_pair(f, g), 0); if (q.second) q.first->second = same_surface(A, f, B, g); const double far = q.first->second; return far <= 1e5 * tol && (clear(A, a, B, b, far) || clear(B, b, A, a, far)); };
   // How far the pieces are divided is measured by the size of the smaller body, but the wire of a long spring is thousands of times thinner: twenty widths of the narrower face are the limit
   std::map<std::pair<const Near *, int>, double> widths; const auto wide = [&](const Near &N, const Piece &p) { if (p.kind != 2) return 1e300; const auto q = widths.emplace(std::make_pair(&N, p.id), 1e300); if (!q.second) return q.first->second; double A = 0, L = 0; const Facets &T = N.m.facets(p.id); for (auto &t : T.t) A += 0.5 * norm(cross(T.x[t[1]] - T.x[t[0]], T.x[t[2]] - T.x[t[0]])); for (auto &l : N.m.F[p.id].loops) for (auto &h : l) L += N.m.E[h.e].len; return q.first->second = L > 0 ? 2 * A / L : 1e300; };
   const int most = (sure ? 600000 : 60000) + (int)std::min<size_t>(4 * (A.c.size() + B.c.size()), 4000000);      // the way down the trees of a long part alone takes a step for every piece
-  for (; (!st.empty() || !late.empty()) && ++count < most;) { if (st.empty()) st.push_back(late.back()), late.pop_back();
+  bool asked_all = false; for (; (!st.empty() || !late.empty()) && ++count < most;) { if (st.empty()) st.push_back(late.back()), late.pop_back();
     const Item i = st.back(); st.pop_back(); if (!i.leaf) { both(A, B, i.a, i.b, [&](int a, int b, bool leaf) { if (leaf) add(a, b); else nodes(a, b); }); continue; }
+    if (!asked_all && R == Contact::Touch && count > 4000) { asked_all = true; if (within(A, B, hit, false) || within(B, A, hit, true)) { hit.d = 0; return Contact::Overlap; } }      // before a long search
     if (R == Contact::Touch && rests(i.a, i.b)) continue;
     const double dev = A.c[i.a].dev + B.c[i.b].dev; const int ka = A.c[i.a].kind, kb = B.c[i.b].kind; const double size = std::min(whole, 20 * std::min(wide(A, A.c[i.a]), wide(B, B.c[i.b]))); bool deepest = false; Meeting z; if (sure && R == Contact::Touch && ka == 2 && kb == 2 && dev > 1e-4 * size && dev < 2e-3 * size && (outside(A, i.a, B, i.b) || outside(B, i.b, A, i.a))) continue;
+    if (ka == 2 && kb == 2 && cleared(i.a, i.b)) continue;
     if (meet(A, B, i.a, i.b, tol, z)) { hit = z.p; hit.d = 0; if (R == Contact::None) R = Contact::Touch; const bool ca = ka == 2 && A.closed(z.p.a.id), cb = kb == 2 && B.closed(z.p.b.id); if ((ca || cb) && z.angle) { if (z.crossing || (ca && cb && z.same)) return Contact::Overlap; deepest = true; } }
     if (R == Contact::None) { const Pair z = local(A, B, A.foot(i.a, i.w.a), B.foot(i.b, i.w.b)); if (z.d <= tol) hit = z, R = Contact::Touch; }
-    const bool divide = dev > (deepest ? 2e-3 : 1e-4) * size; if (divide) halves(A, B, i.a, i.b, add); if (ka != 2 || kb != 2 || (divide && dev > 0.02 * size)) continue; int &n = asked[{A.c[i.a].id, B.c[i.b].id}]; if (n >= 12) continue; n++;
-    const double w[3] = {1 / 3.0, 1 / 3.0, 1 / 3.0}; if (deep(A, i.a, w, B, i.b, hit, false) || deep(B, i.b, w, A, i.a, hit, true)) { hit.d = 0; return Contact::Overlap; } }
+    const bool divide = dev > (deepest ? 2e-3 : 1e-4) * size; if (divide) halves(A, B, i.a, i.b, add); if (ka != 2 || kb != 2 || (divide && dev > 0.02 * size)) continue; int &n = asked[{A.c[i.a].id, B.c[i.b].id}]; if (n > 12) continue; const int f = A.c[i.a].id, g = B.c[i.b].id;
+    if (n++ < 12 ? deep(A, i.a, B, i.b, hit, false) || deep(B, i.b, A, i.a, hit, true) : spread(A, f, B, g, hit, false) || spread(B, g, A, f, hit, true)) { hit.d = 0; return Contact::Overlap; } }
+  if (!asked_all && R == Contact::Touch && (within(A, B, hit, false) || within(B, A, hit, true))) { hit.d = 0; return Contact::Overlap; }
   if (sure) *sure = st.empty() && late.empty(); return R; }
 
 // Pairs of faces of one shape that meet away from their common edges and vertices; with a face only its own pairs
