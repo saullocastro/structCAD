@@ -108,7 +108,10 @@ A script runs in a worker inside a frame without an origin. The policy of this f
 nor the page, stored data or files of the computer. It can use time and memory: *Stop* ends it at once, and it is stopped after two minutes.
 Scripts from links or files never start by themselves.
 
-Limits: files of 300 MB, 20 million triangles, scripts of 1 MB. The browser must have WebGL 2.
+Limits: files of 300 MB, 20 million triangles, scripts of 1 MB. The browser must have WebGL 2; without it the values can still be read from the lists. A million triangles from STL or
+glTF are on the screen after one to two seconds. An STL file whose triangles form more than 100 000 smooth regions, such as a scan with noise, is shown as one face.
+
+A new version of the application is loaded beside the old one and used when all of its pages are closed; the page says when one is ready. Files of two versions are never mixed.
 
 Scripts by language models
 --------------------------
@@ -121,7 +124,7 @@ The file format
 ---------------
 
 :func:`structcad.viewfile.write_scene` describes the container: a short head, a JSON text and a binary part, compressed with gzip.
-:func:`structcad.viewfile.read_scene` reads it back. The JSON text has these entries. Points are divided: :math:`(\mathbf{x} - \mathbf{x}_{mid}) / r` with ``mid`` and ``radius``.
+:func:`structcad.viewfile.read_scene` reads it back. Every array has its own bytes: readers refuse files whose arrays lie over each other. The JSON text has these entries. Points are divided: :math:`(\mathbf{x} - \mathbf{x}_{mid}) / r` with ``mid`` and ``radius``.
 
 .. list-table::
     :header-rows: 1

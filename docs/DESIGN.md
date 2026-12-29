@@ -716,6 +716,10 @@ foot can lie on the wrong sheet: there the distance is measured to dense points 
 - Lines are strips of constant width on the screen, one instance per segment. Caps of a section: the stencil buffer counts back minus front faces behind the plane, part by part. Quadratic elements are divided with their shape functions.
 - Slow frames lower the number of pixels while the model turns, not the number of triangles.
 - `decode()` is the only way into the viewer and checks everything; also the scenes of the kernel pass through it, since a script may have made them.
+- *A small file must not ask for much* (December 2026): arrays of a `.scview` file may not lie over each other (the bytes that are read are counted down), parts times layers and triangles are limited, and glTF has a budget of points read, since nodes can repeat a mesh. An STL without connected regions becomes one face.
+- *Offline store*: `sw.js` holds the SHA-256 sum of every file and stores nothing with another sum, so a page never mixes two versions, also while a new one is being uploaded. The stores carry the path of the copy, because `main/app/` and `1.2.0/app/` share those of the server.
+- *A rebuild that fails* gives the picture and the sliders back to the last shape; `session.py` keeps its results as well. The newest thing that was opened wins; what was loading before is dropped.
+- Tests on an old system: `PROGRAM=` names the browser. Chromium 161 and Firefox 162 run on glibc 2.17 with a newer glibc from conda-forge as their loader (patchelf) and `DBUS_SESSION_BUS_ADDRESS=disabled:`; emsdk 5.0.3 builds the wheel in the same way.
 - Exact values: surfaces and curves come from the STEP writer, areas and lengths from closed formulas where the outline is made of lines and arcs. One call of `props` evaluates the whole model, so the others have a limit of time.
 
 The kernel in the browser is the wheel of `pyodide build`, unchanged. `long double` has 128 bits there and is computed in software; only `compress.cpp` and `brep_io.cpp` use it. There are no threads. A second, smaller reader of STEP without Python was
