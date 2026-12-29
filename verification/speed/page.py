@@ -254,12 +254,16 @@ def main(path):
     slow = {}
     for k in sorted(theirs, key=lambda k: -ratio(A[k], B[k])):
         slow.setdefault(A[k]["name"], k)
-    p.append("All cases in which OCCT is faster by more than " + f"{100 * (FASTER - 1):.0f} %, with the size that has the largest ratio, in the order of the ratio. "
-             "The reasons were found by counting the instructions of each kernel function (``verification/speed/where.py``).\n")
     unsaid = [n for n in slow if n not in REASONS and A[slow[n]]["topic"] != "Derivatives of a volume"]
     if unsaid:
         print("no reason given for:", *unsaid, sep="\n  ")
-    p.append(table(["Case", "Ratio", "Where structCAD spends the time"], [[label(n, A[k]["n"]), show(ratio(A[k], B[k])), REASONS.get(n, "")] for n, k in slow.items() if A[k]["topic"] != "Derivatives of a volume"], (32, 10, 58)))
+    rows = [[label(n, A[k]["n"]), show(ratio(A[k], B[k])), REASONS.get(n, "")] for n, k in slow.items() if A[k]["topic"] != "Derivatives of a volume"]
+    if rows:
+        p.append(f"All cases in which OCCT is faster by more than {100 * (FASTER - 1):.0f} %, with the size that has the largest ratio, in the order of the ratio. "
+                 "The reasons were found by counting the instructions of each kernel function (``verification/speed/where.py``).\n")
+        p.append(table(["Case", "Ratio", "Where structCAD spends the time"], rows, (32, 10, 58)))
+    else:
+        p.append(f"In none of these cases is OCCT faster by more than {100 * (FASTER - 1):.0f} %. Shapes that were not measured may still be slower in structCAD.\n")
     # failures
     p.append(title("Results that are wrong or missing", "-"))
     rows = []

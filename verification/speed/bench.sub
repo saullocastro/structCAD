@@ -10,7 +10,7 @@ source /opt/rh/devtoolset-11/enable
 R=~/structCAD; B=$(mktemp -d); trap 'rm -rf $B' EXIT; mkdir $B/src; for e in structcad structcad_ref; do $R/jobs/local_env.sh $e $B || exit 1; done; E=$B/structcad/bin; O=$B/structcad_ref; export PATH=$E:$PATH
 cd $R && export SHA=$(git rev-parse ${SHA:-HEAD}) && git archive $SHA | tar x -C $B/src && [ -f $B/src/CMakeLists.txt ] && cd $B || { echo "RESULT FAILED: no source"; exit 1; }
 hostname; uptime; echo "commit $SHA"
-cmake -G Ninja -S src -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DCMAKE_CXX_COMPILER=g++ -Dpybind11_DIR=$($E/python -m pybind11 --cmakedir) > cmake.log 2>&1 && ninja -C build -j4 > ninja.log 2>&1 || { tail -20 cmake.log ninja.log; echo "RESULT FAILED: build"; exit 1; }
+cmake -G Ninja -S src -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DCMAKE_CXX_COMPILER=g++ -Dpybind11_DIR=$($E/python -m pybind11 --cmakedir) > cmake.log 2>&1 && ninja -C build -j4 > ninja.log 2>&1 || { tail -n 20 cmake.log ninja.log; echo "RESULT FAILED: build"; exit 1; }
 cp build/_core*.so src/python/structcad/
 FLAGS=$($E/python -c "import json, shlex; print(' '.join(a for a in shlex.split(json.load(open('build/compile_commands.json'))[0]['command']) if a[:2] in ('-O', '-f', '-m') or a[:5] == '-std=' or a == '-DNDEBUG'))")
 cd src/verification/speed && mkdir -p out && export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
