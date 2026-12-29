@@ -1180,7 +1180,7 @@ It is worked out only where something was taken for the same, so other cuts cost
   along a surface it creeps to the point where the outline itself touches, hundreds of times for each ray.
 - *Points of other outlines* (`cuts`). A root farther from an outline than four of its steps is not on it, and is not searched.
 - *Flat crossings* (`search`). Two parts that overlap by 3e-6 have faces that stay near each other for a long way. The search raises its tolerance after every 5000 steps, passed its own bound and reported "nothing near", or the depth of the
-  overlap, in one order of the parts. Where it ends without a proof it now asks `contact`, which finds the crossing itself. This costs time only there.
+  overlap, in one order of the parts. Where it ends without a proof it now asks `contact`, which finds the crossing itself. It does so only for what is left below 1e-4 of the size: deeper overlaps cross steeply enough to be found, but this limit is a choice and no proof.
 - *Chords beside a common corner* (`beside` in `meets_itself`). They were left out, which was mostly hidden because other near chords led to the exact search. Two arcs from one corner lie in cones about their chords, with four times the sagitta over
   the length as the angle. Cones that are apart prove it; else both arcs are halved towards the corner, and what is still open after eight steps goes to the exact search.
 - *Solver of the notebooks* (`notebooks/solid_fem.py`). Factors by nested dissection with dense matrices in single precision, as preconditioner of conjugate gradients that end at 1e-10.
