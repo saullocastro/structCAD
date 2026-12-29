@@ -6,6 +6,7 @@
 #include <map>
 #include <set>
 namespace sc {
+long points_lost();                                         // topo.cpp: points of edges that miss their surfaces, so far in this thread
 namespace {
 constexpr int NG = 10;
 struct Gauss { double x[NG], w[NG], D[NG][NG], C[NG][NG], T[NG][6]; Gauss() {      // on [0,1]
@@ -216,20 +217,22 @@ const Model::Integral &known(const Model &m, int i, int dim, double L, const V3 
   const BBox box = dim == 1 ? m.E[i].box : m.fbox(i); double R = L; for (int c = 0; c < 3; c++) R = std::max({R, std::fabs(box.lo[c] - O[c]), std::fabs(box.hi[c] - O[c])}); const double limit = 1e-14 * (dim == 3 ? R / L : 1); Model::Integral best; double low = 1e300;
   if (dim == 1) r.fine = converge([&](const std::array<int, 2> &k, double *o) { edge_int(C, E, i, O, o, k[0]); }, L, 1, 1, 1e-12, R);
   else if (!plain(m, i)) { const ST t = m.surfs[m.F[i].surf].type; const int nd = t != ST::Plane && t != ST::Apex ? 2 : 1;
+    const long lost = points_lost(); const auto astray = [&] { return points_lost() - lost > 200; };      // a damaged face: no rule converges, and every point is a long search
     // first by the estimates of single passes; comparisons only where they do not become small
     // Along u of a spline face only the panels with a large error are halved: a nose of an aerofoil needs many small ones, the rest none.
-    if (t != ST::Apex && E.surf(m.F[i].surf).spine.empty()) for (int pass = 0; pass < 40; pass++) { std::map<double, double> pe; std::map<int, double> ee; double e[2] = {L, R}; r.q.fill(0); face_int(C, E, i, 1, dim, O, r.q.data(), r.fine[0], r.fine[1], e, &r.ub, &pe, nullptr, &r.once, &ee); if (nd < 2) e[1] = 0; if (e[0] < limit && e[1] < limit) return K[i] = r;
+    if (t != ST::Apex && E.surf(m.F[i].surf).spine.empty()) for (int pass = 0; pass < 40 && !astray(); pass++) { std::map<double, double> pe; std::map<int, double> ee; double e[2] = {L, R}; r.q.fill(0); face_int(C, E, i, 1, dim, O, r.q.data(), r.fine[0], r.fine[1], e, &r.ub, &pe, nullptr, &r.once, &ee); if (nd < 2) e[1] = 0; if (e[0] < limit && e[1] < limit) return K[i] = r;
       if ((e[0] >= limit && r.fine[0] >= 8) || (e[1] >= limit && (r.fine[1] >= 8 || r.ub.size() > 2000))) break;
       if (e[0] >= limit) { for (auto &q : ee) if (q.second <= 0.5 * limit / ee.size()) r.once.emplace(q.first, r.fine[0]); else r.once.erase(q.first); if (r.once.size() == ee.size()) r.once.clear(); r.fine[0] *= 2; }      /* only the edges with a large error are halved */ if (e[1] < limit) continue; if (t != ST::Nurbs) { r.fine[1] *= 2; continue; }
       const auto &S = E.surf(m.F[i].surf); const std::vector<double> old = r.ub.empty() ? rough(*S.ku, S.pu, 99) : r.ub; r.ub.clear(); for (size_t k = 0; k < old.size(); k++) { r.ub.push_back(old[k]); auto it = pe.find(old[k]); if (k + 1 < old.size() && it != pe.end() && it->second > 0.5 * limit / pe.size()) r.ub.push_back(0.5 * (old[k] + old[k + 1])); } }
+    if (astray()) { r.once.clear(); r.ub.clear(); r.fine = {1, 1}; r.q.fill(0); face_int(C, E, i, 1, dim, O, r.q.data(), 1, 1); return K[i] = r; }
     // The normal of a twisted patch can nearly vanish at a point; the length of it is as sharp there as the tip of a cone. Halving all panels gains little then (areas were wrong by up to 1e-4): only those with a large error are halved, on both sides.
     if (t == ST::Nurbs && E.surf(m.F[i].surf).spine.empty()) { const double want = std::max(limit, 1e-11); Model::Integral a = r; a.once.clear(); a.fine = {8, 1}; for (auto &l : m.F[i].loops) for (auto &h : l) a.cut[h.e] = nodes(C, E, h.e, 1, m.F[i].surf).pn;
-      for (int pass = 0, idle = 0; pass < 60 && idle < 4; pass++) { std::map<double, double> pe; Cuts pk; double e[2] = {L, R}; a.q.fill(0); face_int(C, E, i, 1, dim, O, a.q.data(), 8, 1, e, &a.ub, &pe, nullptr, nullptr, nullptr, &a.cut, &pk); const double now = std::max(e[0], e[1]); idle = now < 0.5 * low ? 0 : idle + 1; if (now < low) low = now, best = a; if (now < want) return K[i] = a;
+      for (int pass = 0, idle = 0; pass < 60 && idle < 4 && !astray(); pass++) { std::map<double, double> pe; Cuts pk; double e[2] = {L, R}; a.q.fill(0); face_int(C, E, i, 1, dim, O, a.q.data(), 8, 1, e, &a.ub, &pe, nullptr, nullptr, nullptr, &a.cut, &pk); const double now = std::max(e[0], e[1]); idle = now < 0.5 * low ? 0 : idle + 1; if (now < low) low = now, best = a; if (now < want) return K[i] = a;
         size_t n = 0; for (auto &q : pk) n += q.second.size();
-        if (n > 1000 || a.ub.size() > 1000) break;
+        if (n * std::max<size_t>(a.ub.size(), 4) > 20000) break;      /* some two million points */
         if (e[0] >= want) for (auto &q : pk) { auto &c = a.cut[q.first]; std::vector<double> w; q.second.resize(c.size(), 0.0); for (size_t k = 0; k < c.size(); k++) { w.push_back(c[k]); if (k + 1 < c.size() && q.second[k] > 0.5 * want / n) w.push_back(0.5 * (c[k] + c[k + 1])); } c = w; }
         if (e[1] >= want) { const auto &S = E.surf(m.F[i].surf); const std::vector<double> old = a.ub.empty() ? rough(*S.ku, S.pu, 99) : a.ub; a.ub.clear(); for (size_t k = 0; k < old.size(); k++) { a.ub.push_back(old[k]); auto it = pe.find(old[k]); if (k + 1 < old.size() && it != pe.end() && it->second > 0.5 * want / pe.size()) a.ub.push_back(0.5 * (old[k] + old[k + 1])); } } }
-      if (low < 1e-10) return K[i] = best; }
+      if (low < 1e-10 || low > 1e-6) return K[i] = best; }      // nor would halving all of them help where this fails by so much, as at an outline that crosses itself in a damaged file: it took 5 s
     r.once.clear(); r.fine = converge([&](const std::array<int, 2> &k, double *o) { face_int(C, E, i, 1, dim, O, o, k[0], k[1], nullptr, &r.ub); }, L, dim, nd, 1e-11, R, {1, 1}, E.surf(m.F[i].surf).spine.empty() ? 1e-10 : 3e-9); }      // the chart of a folded pipe is singular at the tips of the fold: its outline is known less well there
   r.q.fill(0); if (low < 1e300) { double e[2] = {L, R}; face_int(C, E, i, 1, dim, O, r.q.data(), r.fine[0], r.fine[1], e, &r.ub); return K[i] = low < std::max(e[0], e[1]) ? best : r; }
   if (dim == 1) edge_int(C, E, i, O, r.q.data(), r.fine[0]); else face_int(C, E, i, 1, dim, O, r.q.data(), r.fine[0], r.fine[1], nullptr, &r.ub, nullptr, nullptr, &r.once);

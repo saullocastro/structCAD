@@ -57,7 +57,9 @@ template <class P> static void curve_row(Eval<P> &E, int k, const V3 &X, Normal3
 // Newton iteration until the next step would be below rounding: with quadratic convergence that step is d (d / d_before)^2.
 // Surfaces that meet at an angle of 1e-2 to 1e-3 blur their curve by rounding divided by this angle: steps of this size that get no smaller are noise (at a double root they still halve). Beside a contact, at
 // smaller angles, all steps are done: the result decides there whether the surfaces cross.
-template <class F> static V3 settle(V3 X, F step) { const double sc = 1e-15 * (1 + norm(X)); double before = 1e300; for (int k = 0; k < 40; k++) { const V3 Y = step(X); const double d = norm(Y - X); X = Y; if (d < sc || (k && d * (d / before) * (d / before) < 0.01 * sc) || (k > 1 && d > 0.9 * before && d < 300 * sc)) break; before = d; } return X; }
+static thread_local long steps = 0, lost = 0;      // made by settle(), and points that still moved by more than 1e-6 at the end (beside a contact rounding moves them, by less): work that does not depend on the computer
+long points_lost() { return lost; }
+template <class F> static V3 settle(V3 X, F step) { const double sc = 1e-15 * (1 + norm(X)); double before = 1e300; for (int k = 0; k < 40; k++) { steps++; const V3 Y = step(X); const double d = norm(Y - X); X = Y; if (d < sc || (k && d * (d / before) * (d / before) < 0.01 * sc) || (k > 1 && d > 0.9 * before && d < 300 * sc)) return X; before = d; } lost += before > 1e9 * sc; return X; }
 template <class P> const Vec3<P> &Eval<P>::vertex(int i) {
   auto it = cv.find(i); if (it != cv.end()) return it->second; grow(); const Vertex &q = m.V[i]; Vec3<P> R;
   if (q.pt >= 0) R = ExprEval<P>{&x}(m.points[q.pt]);
@@ -288,7 +290,8 @@ int Model::add_isect(int s1, int s2, int v0, int v1, std::vector<V3> poly, doubl
   if (poly.size() > 2) { BBox b; for (auto &x : poly) b.add(x); const double same = 1e-13 * b.diag(); std::vector<V3> p{poly[0]}; for (size_t i = 1; i + 1 < poly.size(); i++) if (norm(poly[i] - p.back()) > same && norm(poly[i] - poly.back()) > same) p.push_back(poly[i]); p.push_back(poly.back()); poly = std::move(p); }
   Edge e; e.v0 = v0; e.v1 = v1; e.s1 = s1; e.s2 = s2; e.poly = std::move(poly); finish_edge(e); closed_form(e); E.push_back(e); int id = (int)E.size() - 1; if (e.fit) return id;
   std::vector<V3> mid; std::vector<char> known(E[id].poly.size(), 0); mid.resize(known.size()); const auto half = [&](size_t i) -> const V3 & { if (!known[i]) known[i] = 1, mid[i] = ev().edge(id, 0.5 * (E[id].pf[i] + E[id].pf[i + 1])); return mid[i]; };      // points halfway along the pieces
-  for (int it = 0; it < 6; it++) {                           // also nearly straight in the charts of splines and cone tips, where a curve can turn quickly
+  const long lost0 = lost; const auto astray = [&] { return lost - lost0 > 200; };      // surfaces that do not meet here, as in a damaged file: more points help nothing, and each takes 40 steps
+  for (int it = 0; it < 6 && !astray(); it++) {              // also nearly straight in the charts of splines and cone tips, where a curve can turn quickly
     std::vector<char> cut(E[id].poly.size(), 0); bool any = false; for (int sf : {s1, s2}) { const Surf<double> &S = ev().surf(sf); if (S.type != ST::Nurbs && S.type != ST::Apex) continue; const double su = S.type == ST::Nurbs ? 1 / ((*S.ku)[S.nu] - (*S.ku)[S.pu]) : 1, sv = S.type == ST::Nurbs ? 1 / ((*S.kv)[S.nv] - (*S.kv)[S.pv]) : 1; const auto uv = epoly_uv(sf, id, false);
       double ext = 0; for (auto &q : uv) ext = std::max(ext, std::hypot((q.u - uv[0].u) * su, (q.v - uv[0].v) * sv));
       for (size_t i = 0; i + 1 < uv.size(); i++) { const V2 d = uv[i + 1] - uv[i], g = (uv[i] + uv[i + 1]) * 0.5; const double L = std::hypot(d.u * su, d.v * sv); if (cut[i] || L < 0.02 * ext) continue; const V3 &X = half(i);
@@ -298,7 +301,7 @@ int Model::add_isect(int s1, int s2, int v0, int v1, std::vector<V3> poly, doubl
   // A piece that turns by more than some 35 degrees, alone or with its neighbour, is halved: guide points in equal steps, as from an older edge, miss the narrow tip of an ellipse, and integrals along
   // the edge do not see it. At the ends the tangent tells it: halfway along a parabola from its vertex the curve is still close to the chord.
   const auto crossing = [&](const V3 &X) { const auto &A = ev().surf(s1), &B = ev().surf(s2); const V2 a = project(A, X), b = project(B, X); return norm(cross(A.normal(a.u, a.v), B.normal(b.u, b.v))) > 1e-3; };      // beside a contact the Boolean has set the points, and rounding would move new ones
-  size_t turned = 0; V3 ends[2]; for (int it = 0; it < 14; it++) {
+  size_t turned = 0; V3 ends[2]; for (int it = 0; it < 14 && !astray(); it++) {
     const Edge &q = E[id]; const size_t n = q.poly.size() - 1; for (size_t i = 0; i < n; i++) half(i); if (!it) for (int k = 0; k < 2; k++) if (crossing(k ? q.poly[n] : q.poly[0])) ends[k] = etangent(id, k);
     if (q.len > most) return -1; std::vector<char> cut(n, 0); bool any = false; auto turns = [](const V3 &a, const V3 &b) { const double c = dot(a, b), l = norm(a) * norm(b); return c < 0.94 * l && c > -0.7 * l; };
     for (size_t i = 0; i < n; i++) { const V3 a = mid[i] - q.poly[i], b = q.poly[i + 1] - mid[i]; const double la = norm(a), lb = norm(b); if (std::min(la, lb) < std::max(0.2 * std::max(la, lb), 1e-5 * q.len)) continue;
@@ -306,7 +309,8 @@ int Model::add_isect(int s1, int s2, int v0, int v1, std::vector<V3> poly, doubl
     // the turning of a curve is finite, so ever fewer pieces are too long; where their number grows the points are rounding, as those of two faces that hardly cross
     const size_t now = std::count(cut.begin(), cut.end(), 1); if (it > 2 && now > 64 && now > turned) break; turned = now;
     if (!any || n > 2000) break; Edge z = q; z.poly.clear(); for (size_t i = 0; i <= n; i++) { z.poly.push_back(q.poly[i]); if (i < n && cut[i]) z.poly.push_back(mid[i]); } finish_edge(z); E[id] = z; known.assign(z.poly.size(), 0); mid.resize(z.poly.size()); for (int sf : {s1, s2}) euv.erase((long long)sf << 32 | (unsigned)id); }
-  Edge &q = E.back(); for (size_t i = 0; i + 1 < q.poly.size(); i++) q.sag = std::max(q.sag, norm(mid[i] - (q.poly[i] + q.poly[i + 1]) * 0.5));
+  Edge &q = E.back(); for (size_t i = 0; i + 1 < q.poly.size(); i++) half(i);
+  for (size_t i = 0; i + 1 < q.poly.size(); i++) q.sag = std::max(q.sag, norm(mid[i] - (q.poly[i] + q.poly[i + 1]) * 0.5));
   return id; }
 V3 Model::etangent(int i, double f) const {
   const Edge &e = E[i]; if (e.curve >= 0) { const Curve<double> &c = ev().curve(e.curve); double t = e.t0 + (e.t1 - e.t0) * f; return c.d1(t) * (e.t1 - e.t0); }
@@ -340,7 +344,7 @@ static void enclose(const Model &m, int f) {
 // crossing depends on the ratio of their lengths. New points in the middle have no partner: the feet are taken again from time to time. False if edges cross: by more than their pieces are away from them.
 bool Model::untangle(int f) const {
   const int sf = F[f].surf; const auto &S = ev().surf(sf);
-  size_t last = 0; for (int round = 0; round < 60; round++) {
+  const long start = steps, lost0 = lost; size_t last = 0, all = 0; for (int round = 0; round < 60; round++) {
     struct Side { V2 a, b; int e, k; }; std::vector<Side> s; std::vector<BBox> bx; std::map<int, std::vector<V2>> ends; std::set<int> done;
     for (auto &l : F[f].loops) for (auto &h : l) { if (!done.insert(h.e).second) continue; auto uv = epoly_uv(sf, h.e, false); const int n = (int)uv.size();
       for (int k : {0, n - 1}) { auto &w = ends[k ? E[h.e].v1 : E[h.e].v0]; bool old = false; for (auto &q : w) if (len2(q - uv[k]) <= 1e-9 * (len2(q) + len2(uv[n / 2] - q))) { uv[k] = q; old = true; break; } if (!old) w.push_back(uv[k]); }      // edges that meet share a place
@@ -350,7 +354,8 @@ bool Model::untangle(int f) const {
     std::vector<std::pair<int, int>> met; std::map<std::pair<int, int>, std::vector<std::pair<int, int>>> two; double x, y, z, w; BoxTree(bx).pairs([&](int i, int j) { if (!cross4(s[i], s[j], x, y, z, w)) return; met.push_back({i, j}); two[std::minmax(s[i].e, s[j].e)].push_back({i, j}); });
     // Edges that lie on each other for a while, or one that comes back on its own way, cross wherever one looks, and dividing them makes more crossings: that is no outline
     for (auto &c : two) if (const size_t n = c.second.size(); n > 50) { int on = 0; for (int k = 1; k < 8; k++) { const Side &p = s[c.second[n * k / 8].first], &q = s[c.second[n * k / 8].second]; if (p.e == q.e) { on += dot2(p.b - p.a, q.b - q.a) < 0; continue; } double g; const Edge &e = E[p.e]; on += eproject(q.e, epoint(p.e, 0.5 * (e.pf[p.k] + e.pf[p.k + 1])), g) < 1e-9 * e.len; } if (on > 4) return false; }
-    for (auto &ij : met) { if (bad) break; const int i = ij.first, j = ij.second; const Side &p = s[i], &q = s[j]; cross4(p, q, x, y, z, w);
+    // Sound outlines needed at most 600 crossings and 7000 steps. Edges that miss their surfaces, as in a damaged file, can need millions, most without an end: that is no outline either
+    all += met.size(); for (auto &ij : met) { if (lost - lost0 > 300 || steps - start > 100000 || all > 10000) return false; if (bad) break; const int i = ij.first, j = ij.second; const Side &p = s[i], &q = s[j]; cross4(p, q, x, y, z, w);
       V3 X, su, sv; S.d1(p.a.u, p.a.v, X, su, sv); double gu = norm(su), gv = norm(sv); if (!(gu > 0 && gv > 0)) gu = gv = 1; auto len = [&](const V2 &d) { return std::hypot(d.u * gu, d.v * gv); };
       auto off = [&](const Side &t) { const Edge &e = E[t.e]; const V2 g = (t.a + t.b) * 0.5; return len(project(S, epoint(t.e, 0.5 * (e.pf[t.k] + e.pf[t.k + 1])), &g) - g); }; const double di = off(p), dj = off(q), lp = len(p.b - p.a), lq = len(q.b - q.a), J = gu * gv;
       const double depth = std::min(std::min(std::fabs(x), std::fabs(y)) * J / lp, std::min(std::fabs(z), std::fabs(w)) * J / lq); if (depth > 3 * (di + dj) + 1e-15 * (lp + lq + norm(X))) { bad = true; break; }
