@@ -24,7 +24,7 @@ import structcad as sc  # noqa: E402
 
 E = 1e-4                                                    # the cloud keeps this distance from the edges, where inside and outside are not defined
 H = .3                                                      # spacing of the cloud; the parts have 20 to 40
-# Requests that had a wrong result without a message, or a cut joint that only looked wrong (1100327, 1100928, 1101899, 1102502, 1103495, 1104019, 1100114, 1100490, 1101108, 1101362). They must be right or refused. 1600652, 1601784 and 1601864 had a right body, whose distances() or contains() was wrong; 1600335, 1600437 and 1601513 only looked wrong.
+# Requests that had a wrong result without a message, or a cut joint that only looked wrong (1100327, 1100928, 1101899, 1102502, 1103495, 1104019, 1100114, 1100490, 1101108, 1101362, 1105747, 1101189). They must be right or refused. 1600652, 1601784 and 1601864 had a right body, whose distances() or contains() was wrong; 1600335, 1600437 and 1601513 only looked wrong.
 KNOWN = [970099, 970583, 1000086, 1000097, 1000108, 1100010, 1100037, 1100096, 1100327, 1100452, 1100550, 1100765, 1100831, 1100928, 1100936, 1101116, 1101148, 1101836, 1101899, 1102126, 1102232, 1102339, 1102402, 1102502,
          1103179, 1103249, 1103490, 1103495, 1103685, 1104019, 1104207, 1104381, 1104921, 1100114, 1100490, 1101108, 1101362, 1101012,
          1104105, 1104593, 1105473, 1105554, 1105627, 1105662, 1105747, 1100199, 1101189, 1105438, 1201973, 1200306, 1203125, 1205973, 1301795, 1402911,
@@ -203,8 +203,16 @@ class Rule:
         self.tips = [np.array(p.v[0], float) + p.v[2] * np.array(p.v[1], float) for p in P if p.kind == "cone" and p.v[4] == 0]
         self.near_too = 0.
         self.known = {}                                     # surfaces around a place of the cloud, and is a tip there
+        self.corners = {}
         self.t = np.array([0. if i in open else t for i in range(len(self.F))])
         self.all, self.trees = cKDTree(self.X), {i: cKDTree(self.X[self.I == i]) for i in np.unique(self.I)}
+
+    def ends(self, meets, q):
+        """Does an edge of the surfaces `meets` end at surface q? Then q is at the corner, however far along the edge that is."""
+        k = (*meets, q)
+        if k not in self.corners:
+            self.corners[k] = len(meets) > 1 and bool(np.all([np.abs(self.F[i](self.X)) < 5 * E for i in k], axis=0).any())
+        return self.corners[k]
 
     def clear(self, x, near, r):
         """Answers in r what no edge and no open face can change; the points that are left, and the surfaces that matter for them."""
@@ -310,8 +318,9 @@ class Rule:
                 if len(say) > 1 or None in say:
                     doubt = True
                 elif True in say:
-                    # at a corner near by, the moved surface of the third face may cut the joint off, as three moved planes that meet, or the joint may go on beside it
-                    cut = any(self.t[q] > 0 and z * h > self.t[q] and z * b < 0 and self.trees[q].query(p)[0] < D + H for q, h, b in zip(keys, height[k, keys], below[a, keys]) if q not in around)
+                    # at a corner near by, or at the end of this edge, the moved surface of the third face may cut the joint off, as three moved planes that meet, or the joint may go on beside it
+                    cut = any(self.t[q] > 0 and z * h > self.t[q] and z * b < 0 and (self.trees[q].query(p)[0] < D + H or self.ends([j for j in around if abs(below[a, j]) < 5 * E], q))
+                              for q, h, b in zip(keys, height[k, keys], below[a, keys]) if q not in around)
                     yes, doubt = yes or D <= 6 * t and not cut, True    # a longer joint, as the tip of a slender cone, is right, and so is one that is cut off
             r[k] = 1 if yes else -1 if doubt else 0
         return r
