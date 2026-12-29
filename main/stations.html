@@ -1708,6 +1708,28 @@ for the default <code class="docutils literal notranslate"><span class="pre">&qu
 The sheets and solids come copy after copy, in the order of the stations.</p>
 <p>The result is one shape whose copies are not joined, as from <a class="reference internal" href="api/model.html#structcad.api.Model.collect" title="structcad.api.Model.collect"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.api.Model.collect()</span></code></a>. Use <code class="docutils literal notranslate"><span class="pre">skin.fragment(r)</span></code> for common edges and nodes.</p>
 </section>
+<section id="the-part-between-two-places">
+<h2>The part between two places<a class="headerlink" href="#the-part-between-two-places" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">between</span></code> cuts a wire at two places and gives what lies between them. A place is a station, a length from the start or a point on the wire. On a closed wire the part may run over the first point:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">ring</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">circle</span><span class="p">(</span><span class="mf">2.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">ring</span><span class="o">.</span><span class="n">stations</span><span class="p">(</span><span class="mi">8</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="s1">'</span><span class="si">%.6f</span><span class="s1">'</span> <span class="o">%</span> <span class="p">(</span><span class="n">ring</span><span class="o">.</span><span class="n">between</span><span class="p">(</span><span class="n">s</span><span class="p">[</span><span class="mi">7</span><span class="p">],</span> <span class="n">s</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span><span class="o">.</span><span class="n">length</span> <span class="o">/</span> <span class="mf">3.141592653589793</span><span class="p">))</span>
+<span class="go">1.000000</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">trim</span></code> takes lengths off the ends instead, or stops at another wire. It refuses a cut in a corner, because after a small change of the parameters the cut would be on another edge. <code class="docutils literal notranslate"><span class="pre">between</span></code> knows
+whether this can happen: if the place stays in the corner for all parameters, the part ends with the edge, and no edge is divided. Otherwise it is refused as well, with the name of the parameter:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">k</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">w</span><span class="o">=</span><span class="mf">4.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">u</span> <span class="o">=</span> <span class="n">k</span><span class="o">.</span><span class="n">polyline</span><span class="p">([(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="n">k</span><span class="p">[</span><span class="s2">"w"</span><span class="p">],</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="n">k</span><span class="p">[</span><span class="s2">"w"</span><span class="p">],</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">0</span><span class="p">)])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">u</span><span class="o">.</span><span class="n">between</span><span class="p">(</span><span class="mf">3.0</span><span class="p">,</span> <span class="mi">3</span> <span class="o">+</span> <span class="n">k</span><span class="p">[</span><span class="s2">"w"</span><span class="p">])</span>                                <span class="c1"># the floor of the U</span>
+<span class="go">&lt;Shape solids=0 faces=0 edges=1 vertices=2&gt;</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">u</span><span class="o">.</span><span class="n">between</span><span class="p">(</span><span class="mf">3.0</span><span class="p">,</span> <span class="mf">7.0</span><span class="p">)</span>
+<span class="gt">Traceback (most recent call last):</span>
+<span class="c">...</span>
+<span class="gr">ValueError</span>: <span class="n">between(): the place at the length 7, (4, 0, 0), lies in a joint of the wire only for the present value of the parameter 'w': a small change would divide another edge</span>
+</pre></div>
+</div>
+</section>
 <section id="the-side-of-a-sheet">
 <h2>The side of a sheet<a class="headerlink" href="#the-side-of-a-sheet" title="Link to this heading">#</a></h2>
 <p>The normal of a sheet decides to which side <code class="docutils literal notranslate"><span class="pre">thicken</span></code> and <code class="docutils literal notranslate"><span class="pre">offset</span></code> go, on which side a shell with an offset has its material, and where a pressure or a contact acts. It follows from the way in which the sheet was made. <code class="docutils literal notranslate"><span class="pre">orient</span></code> chooses it:</p>
@@ -1726,6 +1748,7 @@ The sheets and solids come copy after copy, in the order of the stations.</p>
 <li><p>another direction, e.g. <code class="docutils literal notranslate"><span class="pre">(1,</span> <span class="pre">1,</span> <span class="pre">0)</span></code> for the web and the flanges of one profile;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">whole=True</span></code> first makes connected faces agree and then decides each connected sheet by the area that looks to the chosen side minus the area that looks away. If both are the same, this is refused as well.</p></li>
 </ul>
+<p><code class="docutils literal notranslate"><span class="pre">flip</span></code> turns the normals without a rule, of all faces or of those with a tag: <code class="docutils literal notranslate"><span class="pre">tube.flip()</span></code>. A mirrored sheet needs it, as <code class="docutils literal notranslate"><span class="pre">mirror</span></code> turns the normals: the image of a tube with normals outwards has them inwards.</p>
 <p><code class="docutils literal notranslate"><span class="pre">heal(orient=True)</span></code> makes neighbours agree, but does not choose the side. Orient a profile before it is repeated: one decision then holds for all copies, as they are turned and not mirrored.</p>
 </section>
 <section id="a-complete-example">
@@ -1828,6 +1851,7 @@ The sheets and solids come copy after copy, in the order of the stations.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#equal-lengths">Equal lengths</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-normal">The normal</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#copies">Copies</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-part-between-two-places">The part between two places</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-side-of-a-sheet">The side of a sheet</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#a-complete-example">A complete example</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#limits">Limits</a></li>

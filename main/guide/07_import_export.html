@@ -1767,6 +1767,17 @@ and materials. In a Nastran file the tags choose the property numbers:</p>
 elements can be replaced, for example <code class="docutils literal notranslate"><span class="pre">export(path,</span> <span class="pre">types={'quad4':</span> <span class="pre">'S4'})</span></code>.
 Fields such as a sensitivity are written with
 <code class="docutils literal notranslate"><span class="pre">export('part.vtk',</span> <span class="pre">point_data={'dXdr':</span> <span class="pre">dXdr})</span></code>.</p>
+<p>A program that adds something to the file, such as sections, loads or ties, or that reads results by their numbers, has to know how it was written.
+<a class="reference internal" href="../api/io.html#structcad.io.numbering" title="structcad.io.numbering"><code class="xref py py-func docutils literal notranslate"><span class="pre">structcad.io.numbering()</span></code></a> gives the numbers of the nodes and elements and the sets with their names in the file:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">structcad.io</span><span class="w"> </span><span class="kn">import</span> <span class="n">numbering</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">k</span> <span class="o">=</span> <span class="n">numbering</span><span class="p">(</span><span class="n">mesh</span><span class="p">)</span>                                       <span class="c1"># of an .inp file; '.bdf', '.vtk' and '.msh' are possible too</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="s1">'*SHELL SECTION, ELSET=</span><span class="si">%s</span><span class="s1">, MATERIAL=AL'</span> <span class="o">%</span> <span class="n">k</span><span class="p">[</span><span class="s1">'element_set_names'</span><span class="p">][</span><span class="s1">'web'</span><span class="p">])</span>
+<span class="go">*SHELL SECTION, ELSET=web, MATERIAL=AL</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">first</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">rows_of</span><span class="p">(</span><span class="s1">'web'</span><span class="p">)[</span><span class="s1">'quad4'</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>                   <span class="c1"># a row of mesh.cells['quad4']</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">k</span><span class="p">[</span><span class="s1">'elements'</span><span class="p">][</span><span class="s1">'quad4'</span><span class="p">][</span><span class="n">first</span><span class="p">]</span> <span class="ow">in</span> <span class="n">k</span><span class="p">[</span><span class="s1">'element_sets'</span><span class="p">][</span><span class="s1">'web'</span><span class="p">]</span>
+<span class="go">True</span>
+</pre></div>
+</div>
 <p>A complete example is <a class="reference internal" href="../notebooks/ex_import_export.html"><span class="doc">STEP and IGES: import, add features, export</span></a>.</p>
 </section>
 </section>

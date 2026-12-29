@@ -1833,6 +1833,11 @@ of them if the number of sides around the face is even, so the numbers of elemen
 at a node, and the nodes are moved to the least sum of <span class="math notranslate nohighlight">\(((a^2 + b^2) / 2A)^2\)</span> over the corners, with the lengths <span class="math notranslate nohighlight">\(a, b\)</span> of the two sides and the area <span class="math notranslate nohighlight">\(A\)</span> of their
 parallelogram. This is the condition number of the corner <a class="reference internal" href="#r7b040b1166c0-8" id="id4">[8]</a> and is 1 for a square. A face with four corners gets a regular grid if the numbers on opposite sides are equal
 or nearly so, and the grid has good elements of the right size.</p>
+<p>A plane ring between two closed lines that run nearly parallel gets rows of elements, and so does a strip with four corners whose sides consist of several edges, as where ribs end on it. The numbers of
+elements along the two sides are made equal, with at most a quarter more on the shorter one, if the lines across are then nearly at right angles to both. A grid that leans is compared with the free mesh and used only if
+the smallest and the mean sine at the corners are at least as large.</p>
+<p>The time for quadrilaterals of plane faces grows with the number of elements. A plane face whose nodes on the borders are those of an earlier one after a rigid motion, to <span class="math notranslate nohighlight">\(10^{-10}\)</span> of its size, gets a copy of that mesh,
+as the copies of <a class="reference internal" href="shape.html#structcad.api.Shape.repeat" title="structcad.api.Shape.repeat"><code class="xref py py-meth docutils literal notranslate"><span class="pre">repeat()</span></code></a>. Mirrored and curved faces are meshed on their own.</p>
 <p><em>Rows.</em> The nodes of a row lie on lines at right angles to the edge at the given heights, exactly for plane faces. At a corner below 135 degrees the rows end on the next edge, which is divided at these heights;
 at a re-entrant corner they go around it. The first height belongs to the parameters of the mesh and moves with it like all nodes, see <a class="reference internal" href="#structcad.mesh.FEMesh" title="structcad.mesh.FEMesh"><code class="xref py py-class docutils literal notranslate"><span class="pre">FEMesh</span></code></a>.</p>
 <p>Several faces are triangulated at the same time, with the same result for any number of threads. The environment variable
@@ -2142,11 +2147,11 @@ solid was not swept although <code class="docutils literal notranslate"><span cl
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.mesh.FEMesh.cells_of">
 <span class="sig-name descname"><span class="pre">cells_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entity</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.mesh.FEMesh.cells_of" title="Link to this definition">#</a></dt>
-<dd><p>Elements on one face or edge, e.g. for loads.</p>
+<dd><p>Elements on a part of the shape, e.g. for loads.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>entity</strong><span class="classifier">Face or Edge</span></dt><dd><p>Face or edge of the meshed shape.</p>
+<dt><strong>entity</strong><span class="classifier">Face, Edge, Shape or str</span></dt><dd><p>Part of the meshed shape: a face, an edge, a solid or a tag, as in <a class="reference internal" href="#structcad.mesh.FEMesh.rows_of" title="structcad.mesh.FEMesh.rows_of"><code class="xref py py-meth docutils literal notranslate"><span class="pre">rows_of()</span></code></a>.</p>
 </dd>
 </dl>
 </dd>
@@ -2161,7 +2166,133 @@ solid was not swept although <code class="docutils literal notranslate"><span cl
 <p class="admonition-title">See also</p>
 <dl class="simple">
 <dt><a class="reference internal" href="#structcad.mesh.FEMesh.nodes_of" title="structcad.mesh.FEMesh.nodes_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">nodes_of</span></code></a></dt><dd></dd>
+<dt><a class="reference internal" href="#structcad.mesh.FEMesh.rows_of" title="structcad.mesh.FEMesh.rows_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rows_of</span></code></a></dt><dd><p>Their numbers instead of their nodes.</p>
+</dd>
 </dl>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.mesh.FEMesh.rows_of">
+<span class="sig-name descname"><span class="pre">rows_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entity</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.mesh.FEMesh.rows_of" title="Link to this definition">#</a></dt>
+<dd><p>Which elements belong to a part of the shape, as rows of the arrays of elements.</p>
+<p>See <a class="reference internal" href="../guide/08_meshing.html"><span class="doc">Meshing</span></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>entity</strong><span class="classifier">Face, Edge, Shape or str</span></dt><dd><p>A face or an edge of the meshed shape; one of its solids, from <code class="docutils literal notranslate"><span class="pre">mesh.shape.solids</span></code>; or a name: <code class="docutils literal notranslate"><span class="pre">&quot;part:0&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;part:1&quot;</span></code>, … for the solids by their place,
+a tag of faces, or several as in <code class="xref py py-meth docutils literal notranslate"><span class="pre">faces_with()</span></code>, and if no face has the tag, a tag of edges.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>dict</dt><dd><p><code class="docutils literal notranslate"><span class="pre">{type:</span> <span class="pre">rows}</span></code>, ascending. They count in <a class="reference internal" href="#structcad.mesh.FEMesh.line_cells" title="structcad.mesh.FEMesh.line_cells"><code class="xref py py-attr docutils literal notranslate"><span class="pre">line_cells</span></code></a> for an edge, in <a class="reference internal" href="#structcad.mesh.FEMesh.surface_cells" title="structcad.mesh.FEMesh.surface_cells"><code class="xref py py-attr docutils literal notranslate"><span class="pre">surface_cells</span></code></a> for faces and in <a class="reference internal" href="#structcad.mesh.FEMesh.solid_cells" title="structcad.mesh.FEMesh.solid_cells"><code class="xref py py-attr docutils literal notranslate"><span class="pre">solid_cells</span></code></a> for solids. In the mesh of
+a sheet the rows of a face are therefore rows of <a class="reference internal" href="#structcad.mesh.FEMesh.cells" title="structcad.mesh.FEMesh.cells"><code class="xref py py-attr docutils literal notranslate"><span class="pre">cells</span></code></a>, the elements of the highest dimension.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>KeyError</dt><dd><p>If nothing has the tag.</p>
+</dd>
+<dt>ValueError</dt><dd><p>If the entity does not belong to the meshed shape.</p>
+</dd>
+<dt>TypeError</dt><dd><p>If it is none of these.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.mesh.FEMesh.cells_of" title="structcad.mesh.FEMesh.cells_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">cells_of</span></code></a></dt><dd><p>The elements themselves.</p>
+</dd>
+<dt><a class="reference internal" href="#structcad.mesh.FEMesh.nodes_of" title="structcad.mesh.FEMesh.nodes_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">nodes_of</span></code></a></dt><dd></dd>
+<dt><a class="reference internal" href="structural.html#structcad.structural.mesh_sets" title="structcad.structural.mesh_sets"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.structural.mesh_sets</span></code></a></dt><dd><p>All tags at once.</p>
+</dd>
+<dt><a class="reference internal" href="io.html#structcad.io.numbering" title="structcad.io.numbering"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.io.numbering</span></code></a></dt><dd><p>Numbers of the elements in a file.</p>
+</dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>Every element belongs to one edge, one face or one solid. A result for each element, such as <a class="reference internal" href="#structcad.mesh.FEMesh.sizes" title="structcad.mesh.FEMesh.sizes"><code class="xref py py-meth docutils literal notranslate"><span class="pre">sizes()</span></code></a>, is taken apart with these rows.</p>
+<p class="rubric">Examples</p>
+<p>The area of one of two joined sheets, from the elements:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tee</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">rect</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">tag</span><span class="p">(</span><span class="s2">"skin"</span><span class="p">)</span><span class="o">.</span><span class="n">fragment</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">rect</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">normal</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span><span class="o">.</span><span class="n">tag</span><span class="p">(</span><span class="s2">"web"</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">mesh</span> <span class="o">=</span> <span class="n">tee</span><span class="o">.</span><span class="n">mesh</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">element</span><span class="o">=</span><span class="s2">"quad"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">area</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">sizes</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">round</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="n">area</span><span class="p">[</span><span class="n">k</span><span class="p">][</span><span class="n">r</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">mesh</span><span class="o">.</span><span class="n">rows_of</span><span class="p">(</span><span class="s2">"web"</span><span class="p">)</span><span class="o">.</span><span class="n">items</span><span class="p">())),</span> <span class="mi">9</span><span class="p">)</span>
+<span class="go">4.0</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.mesh.FEMesh.normals_at">
+<span class="sig-name descname"><span class="pre">normals_at</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">face</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">X</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">params</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.mesh.FEMesh.normals_at" title="Link to this definition">#</a></dt>
+<dd><p>Unit normals of the exact surface of a face next to points, and the distances of the points from it.</p>
+<p>See <a class="reference internal" href="../guide/08_meshing.html"><span class="doc">Meshing</span></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>face</strong><span class="classifier">Face</span></dt><dd><p>Face of the meshed shape.</p>
+</dd>
+<dt><strong>X</strong><span class="classifier">array_like, optional</span></dt><dd><p>Points, shape (n, 3). By default the nodes on the face, in the order of <code class="docutils literal notranslate"><span class="pre">nodes_of(face)</span></code>.</p>
+</dd>
+<dt><strong>**params</strong></dt><dd><p>Parameter values of the surface, as in <a class="reference internal" href="#structcad.mesh.FEMesh.morph" title="structcad.mesh.FEMesh.morph"><code class="xref py py-meth docutils literal notranslate"><span class="pre">morph()</span></code></a>. By default those of the mesh.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>normals</strong><span class="classifier">numpy.ndarray</span></dt><dd><p>Shape (n, 3). They have the direction of <a class="reference internal" href="entities.html#structcad.api.Face.normal" title="structcad.api.Face.normal"><code class="xref py py-attr docutils literal notranslate"><span class="pre">structcad.api.Face.normal</span></code></a>: for a face from <code class="docutils literal notranslate"><span class="pre">mesh.shape.faces</span></code> out of the solid, for a sheet that of the chart,
+which is also the direction in which the nodes of its elements run around. Zero where the surface has no normal, as at the tip of a cone.</p>
+</dd>
+<dt><strong>distances</strong><span class="classifier">numpy.ndarray</span></dt><dd><p>Distance of every point from the surface, not negative, shape (n,).</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>KeyError</dt><dd><p>If a parameter is unknown.</p>
+</dd>
+<dt>ValueError</dt><dd><p>If the face does not belong to the meshed shape.</p>
+</dd>
+<dt>TypeError</dt><dd><p>If <span class="math notranslate nohighlight">\(face\)</span> is not a face.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="shape.html#structcad.api.Shape.stations" title="structcad.api.Shape.stations"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.api.Shape.stations</span></code></a></dt><dd><p>Points along an edge with normals as expressions, which have derivatives.</p>
+</dd>
+<dt><a class="reference internal" href="shape.html#structcad.api.Shape.distances" title="structcad.api.Shape.distances"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.api.Shape.distances</span></code></a></dt><dd><p>Distances from the faces with their borders, with derivatives.</p>
+</dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>The point <span class="math notranslate nohighlight">\(S(u, v)\)</span> of the surface with <span class="math notranslate nohighlight">\((x - S) \cdot S_u = (x - S) \cdot S_v = 0\)</span> is found by Newton’s method, and the normal is that of
+<span class="math notranslate nohighlight">\(S_u \times S_v\)</span> there. The surface is asked without its borders: a plane has no end, so a point beside the face can have the distance zero.
+A list of points that follow each other closely is the fastest, as each search begins at the last result.</p>
+<p class="rubric">Examples</p>
+<p>Nodes of a cylinder of the radius 2, and a point 0.5 outside of it:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">r</span><span class="o">=</span><span class="mf">2.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">mesh</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">circle</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"r"</span><span class="p">])</span><span class="o">.</span><span class="n">extrude</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span><span class="o">.</span><span class="n">mesh</span><span class="p">(</span><span class="mf">0.5</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">f</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">shape</span><span class="o">.</span><span class="n">faces</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">n</span><span class="p">,</span> <span class="n">d</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">normals_at</span><span class="p">(</span><span class="n">f</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">x</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">nodes</span><span class="p">[</span><span class="n">mesh</span><span class="o">.</span><span class="n">nodes_of</span><span class="p">(</span><span class="n">f</span><span class="p">)]</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">bool</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">allclose</span><span class="p">(</span><span class="nb">abs</span><span class="p">((</span><span class="n">n</span> <span class="o">*</span> <span class="n">x</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="mi">1</span><span class="p">)),</span> <span class="mi">2</span><span class="p">)),</span> <span class="nb">bool</span><span class="p">(</span><span class="n">d</span><span class="o">.</span><span class="n">max</span><span class="p">()</span> <span class="o">&lt;</span> <span class="mf">1e-12</span><span class="p">)</span>
+<span class="go">(True, True)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">mesh</span><span class="o">.</span><span class="n">normals_at</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="p">[(</span><span class="mi">0</span><span class="p">,</span> <span class="mf">2.5</span><span class="p">,</span> <span class="mi">1</span><span class="p">)])[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">9</span><span class="p">),</span> <span class="n">mesh</span><span class="o">.</span><span class="n">normals_at</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="p">[(</span><span class="mi">0</span><span class="p">,</span> <span class="mf">2.5</span><span class="p">,</span> <span class="mi">1</span><span class="p">)],</span> <span class="n">r</span><span class="o">=</span><span class="mf">2.25</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">9</span><span class="p">))</span>
+<span class="go">[0.5] [0.25]</span>
+</pre></div>
 </div>
 </dd></dl>
 
@@ -2682,6 +2813,8 @@ point <code class="docutils literal notranslate"><span class="pre">k</span></cod
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
 <dl class="simple">
+<dt><a class="reference internal" href="#structcad.mesh.FEMesh.sizes" title="structcad.mesh.FEMesh.sizes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sizes</span></code></a></dt><dd><p>Element by element.</p>
+</dd>
 <dt><a class="reference internal" href="elements.html#structcad.elements.measure" title="structcad.elements.measure"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.elements.measure</span></code></a></dt><dd><p>The integration.</p>
 </dd>
 </dl>
@@ -2690,6 +2823,58 @@ point <code class="docutils literal notranslate"><span class="pre">k</span></cod
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">round</span><span class="p">(</span><span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">mesh</span><span class="p">(</span><span class="mf">1.0</span><span class="p">)</span><span class="o">.</span><span class="n">measure</span><span class="p">(),</span> <span class="mi">9</span><span class="p">)</span>
 <span class="go">8.0</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.mesh.FEMesh.sizes">
+<span class="sig-name descname"><span class="pre">sizes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">X</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dX</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.mesh.FEMesh.sizes" title="Link to this definition">#</a></dt>
+<dd><p>Length, area or volume of every element, also of quadratic ones.</p>
+<p>See <a class="reference internal" href="../guide/08_meshing.html"><span class="doc">Meshing</span></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>X</strong><span class="classifier">numpy.ndarray, optional</span></dt><dd><p>Node coordinates, e.g. from <a class="reference internal" href="#structcad.mesh.FEMesh.morph" title="structcad.mesh.FEMesh.morph"><code class="xref py py-meth docutils literal notranslate"><span class="pre">morph()</span></code></a>. By default the initial ones.</p>
+</dd>
+<dt><strong>dX</strong><span class="classifier">numpy.ndarray, optional</span></dt><dd><p>Derivatives of the coordinates, shape (n_nodes, 3, n_params), from <a class="reference internal" href="#structcad.mesh.FEMesh.jacobian" title="structcad.mesh.FEMesh.jacobian"><code class="xref py py-meth docutils literal notranslate"><span class="pre">jacobian()</span></code></a>.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>dict</dt><dd><p><code class="docutils literal notranslate"><span class="pre">{type:</span> <span class="pre">sizes}</span></code> in the order of <a class="reference internal" href="#structcad.mesh.FEMesh.cells" title="structcad.mesh.FEMesh.cells"><code class="xref py py-attr docutils literal notranslate"><span class="pre">cells</span></code></a>.</p>
+</dd>
+<dt>dict</dt><dd><p>Only with <span class="math notranslate nohighlight">\(dX\)</span>: <code class="docutils literal notranslate"><span class="pre">{type:</span> <span class="pre">derivatives}</span></code>, shape (n_elements, n_params).</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If <code class="docutils literal notranslate"><span class="pre">X</span></code> or <code class="docutils literal notranslate"><span class="pre">dX</span></code> does not fit to <code class="docutils literal notranslate"><span class="pre">nodes</span></code>.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="elements.html#structcad.elements.sizes" title="structcad.elements.sizes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.elements.sizes</span></code></a></dt><dd><p>The integration, also for <code class="docutils literal notranslate"><span class="pre">mesh.surface_cells</span></code> of a solid.</p>
+</dd>
+<dt><a class="reference internal" href="#structcad.mesh.FEMesh.measure" title="structcad.mesh.FEMesh.measure"><code class="xref py py-obj docutils literal notranslate"><span class="pre">measure</span></code></a></dt><dd><p>Their sum.</p>
+</dd>
+<dt><a class="reference internal" href="#structcad.mesh.FEMesh.rows_of" title="structcad.mesh.FEMesh.rows_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rows_of</span></code></a></dt><dd><p>Which of them belong to a face, a solid or a tag.</p>
+</dd>
+</dl>
+</div>
+<p class="rubric">Examples</p>
+<p>Three bars of the length L / 3:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">L</span><span class="o">=</span><span class="mf">6.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">mesh</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">line</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"L"</span><span class="p">],</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span><span class="o">.</span><span class="n">mesh</span><span class="p">(</span><span class="mf">2.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">s</span><span class="p">,</span> <span class="n">ds</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">sizes</span><span class="p">(</span><span class="n">dX</span><span class="o">=</span><span class="n">mesh</span><span class="o">.</span><span class="n">jacobian</span><span class="p">())</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">s</span><span class="p">[</span><span class="s2">"line2"</span><span class="p">]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">9</span><span class="p">)</span><span class="o">.</span><span class="n">tolist</span><span class="p">(),</span> <span class="n">ds</span><span class="p">[</span><span class="s2">"line2"</span><span class="p">][:,</span> <span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">9</span><span class="p">)</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
+<span class="go">([2.0, 2.0, 2.0], [0.333333333, 0.333333333, 0.333333333])</span>
 </pre></div>
 </div>
 </dd></dl>
@@ -2812,6 +2997,293 @@ folded over are counted.</p>
 
 </dd></dl>
 
+<dl class="py class">
+<dt class="sig sig-object py" id="structcad.mesh.ArrayMesh">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">structcad.mesh.</span></span><span class="sig-name descname"><span class="pre">ArrayMesh</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">nodes</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cells</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sets</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.mesh.ArrayMesh" title="Link to this definition">#</a></dt>
+<dd><p>Mesh of nodes, elements and named sets without a shape, made by <a class="reference internal" href="#structcad.mesh.from_arrays" title="structcad.mesh.from_arrays"><code class="xref py py-func docutils literal notranslate"><span class="pre">from_arrays()</span></code></a>.</p>
+<p>See <a class="reference internal" href="../guide/08_meshing.html"><span class="doc">Meshing</span></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>nodes</strong><span class="classifier">array_like</span></dt><dd><p>Coordinates, see <a class="reference internal" href="#structcad.mesh.from_arrays" title="structcad.mesh.from_arrays"><code class="xref py py-func docutils literal notranslate"><span class="pre">from_arrays()</span></code></a>.</p>
+</dd>
+<dt><strong>cells</strong><span class="classifier">dict</span></dt><dd><p>Elements.</p>
+</dd>
+<dt><strong>sets</strong><span class="classifier">dict, optional</span></dt><dd><p>Named sets.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Attributes<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>nodes</strong><span class="classifier">numpy.ndarray</span></dt><dd><p>Coordinates, shape (n_nodes, 3).</p>
+</dd>
+<dt><strong>names</strong><span class="classifier">list</span></dt><dd><p>Empty: there are no parameters.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.mesh.from_arrays" title="structcad.mesh.from_arrays"><code class="xref py py-obj docutils literal notranslate"><span class="pre">from_arrays</span></code></a>, <a class="reference internal" href="#structcad.mesh.FEMesh" title="structcad.mesh.FEMesh"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FEMesh</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>What works, with the names of the sets in the place of tags: <code class="xref py py-attr docutils literal notranslate"><span class="pre">cells</span></code> and its parts by dimension, <a class="reference internal" href="#structcad.mesh.ArrayMesh.nodes_of" title="structcad.mesh.ArrayMesh.nodes_of"><code class="xref py py-meth docutils literal notranslate"><span class="pre">nodes_of()</span></code></a>, <code class="xref py py-meth docutils literal notranslate"><span class="pre">cells_of()</span></code>, <a class="reference internal" href="#structcad.mesh.ArrayMesh.rows_of" title="structcad.mesh.ArrayMesh.rows_of"><code class="xref py py-meth docutils literal notranslate"><span class="pre">rows_of()</span></code></a>, <code class="xref py py-meth docutils literal notranslate"><span class="pre">sizes()</span></code>, <code class="xref py py-meth docutils literal notranslate"><span class="pre">measure()</span></code>,
+<a class="reference internal" href="#structcad.mesh.ArrayMesh.quality" title="structcad.mesh.ArrayMesh.quality"><code class="xref py py-meth docutils literal notranslate"><span class="pre">quality()</span></code></a>, <code class="xref py py-attr docutils literal notranslate"><span class="pre">numbers</span></code>, <code class="xref py py-meth docutils literal notranslate"><span class="pre">reorder()</span></code>, <code class="xref py py-meth docutils literal notranslate"><span class="pre">imperfection()</span></code>, <code class="xref py py-meth docutils literal notranslate"><span class="pre">export()</span></code> to <code class="docutils literal notranslate"><span class="pre">.inp</span></code>, <code class="docutils literal notranslate"><span class="pre">.bdf</span></code>, <code class="docutils literal notranslate"><span class="pre">.vtk</span></code> and <code class="docutils literal notranslate"><span class="pre">.msh</span></code>, <a class="reference internal" href="io.html#structcad.io.numbering" title="structcad.io.numbering"><code class="xref py py-func docutils literal notranslate"><span class="pre">structcad.io.numbering()</span></code></a> and
+<a class="reference internal" href="structural.html#structcad.structural.mesh_sets" title="structcad.structural.mesh_sets"><code class="xref py py-func docutils literal notranslate"><span class="pre">structcad.structural.mesh_sets()</span></code></a>. As for every mesh, a file holds the elements of the highest dimension (<code class="docutils literal notranslate"><span class="pre">.msh</span></code>: all) and their nodes; sets keep what is left of them there.</p>
+<p>All else needs the shape, its surfaces or its parameters, and is refused with a ValueError that names the function: <code class="xref py py-meth docutils literal notranslate"><span class="pre">morph()</span></code>, <code class="xref py py-meth docutils literal notranslate"><span class="pre">jacobian()</span></code> and the other derivatives,
+<code class="xref py py-meth docutils literal notranslate"><span class="pre">normals_at()</span></code>, <code class="xref py py-attr docutils literal notranslate"><span class="pre">report</span></code>, <code class="xref py py-attr docutils literal notranslate"><span class="pre">periodic</span></code>, <a class="reference internal" href="#structcad.mesh.ArrayMesh.field" title="structcad.mesh.ArrayMesh.field"><code class="xref py py-meth docutils literal notranslate"><span class="pre">field()</span></code></a>, <a class="reference internal" href="#structcad.mesh.ArrayMesh.deformed" title="structcad.mesh.ArrayMesh.deformed"><code class="xref py py-meth docutils literal notranslate"><span class="pre">deformed()</span></code></a>, <code class="xref py py-meth docutils literal notranslate"><span class="pre">show()</span></code>, and functions of other modules such as <a class="reference internal" href="structural.html#structcad.structural.nodal_loads" title="structcad.structural.nodal_loads"><code class="xref py py-func docutils literal notranslate"><span class="pre">structcad.structural.nodal_loads()</span></code></a>.</p>
+<dl class="py property">
+<dt class="sig sig-object py" id="structcad.mesh.ArrayMesh.shape">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">shape</span></span><a class="headerlink" href="#structcad.mesh.ArrayMesh.shape" title="Link to this definition">#</a></dt>
+<dd><p>Refused, as there is no shape.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>Always.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="structcad.mesh.ArrayMesh.model">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">model</span></span><a class="headerlink" href="#structcad.mesh.ArrayMesh.model" title="Link to this definition">#</a></dt>
+<dd><p>Refused, as there is no shape.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>Always.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="structcad.mesh.ArrayMesh.solid_cells">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">solid_cells</span></span><a class="headerlink" href="#structcad.mesh.ArrayMesh.solid_cells" title="Link to this definition">#</a></dt>
+<dd><p>Elements of the solids.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>dict</dt><dd><p><code class="docutils literal notranslate"><span class="pre">{type:</span> <span class="pre">connectivity}</span></code> as in <code class="xref py py-attr docutils literal notranslate"><span class="pre">cells</span></code>; empty without solids.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="structcad.mesh.ArrayMesh.surface_cells">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">surface_cells</span></span><a class="headerlink" href="#structcad.mesh.ArrayMesh.surface_cells" title="Link to this definition">#</a></dt>
+<dd><p>Elements of surfaces that were given; see <a class="reference internal" href="#structcad.mesh.FEMesh.surface_cells" title="structcad.mesh.FEMesh.surface_cells"><code class="xref py py-attr docutils literal notranslate"><span class="pre">FEMesh.surface_cells</span></code></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>dict</dt><dd><p><code class="docutils literal notranslate"><span class="pre">{type:</span> <span class="pre">connectivity}</span></code>.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="structcad.mesh.ArrayMesh.line_cells">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">line_cells</span></span><a class="headerlink" href="#structcad.mesh.ArrayMesh.line_cells" title="Link to this definition">#</a></dt>
+<dd><p>Elements of lines that were given; see <a class="reference internal" href="#structcad.mesh.FEMesh.line_cells" title="structcad.mesh.FEMesh.line_cells"><code class="xref py py-attr docutils literal notranslate"><span class="pre">FEMesh.line_cells</span></code></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>dict</dt><dd><p><code class="docutils literal notranslate"><span class="pre">{type:</span> <span class="pre">connectivity}</span></code>.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.mesh.ArrayMesh.nodes_of">
+<span class="sig-name descname"><span class="pre">nodes_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entity</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.mesh.ArrayMesh.nodes_of" title="Link to this definition">#</a></dt>
+<dd><p>Nodes of a set.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>entity</strong><span class="classifier">str</span></dt><dd><p>Name of the set.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>numpy.ndarray</dt><dd><p>Sorted node indices.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>KeyError</dt><dd><p>If there is no such set.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.mesh.ArrayMesh.rows_of">
+<span class="sig-name descname"><span class="pre">rows_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entity</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.mesh.ArrayMesh.rows_of" title="Link to this definition">#</a></dt>
+<dd><p>Elements of a set, as rows of the arrays of elements.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>entity</strong><span class="classifier">str</span></dt><dd><p>Name of the set.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>dict</dt><dd><p><code class="docutils literal notranslate"><span class="pre">{type:</span> <span class="pre">rows}</span></code> as in <a class="reference internal" href="#structcad.mesh.FEMesh.rows_of" title="structcad.mesh.FEMesh.rows_of"><code class="xref py py-meth docutils literal notranslate"><span class="pre">FEMesh.rows_of()</span></code></a>; empty for a set of nodes.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>KeyError</dt><dd><p>If there is no such set.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.mesh.ArrayMesh.quality">
+<span class="sig-name descname"><span class="pre">quality</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">X</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.mesh.ArrayMesh.quality" title="Link to this definition">#</a></dt>
+<dd><p>Quality of the elements.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>X</strong><span class="classifier">numpy.ndarray, optional</span></dt><dd><p>Node coordinates. By default the initial ones.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>dict</dt><dd><p><code class="docutils literal notranslate"><span class="pre">{type:</span> <span class="pre">results}</span></code>, see <a class="reference internal" href="elements.html#structcad.elements.quality" title="structcad.elements.quality"><code class="xref py py-func docutils literal notranslate"><span class="pre">structcad.elements.quality()</span></code></a>. Without the exact normals of a shape, elements of surfaces that are folded over are not counted as inverted.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.mesh.ArrayMesh.field">
+<span class="sig-name descname"><span class="pre">field</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">values</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dvalues</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.mesh.ArrayMesh.field" title="Link to this definition">#</a></dt>
+<dd><p>Refused, as a field needs the shape.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>values, dvalues</strong><span class="classifier">array_like</span></dt><dd><p>See <a class="reference internal" href="#structcad.mesh.FEMesh.field" title="structcad.mesh.FEMesh.field"><code class="xref py py-meth docutils literal notranslate"><span class="pre">FEMesh.field()</span></code></a>.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>ValueError</dt><dd><p>Always.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.mesh.ArrayMesh.deformed">
+<span class="sig-name descname"><span class="pre">deformed</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">U</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">scale</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dU</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">inner</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">steps</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.mesh.ArrayMesh.deformed" title="Link to this definition">#</a></dt>
+<dd><p>Refused, as a deformed mesh follows a shape. For moved nodes use <code class="docutils literal notranslate"><span class="pre">from_arrays(mesh.nodes</span> <span class="pre">+</span> <span class="pre">U,</span> <span class="pre">mesh.cells)</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>U, scale, dU, inner, steps</strong><span class="classifier">object</span></dt><dd><p>See <a class="reference internal" href="#structcad.mesh.FEMesh.deformed" title="structcad.mesh.FEMesh.deformed"><code class="xref py py-meth docutils literal notranslate"><span class="pre">FEMesh.deformed()</span></code></a>.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>ValueError</dt><dd><p>Always.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="structcad.mesh.from_arrays">
+<span class="sig-prename descclassname"><span class="pre">structcad.mesh.</span></span><span class="sig-name descname"><span class="pre">from_arrays</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">nodes</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cells</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sets</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.mesh.from_arrays" title="Link to this definition">#</a></dt>
+<dd><p>Make a mesh of nodes, elements and named sets, without a shape.</p>
+<p>For meshes that come from somewhere else, such as a file of a solver or a program of your own, and have to be measured, checked or written here.</p>
+<p>See <a class="reference internal" href="../guide/08_meshing.html"><span class="doc">Meshing</span></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>nodes</strong><span class="classifier">array_like</span></dt><dd><p>Coordinates, shape (n_nodes, 3).</p>
+</dd>
+<dt><strong>cells</strong><span class="classifier">dict</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">{type:</span> <span class="pre">connectivity}</span></code> with the type names of <a class="reference internal" href="#structcad.mesh.FEMesh" title="structcad.mesh.FEMesh"><code class="xref py py-class docutils literal notranslate"><span class="pre">FEMesh</span></code></a>, node indices from 0 and the node order of VTK and Abaqus; the middle node of a <code class="docutils literal notranslate"><span class="pre">line3</span></code> is the last one.
+Elements of several dimensions are possible, as the faces of solids.</p>
+</dd>
+<dt><strong>sets</strong><span class="classifier">dict, optional</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">{name:</span> <span class="pre">set}</span></code>. A set is an array of node indices; or <code class="docutils literal notranslate"><span class="pre">{type:</span> <span class="pre">rows}</span></code>, the elements by their rows in <span class="math notranslate nohighlight">\(cells\)</span>, whose nodes belong to it too; or a dict with <code class="docutils literal notranslate"><span class="pre">&quot;nodes&quot;</span></code> and
+<code class="docutils literal notranslate"><span class="pre">&quot;elements&quot;</span></code>, as <a class="reference internal" href="structural.html#structcad.structural.mesh_sets" title="structcad.structural.mesh_sets"><code class="xref py py-func docutils literal notranslate"><span class="pre">structcad.structural.mesh_sets()</span></code></a> gives them.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>ArrayMesh</dt><dd><p>The mesh; its description says what works on it and what is refused.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If an array has the wrong shape, a type of element is unknown, or a number does not exist.</p>
+</dd>
+<dt>TypeError</dt><dd><p>If the name of a set is not a text.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="shape.html#structcad.api.Shape.mesh" title="structcad.api.Shape.mesh"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.api.Shape.mesh</span></code></a></dt><dd><p>Mesh of a shape.</p>
+</dd>
+<dt><a class="reference internal" href="mesh_in.html#structcad.mesh_in.read_triangles" title="structcad.mesh_in.read_triangles"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.mesh_in.read_triangles</span></code></a></dt><dd><p>Triangles of a file, to make a shape of them.</p>
+</dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>The arrays are copied and nothing is changed: nodes that lie at the same place stay apart. The elements are not looked at; <a class="reference internal" href="#structcad.mesh.ArrayMesh.quality" title="structcad.mesh.ArrayMesh.quality"><code class="xref py py-meth docutils literal notranslate"><span class="pre">ArrayMesh.quality()</span></code></a> does this.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">structcad.mesh</span><span class="w"> </span><span class="kn">import</span> <span class="n">from_arrays</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">mesh</span> <span class="o">=</span> <span class="n">from_arrays</span><span class="p">([(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">)],</span> <span class="p">{</span><span class="s2">"quad4"</span><span class="p">:</span> <span class="p">[(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">)],</span> <span class="s2">"tri3"</span><span class="p">:</span> <span class="p">[(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">)]},</span>
+<span class="gp">... </span>                   <span class="n">sets</span><span class="o">=</span><span class="p">{</span><span class="s2">"skin"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"quad4"</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">]},</span> <span class="s2">"support"</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">3</span><span class="p">]})</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">mesh</span>
+<span class="go">&lt;ArrayMesh 5 nodes, 1 quad4, 1 tri3&gt;</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">round</span><span class="p">(</span><span class="n">mesh</span><span class="o">.</span><span class="n">measure</span><span class="p">(),</span> <span class="mi">9</span><span class="p">),</span> <span class="n">mesh</span><span class="o">.</span><span class="n">nodes_of</span><span class="p">(</span><span class="s2">"skin"</span><span class="p">)</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
+<span class="go">(2.5, [0, 1, 2, 3])</span>
+</pre></div>
+</div>
+<p>The mesh of a shape as arrays, with its tags:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">structcad.structural</span><span class="w"> </span><span class="kn">import</span> <span class="n">mesh_sets</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">a</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">mesh</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">element</span><span class="o">=</span><span class="s2">"hex"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">b</span> <span class="o">=</span> <span class="n">from_arrays</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">nodes</span><span class="p">,</span> <span class="p">{</span><span class="o">**</span><span class="n">a</span><span class="o">.</span><span class="n">solid_cells</span><span class="p">,</span> <span class="o">**</span><span class="n">a</span><span class="o">.</span><span class="n">surface_cells</span><span class="p">},</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">s</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">mesh_sets</span><span class="p">(</span><span class="n">a</span><span class="p">)</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">s</span><span class="p">[</span><span class="s2">"dim"</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">})</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">b</span><span class="o">.</span><span class="n">nodes_of</span><span class="p">(</span><span class="s2">"zmax"</span><span class="p">)</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span> <span class="o">==</span> <span class="n">a</span><span class="o">.</span><span class="n">nodes_of</span><span class="p">(</span><span class="s2">"zmax"</span><span class="p">)</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
+<span class="go">True</span>
+</pre></div>
+</div>
+</dd></dl>
+
 </section>
 
 
@@ -2871,6 +3343,8 @@ folded over are counted.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.FEMesh.surface_cells"><code class="docutils literal notranslate"><span class="pre">FEMesh.surface_cells</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.FEMesh.line_cells"><code class="docutils literal notranslate"><span class="pre">FEMesh.line_cells</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.FEMesh.cells_of"><code class="docutils literal notranslate"><span class="pre">FEMesh.cells_of()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.FEMesh.rows_of"><code class="docutils literal notranslate"><span class="pre">FEMesh.rows_of()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.FEMesh.normals_at"><code class="docutils literal notranslate"><span class="pre">FEMesh.normals_at()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.FEMesh.periodic"><code class="docutils literal notranslate"><span class="pre">FEMesh.periodic</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.FEMesh.nodes_of"><code class="docutils literal notranslate"><span class="pre">FEMesh.nodes_of()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.FEMesh.morph"><code class="docutils literal notranslate"><span class="pre">FEMesh.morph()</span></code></a></li>
@@ -2883,11 +3357,26 @@ folded over are counted.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.FEMesh.reorder"><code class="docutils literal notranslate"><span class="pre">FEMesh.reorder()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.FEMesh.imperfection"><code class="docutils literal notranslate"><span class="pre">FEMesh.imperfection()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.FEMesh.measure"><code class="docutils literal notranslate"><span class="pre">FEMesh.measure()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.FEMesh.sizes"><code class="docutils literal notranslate"><span class="pre">FEMesh.sizes()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.FEMesh.quality"><code class="docutils literal notranslate"><span class="pre">FEMesh.quality()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.FEMesh.export"><code class="docutils literal notranslate"><span class="pre">FEMesh.export()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.FEMesh.show"><code class="docutils literal notranslate"><span class="pre">FEMesh.show()</span></code></a></li>
 </ul>
 </li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.ArrayMesh"><code class="docutils literal notranslate"><span class="pre">ArrayMesh</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.ArrayMesh.shape"><code class="docutils literal notranslate"><span class="pre">ArrayMesh.shape</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.ArrayMesh.model"><code class="docutils literal notranslate"><span class="pre">ArrayMesh.model</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.ArrayMesh.solid_cells"><code class="docutils literal notranslate"><span class="pre">ArrayMesh.solid_cells</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.ArrayMesh.surface_cells"><code class="docutils literal notranslate"><span class="pre">ArrayMesh.surface_cells</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.ArrayMesh.line_cells"><code class="docutils literal notranslate"><span class="pre">ArrayMesh.line_cells</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.ArrayMesh.nodes_of"><code class="docutils literal notranslate"><span class="pre">ArrayMesh.nodes_of()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.ArrayMesh.rows_of"><code class="docutils literal notranslate"><span class="pre">ArrayMesh.rows_of()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.ArrayMesh.quality"><code class="docutils literal notranslate"><span class="pre">ArrayMesh.quality()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.ArrayMesh.field"><code class="docutils literal notranslate"><span class="pre">ArrayMesh.field()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.ArrayMesh.deformed"><code class="docutils literal notranslate"><span class="pre">ArrayMesh.deformed()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.mesh.from_arrays"><code class="docutils literal notranslate"><span class="pre">from_arrays()</span></code></a></li>
 </ul>
   </nav></div>
 

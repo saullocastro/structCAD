@@ -1623,7 +1623,7 @@ concerned. The pages in the right column explain the limits; <a class="reference
 <td><p><a class="reference internal" href="02_parameters.html"><span class="doc">Parameters and expressions</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p>Booleans</p></td>
-<td><p>closed intersection curves smaller than a facet can be missed; spline faces that nearly touch in many places can be refused</p></td>
+<td><p>closed intersection curves smaller than a facet can be missed; spline faces that nearly touch in many places can be refused. A spline profile that touches the axis of its revolution between its ends gives a solid that cannot be cut through that point; end the spline there. Circles and ellipses may touch the axis anywhere, but a cut that misses this point by 0.1 to 1 % of the radius is refused in most cases, and one that misses it by less can be refused, can take minutes, or gives volumes that are right to about <span class="math notranslate nohighlight">\(3 \cdot 10^{-7}\)</span> only; let it go through the point</p></td>
 <td><p><a class="reference internal" href="05_booleans.html"><span class="doc">Booleans</span></a>, <a class="reference internal" href="../nearly_touching.html"><span class="doc">Booleans of parts that nearly touch</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p>Fillets, chamfers</p></td>

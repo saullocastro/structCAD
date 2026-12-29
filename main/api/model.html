@@ -1699,6 +1699,9 @@ parameters in one pass <a class="reference internal" href="#r520850f0d33e-1" id=
 <tr class="row-even"><td><p><a class="reference internal" href="#structcad.api.Model.at" title="structcad.api.Model.at"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Model.at</span></code></a></p></td>
 <td><p>Make an empty model with the same parameters at other values.</p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#structcad.api.Model.carry" title="structcad.api.Model.carry"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Model.carry</span></code></a></p></td>
+<td><p>Repeat expressions or shapes of the original model in a model made by <code class="xref py py-meth docutils literal notranslate"><span class="pre">at()</span></code>.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -1796,17 +1799,69 @@ parameters in one pass <a class="reference internal" href="#r520850f0d33e-1" id=
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
 <dl class="simple">
+<dt><a class="reference internal" href="#structcad.api.Model.carry" title="structcad.api.Model.carry"><code class="xref py py-obj docutils literal notranslate"><span class="pre">carry</span></code></a></dt><dd><p>Repeat expressions and shapes in the new model.</p>
+</dd>
 <dt><a class="reference internal" href="shape.html#structcad.api.Shape.rebuild" title="structcad.api.Shape.rebuild"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.rebuild</span></code></a></dt><dd><p>Repeat a construction in such a model.</p>
 </dd>
 </dl>
 </div>
 <p class="rubric">Notes</p>
-<p>Expressions of this model cannot be used in the new one directly; <a class="reference internal" href="shape.html#structcad.api.Shape.rebuild" title="structcad.api.Shape.rebuild"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Shape.rebuild()</span></code></a> copies those that a shape needs.</p>
+<p>Expressions of this model cannot be used in the new one directly: <a class="reference internal" href="#structcad.api.Model.carry" title="structcad.api.Model.carry"><code class="xref py py-meth docutils literal notranslate"><span class="pre">carry()</span></code></a> repeats them there, and shapes too. <a class="reference internal" href="shape.html#structcad.api.Shape.rebuild" title="structcad.api.Shape.rebuild"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Shape.rebuild()</span></code></a> does this for one shape.</p>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">L</span><span class="o">=</span><span class="mf">4.0</span><span class="p">,</span> <span class="n">t</span><span class="o">=</span><span class="mf">0.1</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">m</span><span class="o">.</span><span class="n">at</span><span class="p">(</span><span class="n">t</span><span class="o">=</span><span class="mf">0.2</span><span class="p">)</span><span class="o">.</span><span class="n">values</span>
 <span class="go">{'L': 4.0, 't': 0.2}</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.api.Model.carry">
+<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">carry</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.carry" title="Link to this definition">#</a></dt>
+<dd><p>Repeat expressions or shapes of the original model in a model made by <a class="reference internal" href="#structcad.api.Model.at" title="structcad.api.Model.at"><code class="xref py py-meth docutils literal notranslate"><span class="pre">at()</span></code></a>.</p>
+<p>See <a class="reference internal" href="../guide/02_parameters.html"><span class="doc">Parameters and expressions</span></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>x</strong><span class="classifier">Expr, Shape, Station, Stations, or a tuple, list or dict of them</span></dt><dd><p>Of the model on which <a class="reference internal" href="#structcad.api.Model.at" title="structcad.api.Model.at"><code class="xref py py-meth docutils literal notranslate"><span class="pre">at()</span></code></a> was called. Numbers, texts and None stay as they are; a rule, such as <code class="docutils literal notranslate"><span class="pre">lambda</span> <span class="pre">e:</span> <span class="pre">...</span></code>, sees the new values of the parameters.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Expr, Shape, Station, Stations, tuple, list or dict</dt><dd><p>The same for this model, with the values of its parameters.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If this model was not made by <a class="reference internal" href="#structcad.api.Model.at" title="structcad.api.Model.at"><code class="xref py py-meth docutils literal notranslate"><span class="pre">at()</span></code></a>, if <span class="math notranslate nohighlight">\(x\)</span> belongs to a third model, or for a shape without a recipe and for single faces, edges and vertices, which cannot be repeated.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.api.Model.at" title="structcad.api.Model.at"><code class="xref py py-obj docutils literal notranslate"><span class="pre">at</span></code></a></dt><dd></dd>
+<dt><a class="reference internal" href="shape.html#structcad.api.Shape.rebuild" title="structcad.api.Shape.rebuild"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.rebuild</span></code></a></dt><dd><p>One shape in a model of its own.</p>
+</dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p><a class="reference internal" href="shape.html#structcad.api.Shape.rebuild" title="structcad.api.Shape.rebuild"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Shape.rebuild()</span></code></a> is <code class="docutils literal notranslate"><span class="pre">shape.model.at(...).carry(shape)</span></code>. With one model for many shapes and expressions, they can be combined afterwards, and what they have in common is made
+once: a shape that is carried twice, or that is a part of two others, is the same object.</p>
+<p class="rubric">Examples</p>
+<p>A description with a plate and the distance of its holes, for another width:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">w</span><span class="o">=</span><span class="mf">4.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">part</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"plate"</span><span class="p">:</span> <span class="n">m</span><span class="o">.</span><span class="n">rect</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"w"</span><span class="p">],</span> <span class="mi">2</span><span class="p">),</span> <span class="s2">"pitch"</span><span class="p">:</span> <span class="n">m</span><span class="p">[</span><span class="s2">"w"</span><span class="p">]</span> <span class="o">/</span> <span class="mi">4</span><span class="p">,</span> <span class="s2">"n"</span><span class="p">:</span> <span class="mi">3</span><span class="p">}</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">n</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">at</span><span class="p">(</span><span class="n">w</span><span class="o">=</span><span class="mf">6.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">new</span> <span class="o">=</span> <span class="n">n</span><span class="o">.</span><span class="n">carry</span><span class="p">(</span><span class="n">part</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">round</span><span class="p">(</span><span class="n">new</span><span class="p">[</span><span class="s2">"plate"</span><span class="p">]</span><span class="o">.</span><span class="n">area</span><span class="p">,</span> <span class="mi">9</span><span class="p">),</span> <span class="n">new</span><span class="p">[</span><span class="s2">"pitch"</span><span class="p">]</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="n">new</span><span class="p">[</span><span class="s2">"n"</span><span class="p">]</span>
+<span class="go">(12.0, 1.5, 3)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">hole</span> <span class="o">=</span> <span class="n">n</span><span class="o">.</span><span class="n">circle</span><span class="p">(</span><span class="n">new</span><span class="p">[</span><span class="s2">"pitch"</span><span class="p">]</span> <span class="o">/</span> <span class="mi">4</span><span class="p">)</span>                    <span class="c1"># new shapes with them</span>
 </pre></div>
 </div>
 </dd></dl>
@@ -3810,7 +3865,7 @@ surfaces.</p>
 </div>
 <p class="rubric">Notes</p>
 <p>Lines give planes, cylinders and cones, and circles in a plane through the axis give spheres and tori. Other curves give
-rational spline surfaces, which are exact as well.</p>
+rational spline surfaces, which are exact as well, and so do circles that touch the axis; they get a vertex there.</p>
 <p>The direction in which a line is drawn does not change the side of the normals. Sheets that are revolved one by one and joined can disagree: turn them with <a class="reference internal" href="shape.html#structcad.api.Shape.orient" title="structcad.api.Shape.orient"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Shape.orient()</span></code></a>.</p>
 <p class="rubric">Examples</p>
 <p>Pappus’s theorem gives <span class="math notranslate nohighlight">\(2 \pi \cdot 1.5\)</span> for a unit square whose centroid has this distance from the axis:</p>
@@ -4890,6 +4945,7 @@ Vision - ECCV’98</em>, LNCS 1406, 671-686, Springer, 1998. doi:10.1007/BFb0055
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Model.names"><code class="docutils literal notranslate"><span class="pre">Model.names</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Model.values"><code class="docutils literal notranslate"><span class="pre">Model.values</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Model.at"><code class="docutils literal notranslate"><span class="pre">Model.at()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Model.carry"><code class="docutils literal notranslate"><span class="pre">Model.carry()</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#points-and-curves">Points and curves</a><ul class="nav section-nav flex-column">

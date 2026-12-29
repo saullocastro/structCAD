@@ -108,6 +108,19 @@ get the tag. :meth:`.Shape.faces_with` and :meth:`.Shape.edges_with` give the pa
     >>> b.rebuild(h=2.).faces_with('load')[0].area
     4.0
 
+``rebuild`` makes one shape in a model of its own. For several shapes and expressions that belong together, make the model with :meth:`structcad.api.Model.at` and
+repeat them there with :meth:`structcad.api.Model.carry`. It takes them alone or in lists and dictionaries, and new shapes can be built with the results:
+
+.. code-block:: python
+
+    >>> m = sc.Model(w=4.)
+    >>> part = {'plate': m.rect(m['w'], 2), 'pitch': m['w'] / 4}
+    >>> n = m.at(w=6.)
+    >>> new = n.carry(part)
+    >>> hole = n.face(n.circle(new['pitch'] / 3, (new['pitch'], 1, 0)))
+    >>> print('%.6f' % (new['plate'] - hole).area)      # 6 x 2, less a circle with the radius 0.5
+    11.214602
+
 Only sizes and positions can be parameters. The number of holes or ribs is an ``int`` of the Python function that makes the part: call the function again for another one.
 
 A rule with a fixed number, such as ``e.midpoint[2] > 0.9``, only holds as long as

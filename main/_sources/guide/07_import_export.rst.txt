@@ -185,4 +185,17 @@ elements can be replaced, for example ``export(path, types={'quad4': 'S4'})``.
 Fields such as a sensitivity are written with
 ``export('part.vtk', point_data={'dXdr': dXdr})``.
 
+A program that adds something to the file, such as sections, loads or ties, or that reads results by their numbers, has to know how it was written.
+:func:`structcad.io.numbering` gives the numbers of the nodes and elements and the sets with their names in the file:
+
+.. code-block:: python
+
+    >>> from structcad.io import numbering
+    >>> k = numbering(mesh)                                       # of an .inp file; '.bdf', '.vtk' and '.msh' are possible too
+    >>> print('*SHELL SECTION, ELSET=%s, MATERIAL=AL' % k['element_set_names']['web'])
+    *SHELL SECTION, ELSET=web, MATERIAL=AL
+    >>> first = mesh.rows_of('web')['quad4'][0]                   # a row of mesh.cells['quad4']
+    >>> k['elements']['quad4'][first] in k['element_sets']['web']
+    True
+
 A complete example is :doc:`../notebooks/ex_import_export`.

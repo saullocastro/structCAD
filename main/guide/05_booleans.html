@@ -1769,7 +1769,12 @@ of one operand before. A patch for a load is therefore a tagged body, or a union
 <span class="go">(6, 8, 8)</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">unify()</span></code> merges the rest of them, whatever tags they have.</p>
+<p><code class="docutils literal notranslate"><span class="pre">unify()</span></code> merges the rest of them, whatever tags they have. Between sheets the edge always stays, as it is the joint of two panels, even if they lie in one plane; there too <code class="docutils literal notranslate"><span class="pre">unify()</span></code> makes one face of them:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">two</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">rect</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span> <span class="o">+</span> <span class="n">m</span><span class="o">.</span><span class="n">rect</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">two</span><span class="o">.</span><span class="n">faces</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">two</span><span class="o">.</span><span class="n">unify</span><span class="p">()</span><span class="o">.</span><span class="n">faces</span><span class="p">)</span>
+<span class="go">(2, 1)</span>
+</pre></div>
+</div>
 </section>
 <section id="limits">
 <h2>Limits<a class="headerlink" href="#limits" title="Link to this heading">#</a></h2>

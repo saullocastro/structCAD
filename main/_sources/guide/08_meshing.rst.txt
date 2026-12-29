@@ -128,7 +128,10 @@ Quadrilaterals
 For ``element='quad'`` a triangulation gives the sizes, and a field of directions that follows the borders gives the
 orientation. Points are placed one element apart along these directions, joined to triangles, and pairs of triangles become
 quadrilaterals, as in [Remacle2013]_. The remaining triangles are moved towards each other until they
-join, and the quadrilaterals are improved. A face with four sides and suitable numbers of nodes gets a grid. A triangle stays only where
+join, and the quadrilaterals are improved. A face with four sides and suitable numbers of nodes gets a grid. So does the web of a
+frame: a plane ring between two parallel lines, or a strip whose long sides are divided by ribs, is filled with rows of elements at
+right angles. With notches or holes in it the web gets a free mesh again. Equal plane faces, such as the copies made by
+``repeat``, have equal meshes. A triangle stays only where
 no convex quadrilateral fits, as in the tip between two circles that touch. ``counts`` may be odd.
 
 .. figure:: fig_quads.png
@@ -176,6 +179,54 @@ Tags lead from the geometry to the nodes. Give a tag to a tool before a Boolean,
     >>> F = nodal_loads(M, on='load', force=(0, 0, -10.))      # a force per area; the face is 0.5 x 2
     >>> print('%.6f' % F.sum(0)[2])
     -10.000000
+
+Elements of a part, and results for each of them
+------------------------------------------------
+
+``cells`` holds all elements of a type in one array. ``rows_of`` says which rows belong to a face, an edge, a solid or a tag, and ``cells_of`` gives these rows themselves. ``sizes`` gives the
+length, area or volume of every element, integrated with its own shape functions, so that of a quadratic element is the size of its curved form. With the derivatives of the nodes it
+gives those of the sizes as well. Here the mass of two sheets with different thicknesses, and its derivative with respect to the length:
+
+.. code-block:: python
+
+    >>> m = sc.Model(L=4.)
+    >>> tee = m.rect(m['L'], 2).tag('skin') | m.rect(m['L'], 1, origin=(0, 1, 0), normal=(0, -1, 0)).tag('web')
+    >>> mesh = tee.mesh(.5, element='quad')
+    >>> area, d_area = mesh.sizes(dX=mesh.jacobian())
+    >>> t = {'skin': .2, 'web': .1}
+    >>> mass = sum(t[k] * area[q][r].sum() for k in t for q, r in mesh.rows_of(k).items())
+    >>> d_mass = sum(t[k] * d_area[q][r, 0].sum() for k in t for q, r in mesh.rows_of(k).items())
+    >>> print('%.6f %.6f' % (mass, d_mass))
+    2.000000 0.500000
+
+``normals_at`` gives the unit normals of the exact surface of a face, not those of the elements, and the distances of the points from it. By default the points are the nodes on the face.
+A shell element with a normal at each node needs them, and a search for contact or for parts that face each other needs both:
+
+.. code-block:: python
+
+    >>> tube = m.circle(2.).extrude(3).mesh(.5)
+    >>> f = tube.shape.faces[0]
+    >>> n, d = tube.normals_at(f, [(0, 2.5, 1), (0, 2., 1)])
+    >>> print(abs(n[:, 1]).round(9), d.round(9))
+    [1. 1.] [0.5 0. ]
+
+A mesh without a shape
+----------------------
+
+:func:`structcad.mesh.from_arrays` makes a mesh of nodes, elements and named sets that come from somewhere else. Everything that needs only these works as usual, with the names of the sets in the place of the tags:
+sizes, quality, rows, files. What needs the shape is refused with the name of the function; :class:`structcad.mesh.ArrayMesh` has both lists.
+
+.. code-block:: python
+
+    >>> from structcad.mesh import from_arrays
+    >>> X = [(0, 0, 0), (2, 0, 0), (2, 1, 0), (0, 1, 0), (3, 0, 0)]
+    >>> plain = from_arrays(X, {'quad4': [(0, 1, 2, 3)], 'tri3': [(1, 4, 2)]}, sets={'skin': {'quad4': [0]}, 'support': [0, 3]})
+    >>> plain, plain.sizes()['tri3'].tolist(), plain.nodes_of('skin').tolist()
+    (<ArrayMesh 5 nodes, 1 quad4, 1 tri3>, [0.5], [0, 1, 2, 3])
+    >>> plain.morph()
+    Traceback (most recent call last):
+    ...
+    ValueError: morph: this mesh was made by from_arrays() and has no shape, which is needed here
 
 Quadratic elements
 ------------------
