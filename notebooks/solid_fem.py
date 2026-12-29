@@ -11,8 +11,9 @@ volume of the integration points:
 All derivatives below follow from these two lines. They are those of the discrete equations, so they agree with finite differences to rounding.
 """
 import numpy as np
-from scipy.sparse import coo_matrix
-from scipy.sparse.linalg import LinearOperator, cg, splu
+from scipy.linalg import cho_factor, cho_solve
+from scipy.sparse import bsr_matrix
+from scipy.sparse.linalg import LinearOperator, cg
 
 MID = [(0, 1), (1, 2), (0, 2), (0, 3), (1, 3), (2, 3)]        # corners next to each mid-side node
 
@@ -25,6 +26,76 @@ def _rule():
     N = np.array([[l[i]*(2*l[i] - 1) for i in range(4)] + [4*l[i]*l[j] for i, j in MID] for l in L])
     dN = np.array([[(4*l[i] - 1)*dL[i] for i in range(4)] + [4*(l[i]*dL[j] + l[j]*dL[i]) for i, j in MID] for l in L])
     return N, dN
+
+
+class Factors:
+    """Approximate inverse of a stiffness matrix by nested dissection, in single precision: conjugate gradients need two or three steps with it.
+
+    The elements are divided at a plane again and again. Two parts have only the nodes between them in common, so each can be eliminated by itself, down
+    to the nodes that it shares with the rest; what is left of both is added, and the common nodes follow. All work is done on small dense matrices.
+
+    X : corners decide where the elements are divided; cells : elements; k : matrices of the elements (n, 30, 30); fixed : supports.
+    """
+
+    def __init__(self, X, cells, k, fixed, leaf=40):
+        self.centre, self.cells, self.k, self.fixed = X[cells[:, :4]].mean(1), cells, k, fixed.ravel()
+        self.steps, self.leaf, self.done, self.place = [], leaf, np.zeros(len(X), bool), np.zeros(X.size, int)
+        self._eliminate(np.arange(len(cells)))
+        del self.centre, self.cells, self.k, self.fixed, self.done, self.place
+
+    def _eliminate(self, e):
+        """Eliminates all nodes of the elements e that no other element has: returns the other degrees of freedom and their matrix."""
+        nodes = np.unique(self.cells[e])
+        rest = nodes[self.done[nodes]]                             # they belong to a cut further up
+        if len(e) > self.leaf:
+            halves, own = self._halves(e)
+            own = own[~self.done[own]]
+            self.done[own] = True
+            parts = [self._eliminate(h) for h in halves]
+        else:
+            own = nodes[~self.done[nodes]]
+            d = (3*self.cells[e][:, :, None] + np.arange(3)).reshape(len(e), 30)
+            parts = None
+        i, r = ((3*q[:, None] + np.arange(3)).ravel() for q in (own, rest))
+        i, r = i[~self.fixed[i]], r[~self.fixed[r]]
+        n, m = len(i), len(i) + len(r)
+        self.place[i], self.place[r] = np.arange(n), np.arange(n, m)
+        if parts is None:
+            free, d = ~self.fixed[d], self.place[d]
+            on = free[:, :, None] & free[:, None, :]
+            A = np.bincount((d[:, :, None]*m + d[:, None, :])[on], self.k[e][on], m*m).reshape(m, m).astype(np.float32)
+        else:
+            A = np.zeros((m, m), np.float32)
+            for q, B in parts:
+                A[np.ix_(self.place[q], self.place[q])] += B
+        if not n:
+            return r, A
+        inverse = cho_solve(cho_factor(A[:n, :n]), np.eye(n, dtype=np.float32))
+        G = A[n:, :n] @ inverse
+        self.steps.append((i, r, inverse, G))
+        return r, A[n:, n:] - G @ A[:n, n:]
+
+    def _halves(self, e):
+        """Two parts of the elements e, beside the plane across x, y or z between 30 and 70 % of them that cuts the fewest nodes; and these nodes."""
+        best, n = (np.inf,), len(e)
+        for x in self.centre[e].T:
+            order = e[np.argsort(x, kind='stable')]
+            nodes, first = np.unique(self.cells[order], return_index=True)
+            last = n - 1 - np.unique(self.cells[order[::-1]], return_index=True)[1]//10
+            first = first//10                                      # a cut before element k goes through the nodes with first < k <= last
+            cut = np.cumsum(np.bincount(first + 1, minlength=n + 1)[:n] - np.bincount(last + 1, minlength=n + 1)[:n])
+            k = 3*n//10 + np.argmin(cut[3*n//10:7*n//10 + 1])
+            if cut[k] < best[0]:
+                best = cut[k], (order[:k], order[k:]), nodes[(first < k) & (k <= last)]
+        return best[1:]
+
+    def solve(self, f):
+        f, u = f.astype(np.float32), np.zeros(len(f), np.float32)
+        for i, r, _, G in self.steps:
+            f[r] -= G @ f[i]
+        for i, r, inverse, G in reversed(self.steps):
+            u[i] = inverse @ f[i] - u[r] @ G
+        return u.astype(float)
 
 
 class Solid:
@@ -50,30 +121,35 @@ class Solid:
         tr = self.mu*np.einsum('eakbk->eab', T)
         for i in range(3):
             K[:, :, i, :, i] += tr
-        d = (3*cells[:, :, None] + np.arange(3)).reshape(n, 30)
-        self.K = coo_matrix((K.ravel(), (np.repeat(d, 30, 1).ravel(), np.tile(d, 30).ravel())), (X.size, X.size)).tocsc()
-        self.near = near.near or near if near else None
-        self.free = np.flatnonzero(~self.fixed.ravel())
-        self.k = self.K[self.free][:, self.free]
-        self._lu = None
+        self.near, self.k = near.near or near if near else None, K.reshape(n, 30, 30)
+        if near:
+            self.pattern = near.pattern
+        else:                                                     # pairs of nodes with a common element, row by row, and the place of each block in this list
+            pairs, place = np.unique(cells[:, :, None]*len(X) + cells[:, None, :], return_inverse=True)
+            self.pattern = pairs % len(X), np.searchsorted(pairs, np.arange(len(X) + 1)*len(X)), place.ravel()
+        column, start, place = self.pattern
+        K = K.transpose(0, 1, 3, 2, 4).reshape(-1, 9)
+        blocks = np.stack([np.bincount(place, K[:, i], len(column)) for i in range(9)], 1).reshape(-1, 3, 3)
+        self.K = bsr_matrix((blocks, column, start), (X.size, X.size))
+        self._inverse = None
 
     def solve(self, F):
-        """Displacements (n_nodes, 3) under the nodal forces F; the factors of K are kept for further loads."""
-        f = np.asarray(F, float).ravel()[self.free]
-        U = np.zeros(self.X.size)
-        if self.near:
-            back = self.near._factors().solve
-            u, info = cg(self.k, f, x0=back(f), rtol=1e-10, atol=0, maxiter=60, M=LinearOperator(self.k.shape, back))
-            if info == 0:
-                U[self.free] = u
-                return U.reshape(-1, 3)
-        U[self.free] = self._factors().solve(f)
-        return U.reshape(-1, 3)
+        """Displacements (n_nodes, 3) under the nodal forces F, by conjugate gradients; the factors are kept for further loads."""
+        free = ~self.fixed.ravel()
+        f = np.asarray(F, float).ravel()*free
+        K = LinearOperator(self.K.shape, lambda u: (self.K @ u.ravel())*free, dtype=float)
+        for S in (self.near, self):
+            if S:
+                back = S._factors().solve
+                u, info = cg(K, f, x0=back(f), rtol=1e-10, atol=0, maxiter=60, M=LinearOperator(K.shape, lambda r: back(r.ravel()), dtype=float))
+                if info == 0:
+                    return u.reshape(-1, 3)
+        raise ValueError('no equilibrium was found: is the solid held?')
 
     def _factors(self):
-        if self._lu is None:
-            self._lu = splu(self.k, permc_spec='MMD_AT_PLUS_A', diag_pivot_thresh=0.0, options=dict(SymmetricMode=True))
-        return self._lu
+        if self._inverse is None:
+            self._inverse = Factors(self.X, self.c, self.k, self.fixed)
+        return self._inverse
 
     # ------------------------------------------------------------------ fields
     def gradient(self, U):
