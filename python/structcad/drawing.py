@@ -3142,6 +3142,8 @@ class Drawing:
         The parts of an assembly are cut one by one and hatched in different directions. Sheets are cut too; their edges are drawn without hatching.
         """
         self._check_name(name)
+        if len(plane) != 2 or any(len(tuple(x)) != 3 or any(isinstance(c, (tuple, list)) for c in x) for x in plane):
+            raise ValueError(f"section {name}: one plane is needed, (point, normal), not {plane!r}; stepped and aligned sections are not available")
         p, n = (tuple(x) for x in plane)
         parts = _parts(self.shape)
         for q in uncut:

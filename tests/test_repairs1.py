@@ -114,3 +114,52 @@ def test_a_rounded_block_out_of_its_pocket_by_a_few_tolerances():
     for move, overlap in (((0, 0, 0), False), ((0, 0, -4e-6), False), ((0, 0, 5e-8), True), ((-5e-8, 0, 0), True)):
         c = b.translate(*move)
         assert a.interferes(c) == overlap and c.interferes(a) == overlap
+
+
+def test_annotations_that_are_not_available_say_so():
+    m = sc.Model()
+    b = m.box(40, 30, 10) - m.cylinder(4, 10, origin=(10, 10, 0))
+    p = sc.pmi.Pmi(b)
+    for ask in (lambda: p.size(b.edges[0]), lambda: p.note("x", b.edges[0]), lambda: p.tolerance(b.edges[0], "position", .1), lambda: p.datum((1, 2, 3), "A")):
+        with pytest.raises(ValueError, match="belong to faces, not to edges or points"):
+            ask()
+    with pytest.raises(ValueError, match="composite tolerances are not available"):
+        p.tolerance(lambda f: f.type == "cylinder", "position", (.2, .1))
+    with pytest.raises(ValueError, match="datum targets"):
+        p.datum(b.faces[0], "A1")
+
+
+def test_stepped_sections_are_refused_with_a_reason():
+    d = sc.Drawing(sc.Model().box(40, 30, 10))
+    for planes in ([((0, 0, 0), (0, 1, 0)), ((5, 0, 0), (0, 1, 0))], ((0, 0, 0), (5, 0, 0), (5, 3, 0))):
+        with pytest.raises(ValueError, match="stepped and aligned sections are not available"):
+            d.section(planes, name="A")
+
+
+def test_shell_models_have_no_solid_elements_and_no_strips_on_slanted_steps():
+    from structcad.shellmodel import shell_model
+    m = sc.Model()
+    with pytest.raises(ValueError, match="no mixed models"):                                   # this gave triangles
+        shell_model(m.box(40, 30, 1)).mesh(8, element="tet")
+    s = m.polygon([(0, 0, 0), (100, 0, 0), (100, 0, 4), (54, 0, 4), (50, 0, 8), (0, 0, 8)]).extrude((0, 40, 0))
+    with pytest.raises(ValueError, match="use joints='offset', which also joins slanted steps"):
+        shell_model(s, joints="strip")
+    assert shell_model(s, joints="offset").mesh(8).offset
+
+
+def test_refused_corners_say_whether_a_smaller_size_helps():
+    """Between plane faces the size does not matter; at a corner with a curved edge it does, and the smaller one is made."""
+    folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "verification", "blends")
+    sys.path.insert(0, folder)
+    import numpy as np
+    import refused
+    q = refused.corner(None, 11)
+    for f in (1, .01):
+        with pytest.raises(ValueError, match="a smaller radius seldom helps") as x:
+            q["s"].fillet(f * q["r"], q["edges"])
+        assert "divide the hole" not in str(x.value)
+    for seed, op, word in ((7, "fillet", "a smaller radius may"), (22, "chamfer", "a smaller distance may")):
+        q = refused.partly(np.random.default_rng(seed), seed)
+        with pytest.raises(ValueError, match=word):
+            getattr(q["s"], op)(q["r"], q["edges"])
+        assert getattr(q["s"], op)(.3 * q["r"], q["edges"]).check() == []

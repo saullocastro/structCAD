@@ -32,7 +32,7 @@ Geometry
       - closed intersection curves smaller than a facet can be missed; spline faces that nearly touch in many places can be refused
       - :doc:`05_booleans`, :doc:`../nearly_touching`
     * - Fillets, chamfers
-      - some corners of more than three edges, a radius with no room, features beside the edge that cannot be continued through the blend
+      - some corners of more than three edges (between planes at any radius, with curved edges only at large ones), a radius with no room, features beside the edge that cannot be continued through the blend
       - :doc:`../blends`
     * - Offsets, shells
       - where faces vanish: some round joints at edges and faces that bend as sharply as the distance, some spline faces, and mixed directions. ``shell`` has sharp joints only
@@ -73,10 +73,10 @@ Import and export
       - no import of VRML, of triangles in STEP files, or of compressed glTF (Draco); no native files of CAD programs
       - :doc:`../export`
     * - Annotations
-      - none on edges, no composite tolerances, no graphic annotations
+      - none on edges, no composite tolerances, no datum targets, no graphic annotations
       - :doc:`../step_annotations`
     * - Drawings
-      - no stepped sections, no automatic dimensioning of a whole part, no thin lines along a thread seen from the side
+      - no stepped or aligned sections, no automatic dimensioning of a whole part, no thin lines along a thread seen from the side
       - :doc:`../making_drawings`
 
 Meshes and gradients
@@ -108,7 +108,7 @@ Meshes and gradients
       - only first derivatives with respect to the parameters are given
       - :doc:`09_gradients`
     * - Shell models
-      - no mixed models of solids and shells; walls that are not thin are left out with a warning
+      - no mixed models of solids and shells; walls that are not thin are left out with a warning. Steep slanted steps are joined only by offsets (``joints="offset"``); about 1 % of random panels is refused
       - :doc:`../structural`
     * - Stiffened panels
       - ready-made panels are flat; ribs, spars and stringers of a wing are sheets, ribs with round holes but without cut-outs for the stringers

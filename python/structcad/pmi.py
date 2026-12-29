@@ -12,7 +12,7 @@ import re
 from functools import cached_property
 import numpy as np
 from . import _core
-from .api import Face, Shape, _cross, _dot, _val, _vsub, acos, atan2, sqrt
+from .api import Edge, Face, Shape, Vertex, _cross, _dot, _val, _vsub, acos, atan2, sqrt
 from .assembly import _feature, _found
 from .drawing import _tolerance_row
 from .features import Hole, Round, rounds
@@ -152,6 +152,8 @@ class Pmi:
         own = self._own
         if isinstance(sel, (Hole, Round)):
             sel = sel.main.faces if isinstance(sel, Hole) else sel.faces
+        if isinstance(sel, (Edge, Vertex)) or isinstance(sel, (tuple, list)) and sel and isinstance(sel[0], (Edge, Vertex, int, float)):
+            raise ValueError(f"PMI: annotations belong to faces, not to edges or points such as {sel!r}: give a face beside it, for example one of edge.faces")
         one = isinstance(sel, Face)
         f = self.shape.faces_with(sel) if isinstance(sel, str) else [q for q in own.values() if sel(q)] if callable(sel) else [sel] if one else list(sel)
         if not f:
@@ -294,7 +296,7 @@ class Pmi:
             If the letter is in use or is no capital letter.
         """
         if not re.fullmatch(r"[A-Z]{1,2}", letter):
-            raise ValueError(f"datum {letter!r}: use one or two capital letters")
+            raise ValueError(f"datum {letter!r}: use one or two capital letters; datum targets such as A1 are not available")
         if any(i.kind == "datum" and i.text == letter for i in self.items):
             raise ValueError(f"datum {letter!r} is defined already")
         return self._add(PmiItem("datum", [self._faces(feature)], text=letter), feature)
@@ -328,6 +330,8 @@ class Pmi:
         ValueError
             If a datum is missing, superfluous or not defined, or another argument is not valid.
         """
+        if isinstance(value, (tuple, list)):
+            raise ValueError(f"{kind}: one value is needed, not {value!r}; composite tolerances are not available")
         _tolerance_row(kind, float(value), datums, diameter, modifier or None)
         if modifier and modifier not in _MOD:
             raise ValueError(f"modifier {modifier!r}: use {', '.join(_MOD)}")
