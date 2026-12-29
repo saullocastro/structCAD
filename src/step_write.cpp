@@ -78,17 +78,17 @@ struct StepPart {                                            // faces of one sha
     if (std::any_of(on.begin(), on.end(), [&](int e) { const auto &c = curve(e).c; return c.type != CT::Ellipse || c.a != c.b; }) || ring.size() > 1) {
       const size_t n = std::min<size_t>(ring.size(), 6); for (size_t i = 0; i < n; i++) for (size_t j = 0; j < i; j++) for (int g : {1, -1}) if (const V3 d = ring[i].n + ring[j].n * (double)g; norm(d) > 1e-3) way.push_back(unit(d));
       for (int i = -1; i < 2; i++) for (int j = -1; j < 2; j++) for (int k = 0; k < 2; k++) if (k || j > 0 || (j == 0 && i > 0)) way.push_back(unit(s.ex * i + s.ey * j + s.ez * k)); }
-    std::vector<std::vector<V3>> dots; for (int e : on) { const auto &c = curve(e).c; dots.emplace_back(); for (int i = 0; i <= 32; i++) dots.back().push_back((c.eval(c.t0 + (c.t1 - c.t0) * i / 32) - s.o) * (1 / s.a)); }
+    std::vector<std::vector<V3>> dots; for (int e : on) { const auto &c = curve(e).c; dots.emplace_back(); for (int i = 0; i <= 64; i++) dots.back().push_back((c.eval(c.t0 + (c.t1 - c.t0) * i / 64) - s.o) * (1 / s.a)); }
     double least = 1e300; V3 z = s.ez;
     for (auto &d : way) { double sum = 0; size_t k = 0;
       for (size_t i = 0; i < on.size() && sum < least; i++) { const auto &c = curve(on[i]).c; const Ring *r = c.type == CT::Ellipse && c.a == c.b ? &ring[k++] : nullptr; if (r && (norm(cross(r->n, d)) < 1e-9 || (r->great && std::fabs(dot(r->n, d)) < 1e-9 && !over(c, d) && !over(c, d * -1.0)))) continue;
-        double gap = 1; for (auto &q : dots[i]) gap = std::min(gap, norm(cross(q, d))); gap = std::max(gap, 1e-3); sum += m.E[on[i]].len / (gap * gap * gap); }
+        double top = 0; for (size_t j = 0; j < 65; j += 2) top = std::max(top, std::fabs(dot(dots[i][j], d))); const double gap = std::max(std::sqrt(std::max(0.0, 1 - top * top)), 1e-3); sum += m.E[on[i]].len / (gap * gap * gap); }
       if (sum < least * (1 - 1e-9)) least = sum, z = d; }
     V3 x = std::fabs(dot(s.ex, z)) < .9 ? s.ex : s.ey; x = unit(x - z * dot(x, z)); const V3 y = cross(z, x); std::vector<std::pair<double, double>> part;      // azimuths that the edges cover
-    auto turn = [&](const V3 &p, double &a) { const V3 r = p - s.o; const double u = dot(r, x), v = dot(r, y); if (std::hypot(u, v) < 1e-6 * s.a) return false; a = std::atan2(v, u); return true; };
+    auto turn = [&](const V3 &p, double &a) { const double u = dot(p, x), v = dot(p, y); if (std::hypot(u, v) < 1e-6) return false; a = std::atan2(v, u); return true; };
     double first = 0; bool have = false;
-    for (int e : on) { const auto &c = curve(e).c; double last = 0, lo = 0, hi = 0, w; bool run = false; for (int i = 0; i <= 64; i++) if (turn(c.eval(c.t0 + (c.t1 - c.t0) * i / 64), w)) { if (!run) run = true, last = lo = hi = w; else last += std::remainder(w - last, 2 * PI), lo = std::min(lo, last), hi = std::max(hi, last); }
-      if (run) part.push_back({lo, hi}); if (!have) have = turn(m.V[m.E[e].v0].x, first); }
+    for (size_t k = 0; k < on.size(); k++) { const int e = on[k]; double last = 0, lo = 0, hi = 0, w; bool run = false; for (int i = 0; i <= 64; i++) if (turn(dots[k][i], w)) { if (!run) run = true, last = lo = hi = w; else last += std::remainder(w - last, 2 * PI), lo = std::min(lo, last), hi = std::max(hi, last); }
+      if (run) part.push_back({lo, hi}); if (!have) have = turn((m.V[m.E[e].v0].x - s.o) * (1 / s.a), first); }
     std::vector<std::pair<double, double>> flat; for (auto &q : part) { const double k = 2 * PI * std::floor((q.first + PI) / (2 * PI)); flat.push_back({q.first - k, q.second - k}); flat.push_back({q.first - k + 2 * PI, q.second - k + 2 * PI}); }
     std::sort(flat.begin(), flat.end()); double gap = 1e-3, at = first, end = flat.empty() ? 0 : flat[0].second; for (auto &q : flat) { if (q.first - end > gap) gap = q.first - end, at = q.first; end = std::max(end, q.second); }
     if (!have && at == first) at = 0;
