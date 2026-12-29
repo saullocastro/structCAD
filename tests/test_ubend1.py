@@ -203,6 +203,19 @@ def test_no_corners_where_the_error_of_a_moved_seam_changes_its_sign():
     assert r.mesh(3.).measure() == pytest.approx(r.volume, rel=1e-2)
 
 
+def test_no_point_inside_of_a_straight_corner_line():
+    """Shell of a random part: the corner line of two parallel bores kept two points in its middle, 2.3e-13 beside one of the bores, which were joined in the build with fused multiply-add."""
+    m = sc.Model()
+    s = m.cylinder(6.2823124251222335, 13.810427398677056, origin=(8.57905103152093, 10.441973477046856, 0)) - m.cylinder(3.288968184630999, 90, origin=(3.7203485337791093, 11.704670232934992, -22.225633510377577))
+    s = s + m.sphere(4.740996919196979, (9.577557260077851, 12.27071708935348, 9.200423793270078)) - m.cylinder(2.3044870203754897, 90, origin=(7.490083804891987, 9.49422874338742, -22.225633510377577))
+    r = s.shell(.5771581034167079, [next(f for f in s.faces if f.type == "plane" and f.normal[2] < -.9)])
+    ends = {}
+    for e in r.edges:
+        for t in (0., 1.):
+            ends.setdefault(tuple(np.round(e.point_at(t), 7)), []).append(e.type)
+    assert ["line", "line"] not in ends.values() and r.check() == []
+
+
 def test_a_rim_that_ripples_about_a_circle_gives_no_corners():
     """A disk in a ball. Its rim, a spline, runs up to 6e-7 beside the ball, less than the tolerance, and changes the side ten times: 34 edges instead of 4."""
     m = sc.Model()
