@@ -1600,7 +1600,8 @@ changes a body that exists.</p>
 <a class="reference internal" href="api/shape.html#structcad.api.Shape.until" title="structcad.api.Shape.until"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Shape.until()</span></code></a> for a whole body.</p></li>
 </ul>
 <p>A sheet from a wire has the normals of all its faces on one side, whatever the directions of the curves in the wire. A pressure on a vessel of revolution therefore has
-one sign. The first face decides which side it is.</p>
+one sign. The first face decides which side it is, and the direction in which a line is drawn does not change it: a disk revolved about z looks along z, a cylinder outwards. Sheets that are revolved one by one
+and joined afterwards can therefore disagree along their common edge, as the floor and the wall of a tank do; <a class="reference internal" href="api/shape.html#structcad.api.Shape.orient" title="structcad.api.Shape.orient"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Shape.orient()</span></code></a> turns those that need it.</p>
 </section>
 <section id="the-frame-of-a-sweep">
 <h2>The frame of a sweep<a class="headerlink" href="#the-frame-of-a-sweep" title="Link to this heading">#</a></h2>

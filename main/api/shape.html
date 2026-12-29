@@ -5247,8 +5247,9 @@ poles and circles of spheres and tori in the directions of the axes. It has no d
 </dl>
 <p class="rubric">Notes</p>
 <p>Next to a face the side of the point relative to the normal decides. A point closer than <span class="math notranslate nohighlight">\(10^{-7}\)</span> of the
-diagonal of the bounding box is on the boundary. Elsewhere the solid angles of the
-triangulated boundary seen from the point are added: their sum is <span class="math notranslate nohighlight">\(4\pi\)</span> inside and 0 outside.</p>
+diagonal of the bounding box is on the boundary. Farther from the faces than their triangles are, the crossings of a ray with the
+triangulated boundary are counted: their number is odd inside and even outside. At a tip, where no normal decides, the question is
+asked at a point farther from the tip, with no boundary in between.</p>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">b</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>

@@ -14,7 +14,8 @@ Which one to use
   :meth:`.Shape.until` for a whole body.
 
 A sheet from a wire has the normals of all its faces on one side, whatever the directions of the curves in the wire. A pressure on a vessel of revolution therefore has
-one sign. The first face decides which side it is.
+one sign. The first face decides which side it is, and the direction in which a line is drawn does not change it: a disk revolved about z looks along z, a cylinder outwards. Sheets that are revolved one by one
+and joined afterwards can therefore disagree along their common edge, as the floor and the wall of a tank do; :meth:`.Shape.orient` turns those that need it.
 
 The frame of a sweep
 --------------------

@@ -3811,6 +3811,7 @@ surfaces.</p>
 <p class="rubric">Notes</p>
 <p>Lines give planes, cylinders and cones, and circles in a plane through the axis give spheres and tori. Other curves give
 rational spline surfaces, which are exact as well.</p>
+<p>The direction in which a line is drawn does not change the side of the normals. Sheets that are revolved one by one and joined can disagree: turn them with <a class="reference internal" href="shape.html#structcad.api.Shape.orient" title="structcad.api.Shape.orient"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Shape.orient()</span></code></a>.</p>
 <p class="rubric">Examples</p>
 <p>Pappus’s theorem gives <span class="math notranslate nohighlight">\(2 \pi \cdot 1.5\)</span> for a unit square whose centroid has this distance from the axis:</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
