@@ -236,6 +236,8 @@ def swept_parts(shape, cuts=None):
 
     def straight_through(s, at):
         """Those of the planes that are square to the path: the surfaces and the other edges leave them at right angles. The seams along a bend can lie in one plane as well."""
+        if not at:
+            return []
         E, out, one = [(e, *(np.array(e.point_at(q)) for q in (0.0, 1e-3, 0.999, 1.0))) for e in s.edges], [], []
         for k, n, x in at:                                                  # solids beside each other have edges in the same plane
             q = next((q for q in one if abs(abs(q[1] @ n) - 1) < 1e-9 and abs((x - q[2]) @ n) < 1e-7 * size), None)
@@ -253,6 +255,8 @@ def swept_parts(shape, cuts=None):
 
     def bent(s, ids, at):
         """Are the solids bars or tubes along a path? Every corner is in a plane where two pieces meet, or on a flat end."""
+        if not at:
+            return False
         solids, planes = s.solids, [(n, x) for _, n, x in at]
         for i in ids:
             X = np.array([p for e in solids[i].edges for p in (e.point_at(0.0), e.point_at(1.0))])
@@ -271,7 +275,10 @@ def swept_parts(shape, cuts=None):
         different angles. Each entry: edge and its end at the point, edge along the piece and its end on the same side."""
         out, solids, number, seen = [], s.solids, {e.index: i for i, e in enumerate(s.edges)}, set()
         for f in {f.index: f for i in ids for f in solids[i].faces}.values():
-            left = [(number[e.index], *(np.array(e.point_at(q)) for q in (0.0, 1e-3, 0.999, 1.0))) for e in f.edges]
+            edges = f.edges
+            if len(edges) < 5:
+                continue
+            left = [(number[e.index], *(np.array(e.point_at(q)) for q in (0.0, 1e-3, 0.999, 1.0))) for e in edges]
             loop, near = [(*left.pop(0), 0)], 1e-7 * size
             while left:                                                      # in the order of the outline: the last entry says if an edge runs backwards
                 end = loop[-1][1 if loop[-1][5] else 4]
@@ -279,7 +286,7 @@ def swept_parts(shape, cuts=None):
                 if k is None:
                     break
                 loop.append((*left.pop(k[0]), k[1]))
-            if left or len(loop) < 5:
+            if left:
                 continue
             go = [((c - d), (a - b)) if w else (b - a, d - c) for _, a, b, c, d, w in loop]
             turn = [np.linalg.norm(np.cross(go[i - 1][1], go[i][0])) > 1e-2 * np.linalg.norm(go[i - 1][1]) * np.linalg.norm(go[i][0]) or go[i - 1][1] @ go[i][0] < 0 for i in range(len(loop))]
