@@ -111,6 +111,11 @@ volume of each is known.
   Between the end of a line in a face and a border near it one element fits. Two triangles that walked through this neck could leave elements whose nodes all lie on the line, which `clean_quads` takes for better
   than elements that are turned over, and `drop_flat` finds only flat neighbours. If an element is `lost` in this way, the triangles walk again: not through necks, or in the reverse order; the best result is used. 23 of 4500
   random sheets with ribs had such elements, now none; two triangles stay in some of them.
+* **Corners below 45 degrees** (`SHARP` in `clean_quads`). Solvers name an element distorted if a corner is below 45 or above 135 degrees. The repair of poor elements looked only at sines below 0.6, 37 degrees, so all between
+  37 and 45 stayed: 39 of 270 elements in a web with holes and ribs at the size 18.95, none at 19.52. Many come from `walk_triangles`: where one element fits between an opening and a border, all its nodes stay, and a triangle that
+  walks through moves one side of the whole row by a division. If the finished mesh has such elements, they get other connections, if fewer of them are left. The face keeps the result only if it has fewer of them, no worse
+  corner and no smaller height; else changes are tried once more that make nothing around worse. Meshes without such elements are the same, bit for bit. 1200 random webs: 3551 such elements before, 1485 now, none of the meshes
+  worse. What stays are mostly rows between square openings and a border. Other ways for the triangles (around the opening, or the best sum along the way) removed 12 % and doubled the time, so they are not used.
 * **Time of quadrilaterals** (`verification/mesh_quality/quads_speed.py`). The points are packed with a grid that finds the neighbours, whose cells have the size of the smallest element. The three auxiliary nodes of the
   triangulation, with the size 1, were counted: in millimetres with elements of 15, a new point looked into 23^3 cells instead of 27, 0.7 ms for each element, and the same part in metres was fast. Now they are left out, and in a plane the cells are squares. The meshes are
   the same, bit for bit. Nothing else grew faster than the number of elements, except the places along the sides of mapped faces, which were added up again for every node.

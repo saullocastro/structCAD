@@ -608,7 +608,7 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         free meshes of triangles and tetrahedra follows ``size`` itself: their number changes little, and small solids can get more.
     effort : {1, 2}, optional
         2 tries more connections of quadrilaterals, for a larger smallest height (:meth:`FEMesh.heights`) and better corners, and keeps them on faces where the smallest height does not get less. It takes several
-        times as long. 1 is the default. It has no effect on other elements.
+        times as long. With 1, the default, only elements with a corner below 45 or above 135 degrees get other connections after the smoothing. It has no effect on other elements.
 
     Returns
     -------
