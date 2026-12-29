@@ -13,6 +13,7 @@ The versions follow [semantic versioning](https://semver.org). Before 1.0 a mino
 - `Model.gradient(x)` and `Model.sensitivity(x, name)` give the derivatives of expressions.
 - `offset_wire(..., whole=True)` keeps a moved edge as one edge where it is smooth, with the same accuracy, and `info["error"]` says how large the distance from the exact parallel is.
 
+**Changed: negative sizes in `rebuild`.** A box, a rectangle, a slot, a torus or a helix whose size turns negative in `rebuild` or `carry` is refused, as in the call that makes it. Before, the first two lay on the other side of their origin without a word.
 
 The first release. structCAD is a CAD kernel in C++ with a Python interface, and a mesher for finite elements, for parts whose dimensions change: by hand, in a study or with an optimiser.
 

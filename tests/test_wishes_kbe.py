@@ -247,3 +247,32 @@ def test_offset_whole_with_corners_crossings_and_closed_wires():
             assert abs(p.loops[0].edges[0].length) > 0 and sum(m.face(l).area for l in q.loops) == pytest.approx(sum(m.face(l).area for l in p.loops), rel=1e-10)
 
 
+# ---- sizes that turn negative
+SIZES = {
+    "box a": (lambda m, x: m.box(x, 1, 1), 1), "box b": (lambda m, x: m.box(1, x, 1, center=(0, 0, 0)), 1), "box c": (lambda m, x: m.box(1, 1, x), 1), "rect a": (lambda m, x: m.rect(x, 1), 1), "rect b": (lambda m, x: m.rect(1, x), 1),
+    "slot length": (lambda m, x: m.slot(x, .5), 1), "slot width": (lambda m, x: m.slot(3, x), 1), "torus R": (lambda m, x: m.torus(x, .3), 1), "torus r": (lambda m, x: m.torus(3, x), 1),
+    "wedge": (lambda m, x: m.wedge(1, x, 1), 1), "cylinder radius": (lambda m, x: m.cylinder(x, 1), 1), "cone r1": (lambda m, x: m.cone(x, 2, 1), 1), "sphere": (lambda m, x: m.sphere(x), 1), "disk": (lambda m, x: m.disk(x), 1),
+    "ellipse": (lambda m, x: m.ellipse(2, x), 1), "arc": (lambda m, x: m.arc(x, 0, 1), 1), "helix turns": (lambda m, x: m.helix(1, 1, x), 1), "helix end": (lambda m, x: m.helix(1, 1, 1, end_radius=x), 1),
+    "cylinder height": (lambda m, x: m.cylinder(1, x), 0), "cone height": (lambda m, x: m.cone(2, 1, x), 0), "helix pitch": (lambda m, x: m.helix(1, x, 1), 0), "extrusion": (lambda m, x: m.rect(1, 1).extrude(x), 0)}
+
+
+@pytest.mark.parametrize("name", SIZES)
+def test_a_rebuild_takes_the_sizes_that_a_call_takes(name):
+    """Negative: refused by both, or the other way along the axis for both. Also inside of a longer recipe, after two rebuilds, and in a model that is carried."""
+    f, refused = SIZES[name]
+    m = sc.Model(a=.8)
+    s = f(m, m["a"])
+    long = s.translate(1, 0, 0).rebuild(a=.7)
+    if refused:
+        for g in (lambda: f(sc.Model(), -.8), lambda: s.rebuild(a=-.8), lambda: long.rebuild(a=-.8), lambda: m.at(a=-.8).carry([s])):
+            with pytest.raises(ValueError):
+                g()
+    else:
+        assert s.rebuild(a=-.8).measure()["measure"] == pytest.approx(f(sc.Model(), -.8).measure()["measure"], rel=1e-12) == pytest.approx(long.rebuild(a=-.8).measure()["measure"], rel=1e-12)
+    assert f(m, m["a"]).rebuild(a=.9).measure()["measure"] == pytest.approx(f(sc.Model(), .9).measure()["measure"], rel=1e-12)
+
+
+def test_the_refusal_names_the_size():
+    m = sc.Model(a=1.)
+    with pytest.raises(ValueError, match=r"box\(\): a must be positive, not -1"):
+        (m.box(m["a"], 1, 1) - m.cylinder(.2, 1)).rebuild(a=-1.)

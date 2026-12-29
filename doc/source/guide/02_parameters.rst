@@ -23,7 +23,8 @@ it came from, so its dependence on the parameters is lost. Use the functions of
 structCAD for everything that should move.
 
 A number that cannot be meant, such as a zero direction, a negative radius, ``nan`` or a parameter of
-another model, is refused where it is given. The message names the function, the argument and the value.
+another model, is refused where it is given. The message names the function, the argument and the value. ``rebuild`` holds to the same rule: a size of a primitive that must be positive in the
+call must be so for the new values. The height of a cylinder or cone and the vector of an extrusion may be negative in both, which is the other way along the axis.
 
 Internally the expressions are the nodes of a graph. A node is a parameter, a
 constant, an operation on other nodes, or a coordinate measured on a shape.

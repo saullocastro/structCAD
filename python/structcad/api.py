@@ -215,6 +215,12 @@ def _corner(what, origin, center, half):
     return tuple(c - sum(h[i] for h in half) for i, c in enumerate(center))
 
 
+def _sized(shape, *sizes):
+    """The shape, with those of its sizes (name, value) that must stay positive in a rebuild: what makes the shape would turn it over without a word."""
+    shape._sizes = [q for q in sizes if isinstance(q[1], Expr)] or None
+    return shape
+
+
 def _unit(a):
     if len(a) != 3:
         raise ValueError(f"a direction needs three coordinates, not {len(a)}")
@@ -1210,6 +1216,7 @@ class Shape:
             body, self.info = body
         self.model, self._b, self._recipe = model, body, recipe
         self._of, self._touch = None, None                              # shape that a solid was taken from; see _contacts()
+        self._sizes = None                                              # see _sized()
         self._groups = None                                             # tools of a Boolean operation that were one operand
         self._angles = None                                             # angles at the edges, see Edge.angle
         self._sides = None                                              # convex or concave, see Edge.concave
@@ -5707,7 +5714,7 @@ class Shape:
         KeyError
             If a parameter is unknown.
         ValueError
-            If the shape has no recipe, or if edges or faces were selected by a list.
+            If the shape has no recipe, or if edges or faces were selected by a list. Also for values that the functions which made the shape would refuse, such as a negative length of a box.
 
         Warns
         -----
@@ -6248,9 +6255,13 @@ class Model:
             catch_up(s._at)
             last = s._at
             op, args, kw = s._recipe
+            sizes = s._sizes and [(what, self._map.get(x)) for what, x in s._sizes]
+            for what, x in sizes or ():
+                _arguments.positive(x, what)
             args, kw = [self._tr(a) for a in args], {k: self._tr(v) for k, v in kw.items()}
             self._groups = s._groups                                    # the same order of faces as in the original
             r = self._new(op, *args, **kw)
+            r._sizes = sizes
             if src._marked:
                 self._retag(s, r, 0, last)
             self._cache[id(s)] = r
@@ -6910,6 +6921,7 @@ class Model:
         radius = _radius("helix", radius, diameter)
         if sum(q is not None for q in (pitch, turns, height)) != 2:
             raise ValueError("give two of pitch, turns and height")
+        sizes = [("helix(): turns", turns), ("helix(): end_radius", end_radius)]
         if turns is None:
             if _val(pitch) == 0:
                 raise ValueError("the pitch is zero: give the number of turns")
@@ -6917,7 +6929,7 @@ class Model:
         elif height is None:
             height = pitch * turns
         x, y, n = _frame(axis, xdir)
-        return self._new("_helix", tuple(origin), x, y, n, radius, radius if end_radius is None else end_radius, height, -turns if left else turns)
+        return _sized(self._new("_helix", tuple(origin), x, y, n, radius, radius if end_radius is None else end_radius, height, -turns if left else turns), *sizes)
 
     def approximate(self, points, tol=None, degree=3, n_control=None, params=None):
         """B-spline curve near given points (least squares), from the first point to the last.
@@ -7231,7 +7243,7 @@ class Model:
         x, y, _ = _frame(normal, xdir)
         o = _corner("rect", origin, center, ([a / 2 * q for q in x], [b / 2 * q for q in y]))
         P = [tuple(o[i] + s * a * x[i] + t * b * y[i] for i in range(3)) for s, t in ((0, 0), (1, 0), (1, 1), (0, 1))]
-        return self.polygon(P)
+        return _sized(self.polygon(P), ("rect(): a", a), ("rect(): b", b))
 
     def disk(self, radius=None, center=(0, 0, 0), normal=(0, 0, 1), xdir=None, *, diameter=None):
         """Make a circular disk.
@@ -7318,7 +7330,8 @@ class Model:
         x, y, _ = _frame(normal, xdir)
         a, r = (length - width) / 2, width / 2
         at = lambda p, q: tuple(c + p * u + q * v for c, u, v in zip(center, x, y))
-        return self.face(self.wire(self.line(at(-a, -r), at(a, -r)), self.arc3(at(a, -r), at(a + r, 0.0), at(a, r)), self.line(at(a, r), at(-a, r)), self.arc3(at(-a, r), at(-a - r, 0.0), at(-a, -r))))
+        s = self.face(self.wire(self.line(at(-a, -r), at(a, -r)), self.arc3(at(a, -r), at(a + r, 0.0), at(a, r)), self.line(at(a, r), at(-a, r)), self.arc3(at(-a, r), at(-a - r, 0.0), at(-a, -r))))
+        return _sized(s, ("slot(): width", width), ("slot(): the length less the width", 2 * a))
 
     def involute_spline(self, size=None, center=(0, 0, 0), normal=(0, 0, 1), xdir=None, *, teeth=None, module=None, diameter=None, internal=False, allowance=0.0):
         r"""Cross-section of an involute spline of DIN 5480 or ISO 4156, of a shaft or of the hole in its hub.
@@ -8119,7 +8132,7 @@ class Model:
         >>> round(b.volume, 9), b.measure()['d_measure'].round(9)
         (8.0, array([2.]))
         """
-        return self._new("_box", a, b, c, _corner("box", origin, center, ((a / 2, 0.0, 0.0), (0.0, b / 2, 0.0), (0.0, 0.0, c / 2))))
+        return _sized(self._new("_box", a, b, c, _corner("box", origin, center, ((a / 2, 0.0, 0.0), (0.0, b / 2, 0.0), (0.0, 0.0, c / 2)))), ("box(): a", a), ("box(): b", b), ("box(): c", c))
 
     def polyhedron(self, points, faces):
         """Solid with plane faces.
@@ -8406,7 +8419,7 @@ class Model:
         """
         if not 0 < _val(r) < _val(R):
             raise ValueError(f"the radius of the tube of a torus must be positive and smaller than the one of its centre line, here r = {_val(r):.6g} and R = {_val(R):.6g}")
-        return self._new("_torus", tuple(center), tuple(axis), xdir if xdir is None else tuple(xdir), R, r)
+        return _sized(self._new("_torus", tuple(center), tuple(axis), xdir if xdir is None else tuple(xdir), R, r), ("torus(): r", r), ("torus(): R less r", R - r))
 
     # -- features
     def extrude(self, shape, vector):

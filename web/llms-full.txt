@@ -3625,7 +3625,7 @@ Raises:
   KeyError
       If a parameter is unknown.
   ValueError
-      If the shape has no recipe, or if edges or faces were selected by a list.
+      If the shape has no recipe, or if edges or faces were selected by a list. Also for values that the functions which made the shape would refuse, such as a negative length of a box.
 Examples:
   >>> import structcad as sc
   >>> m = sc.Model(h=1.0)

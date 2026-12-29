@@ -1317,3 +1317,5 @@ The writers of STEP and IGES use `shown` as well, so the mark is in no file, and
 - *Derivatives of expressions* are those of `expr_rates`, which assemblies and drawings used already: forward, eight parameters at a time. They are methods of the model and not of `Expr`, because a constant has no model and so no number of parameters.
 - *One edge of an offset* (`Plane2::whole`). The chain still consists of pieces that turn by less than 1.6 rad, since the search for crossings needs pieces that do not cross themselves. But the pieces between two tips lie on one interpolated
   curve, and pieces of one curve that nothing divides are written as one edge. Its two ends are never the same vertex.
+- *Sizes that must stay positive* (`_sized`). `_replay` calls the recorded operations and not the public functions, so their checks did not run; and `rect` and `slot` are recorded as a polyline or a wire, which has no size any more. The
+  shape keeps the expressions of these sizes, and `_replay` looks at their values: 1 to 4 microseconds of 80 for a box. The kernel itself refuses negative radii.

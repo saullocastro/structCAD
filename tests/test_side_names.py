@@ -30,13 +30,13 @@ def test_floor_of_a_pocket_is_not_the_lowest_face():
 
 
 def test_negative_lengths():
-    """A length that becomes negative in a rebuild: the names stay with the places."""
+    """A length of a box that becomes negative in a rebuild is refused as in the call (until December 2026 the box lay on the other side)."""
     m = sc.Model(a=3., b=4., c=2.)
-    s = m.box(m["a"], m["b"], m["c"]).rebuild(a=-3., b=-4., c=-2.)
-    for i, q in enumerate("xyz"):
-        lo, hi = (s.faces_with(q + e)[0].centroid[i] for e in ("min", "max"))
-        assert lo == pytest.approx([-3, -4, -2][i], abs=1e-14) and hi == pytest.approx(0, abs=1e-14)
-    assert z_of(s.rebuild(c=2.), "zmin") == [0.]
+    s = m.box(m["a"], m["b"], m["c"])
+    for k in "abc":
+        with pytest.raises(ValueError, match=rf"box\(\): {k} must be positive, not -3"):
+            s.rebuild(**{k: -3.})
+    assert z_of(s.rebuild(c=3.), "zmin") == [0.] and z_of(s.rebuild(c=3.), "zmax") == [3.]
 
 
 @pytest.mark.parametrize("scale", [1e-3, 1., 1e3])
