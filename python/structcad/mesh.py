@@ -357,15 +357,19 @@ def swept_parts(shape, cuts=None):
         if not bent(s, now[2], at):
             return None
         while now[2]:
-            for k, _, _ in at if at else straight_through(s, stations(s, now[2])):
-                q = trial((s, now, []), s, lambda: across(s, k), "between two pieces of a sweep")
-                if q[1][0] < now[0]:
-                    break
-            else:
+            cuts = []
+            for k, _, _ in at:
+                q = trial(None, s, lambda: across(s, k), "between two pieces of a sweep")
+                if q and q[1][1] > now[1]:
+                    cuts.append(q)
+                    if q[1][0] < now[0]:
+                        break
+            if not cuts:                                                    # divided everywhere, and sides are left with points of their neighbours
                 q = aligned(s, now)
                 return q and (*q[:2], said + q[2])
-            s, now, at = q[0], q[1], None
-            said += q[2]
+            q = cuts[-1] if cuts[-1][1][0] < now[0] else cuts[0]
+            s, now, said = q[0], q[1], said + q[2]
+            at = straight_through(s, stations(s, now[2]))
         return s, now, said
 
     now, least, idle = rate(s), None, 0
