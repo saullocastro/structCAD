@@ -121,6 +121,7 @@ struct SecondBound {
       default: break; }
     auto range = [](const std::vector<double> &K, int n, double lo, double hi, int &a, int &b) { a = std::min(n - 1, std::max(0, int(std::upper_bound(K.begin(), K.end(), lo) - K.begin()) - 1)); b = std::max(a, std::min(n - 1, int(std::lower_bound(K.begin(), K.end(), hi) - K.begin()) - 1)); };
     int a0, a1, b0, b1; range(U, nu, lu, hu, a0, a1); range(W, nv, lv, hv, b0, b1); Span m; for (int a = a0; a <= a1; a++) for (int b = b0; b <= b1; b++) { const Span &q = sp[a * nv + b]; m.uu = std::max(m.uu, q.uu); m.uv = std::max(m.uv, q.uv); m.vv = std::max(m.vv, q.vv); }
+    if (a0 == a1 && b0 == b1 && lu >= U[a0] && hu <= U[a0 + 1] && lv >= W[b0] && hv <= W[b0 + 1]) return (m.uu * du * du + 2 * m.uv * du * dv + m.vv * dv * dv) / 8;      // within one span the sums below are larger
     // Large second derivatives in a short part of the range, as at the end of a pipe along a sharp bend, count less. Taylor's formula from a place to the three corners gives the error as an integral of them;
     // in one direction their weight is at most that of a chord, (x - l) (h - x) / (h - l)
     auto chord = [](double l, double h, double a, double b) { a = std::max(a, l) - l; b = std::min(b, h) - l; return h > l && b > a ? ((h - l) * (b * b - a * a) / 2 - (b * b * b - a * a * a) / 3) / (h - l) : 0.0; };
