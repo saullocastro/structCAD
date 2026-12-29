@@ -8,7 +8,9 @@ After the first visit it works without a network. The kernel for scripts, STEP a
 The list *Example* has small parts to begin with, `a plate <app/index.html?example=plate>`__, `a bracket <app/index.html?example=bracket>`__, `an assembly <app/index.html?example=hinge>`__ and
 `stresses on a mesh <app/index.html?example=panel>`__, and the models of the :doc:`gallery`: `wing box <app/index.html?example=wing_box>`__, `fan blade <app/index.html?example=fan_blade>`__,
 `cast bracket <app/index.html?example=cast_bracket>`__, `tank <app/index.html?example=tank>`__, `planetary gearbox <app/index.html?example=gearbox>`__,
-`lattice cell <app/index.html?example=lattice>`__ and `rocker arm <app/index.html?example=rocker>`__. They open from files of 4 to 360 kB, without the kernel. The first change of a slider that needs a new shape loads it.
+`lattice cell <app/index.html?example=lattice>`__ and `rocker arm <app/index.html?example=rocker>`__. They open from files of 4 to 360 kB, without the kernel. A slider moves
+the surface to first order; the button *Build the exact shape* below the sliders loads the kernel, and from then on every change builds the shape again. If a shape cannot be built, the
+old one stays, with the reason.
 
 The same viewer is behind ``show()`` in notebooks. There is no drawing with the mouse: a model is changed by its parameters or by its script.
 

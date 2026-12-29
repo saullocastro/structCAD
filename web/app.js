@@ -3,7 +3,7 @@
 (() => {
 const $ = i => document.getElementById(i), {Viewer, decode} = StructCADView, Files = StructCADFiles, LIMIT = {run: 120, script: 60000};
 const EXAMPLES = {plate: "Plate with a hole", bracket: "Bracket with ribs", hinge: "Hinge, an assembly", panel: "Stresses in a plate (mesh)", wing_box: "Wing box", fan_blade: "Fan blade", cast_bracket: "Cast bracket", tank: "Launcher tank", gearbox: "Planetary gearbox", lattice: "Lattice cell", rocker: "Rocker arm"};
-let viewer = null, kernel = null, live = false, source = "", params = [], asked = null, busy = null, from = null, pending = null, opened = 0, loading = null;
+let viewer = null, kernel = null, live = false, source = "", params = [], asked = null, busy = null, from = null, pending = null, opened = 0, loading = null, kept = "", runs = true;
 
 function say(t, error = false, often = false) { const s = $("status"); s.setAttribute("aria-live", often ? "off" : "polite"); s.textContent = t; s.classList.toggle("error", error); }
 const progress = t => say(t, false, true);                              // the numbers of a progress are not read out one by one
@@ -27,19 +27,20 @@ async function need() { if (kernel && !kernel.over) return kernel.started; const
 /** One request to the kernel with a limit of time; Stop ends it at once. */
 async function request(call, args, more, move) {
   const k = await need(); $("stop").disabled = false; const t = setTimeout(() => { if (kernel === k) stop(`The kernel was stopped after ${LIMIT.run} s.`); }, 1000 * LIMIT.run); try { return await k.call(call, args, more, move); } finally { clearTimeout(t); $("stop").disabled = !busy; } }
-function dead() { live = false; if (viewer) viewer.options.live = false; }
+function dead() { live = false; if (viewer) { viewer.options.live = false; viewer.roughly(); } }
 function stop(why) { dead(); if (kernel) { const k = kernel; kernel = null; k.stop(why); } $("stop").disabled = true; }
 
 // ---------------------------------------------------------------- showing a scene
 const THEME = (() => { try { const t = localStorage.getItem("structcad-theme"); return ["light", "dark"].includes(t) ? t : "auto"; } catch { return "auto"; } })(); document.documentElement.dataset.theme = THEME === "dark" || (THEME === "auto" && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
 function show(S, keep = false) {
-  $("welcome")?.remove(); if (!viewer) viewer = new Viewer($("view"), null, {panel: innerWidth > 900, measure, change, reset, themed: (t, dark) => { document.documentElement.dataset.theme = dark ? "dark" : "light"; try { localStorage.setItem("structcad-theme", t); } catch { /* private window */ } }, theme: THEME});
+  $("welcome")?.remove(); if (!viewer) viewer = new Viewer($("view"), null, {panel: innerWidth > 900, measure, change, reset, build: {text: "Build the exact shape", run: build, ready: () => runs && !!kept}, themed: (t, dark) => { document.documentElement.dataset.theme = dark ? "dark" : "light"; try { localStorage.setItem("structcad-theme", t); } catch { /* private window */ } }, theme: THEME});
   viewer.options.live = live; viewer.load(S, keep); document.title = `${S.name || "Model"} \u2013 structCAD viewer`; if (pending && !keep) { viewer.apply(pending); pending = null; } }
 async function measure(a, b) { if (!live || !b || !kernel || kernel.over || busy || viewer.changed().length) return []; const q = p => p.kind === "vertex" ? {part: p.part, point: p.point} : {part: p.part, entity: p.e}; const r = await request("measure", {a: q(a), b: q(b)}); return Array.isArray(r.value) ? r.value.filter(x => Array.isArray(x) && Number.isFinite(x[1])).map(x => [String(x[0]).slice(0, 100), x[1], String(x[2])]) : []; }
 
 // ---------------------------------------------------------------- scripts
 function editor(open) { $("script").hidden = !open; $("toggle").setAttribute("aria-expanded", String(open)); }
-function setScript(t, notice) { source = ""; dead(); $("source").value = t; $("origin").hidden = !notice; $("origin").textContent = notice || ""; $("output").textContent = ""; $("results").hidden = true; }
+function setScript(t, notice) { source = kept = ""; dead(); $("source").value = t; $("origin").hidden = !notice; $("origin").textContent = notice || ""; $("output").textContent = ""; $("results").hidden = true; }
+const patience = t => { const z = setTimeout(() => progress(t), 400); return () => clearTimeout(z); };
 async function execute(text, values, keep) {
   let r = await request("run", {source: text, values}); if (r.value.error && ["scipy"].includes(r.value.missing) && !kernel.hasScipy) { await kernel.scipy(progress); r = await request("run", {source: text, values}); }
   const v = r.value; $("output").textContent = [v.printed, v.error].filter(Boolean).map(t => String(t).slice(0, 200000)).join("\n"); if (v.error) { const l = String(v.error).trim().split("\n"); throw new Error(`The script stopped with an error: ${l[l.length - 1].slice(0, 600)}`); } if (!r.scene) return "The script shows nothing: end it with a shape, an assembly or a mesh, or call .show().";
@@ -48,10 +49,14 @@ function split(b) { const a = new Uint8Array(b), d = new DataView(b), n = d.getU
 async function run() { if (busy) return; const t = $("source").value; if (!t.trim()) { say("There is no script yet.", true); return; } const mine = busy = {}, call = ++opened; loading?.abort(); $("run").disabled = true; asked = null; const t0 = performance.now(); say("Running the script"); try { const done = await execute(t, {}, false); if (done === "Done") { source = t; from = from && from.script === t ? from : {script: t}; } if (call === opened) say(done === "Done" ? `Done in ${((performance.now() - t0) / 1000).toFixed(1)} s` : done); } catch (e) { if (busy === mine) wrong(e); } finally { $("run").disabled = false; if (busy === mine) { busy = null; $("stop").disabled = true; } } }
 /** The viewer has moved the surface to first order already; the kernel follows with the real shape. Only the newest values count. */
 function change() { if (!live) return; asked = Object.fromEntries(viewer.S.params.map(p => [p.name, viewer.values[" " + p.name]])); rebuild(); }
+/** The exact shape for the sliders of a file with its script. The scripts of our own examples run at once; those of other people are shown first, and wait for Run. */
+function build() {
+  if (live || busy || !kept) return; if (!(from && from.example) || $("source").value !== kept) { editor(true); $("run").focus(); say("Read the script, then press Run. After that every slider builds the exact shape."); return; }
+  source = kept; params = viewer.S.params.map(p => ({...p})); live = viewer.options.live = true; viewer.roughly(); change(); }
 function reset() { if (live) { asked = {}; rebuild(); } }
 async function rebuild() {
-  if (busy) return; const mine = busy = {}; try { while (asked && live) { const v = asked, t0 = performance.now(); asked = null; try { const done = await execute(source, v, true); if (done !== "Done") throw new Error(done); say(`Rebuilt in ${Math.round(performance.now() - t0)} ms`); }
-    catch (e) { if (busy !== mine) break; if (asked && live) continue; const now = viewer.S.params.filter(p => Object.hasOwn(v, p.name) && v[p.name] !== p.value).map(p => `${p.name} = ${StructCADView.number(v[p.name])}`).slice(0, 5).join(", "); viewer.restore(); wrong(`${now ? `Nothing was built for ${now}` : "Nothing was built"}; the model stays as it was. ${e.message || e}`); } } } finally { if (busy === mine) { busy = null; $("stop").disabled = true; } } }
+  if (busy) return; const mine = busy = {}; try { while (asked && live) { const v = asked, t0 = performance.now(), done = patience("Building the shape for the new values"); asked = null; try { const r = await execute(source, v, true); if (r !== "Done") throw new Error(r); say(`Rebuilt in ${Math.round(performance.now() - t0)} ms`); }
+    catch (e) { if (busy !== mine) break; if (!kernel) dead(); if (asked && live) continue; const now = viewer.S.params.filter(p => Object.hasOwn(v, p.name) && v[p.name] !== p.value).map(p => `${p.name} = ${StructCADView.number(v[p.name])}`).slice(0, 5).join(", "); viewer.restore(); wrong(`${now ? `Nothing was built for ${now}` : "Nothing was built"}; the model stays as it was. ${e.message || e}`); } finally { done(); } } } finally { if (busy === mine) { busy = null; $("stop").disabled = true; } } }
 function names(l, i) { const s = $("results").querySelector("select"); $("results").hidden = !(Array.isArray(l) && l.length > 1); if (!$("results").hidden) { s.replaceChildren(...l.slice(0, 100).map((n, k) => StructCADView.make("option", {value: k, text: String(n).slice(0, 100)}))); s.value = i; } }
 
 // ---------------------------------------------------------------- opening
@@ -61,7 +66,7 @@ async function openBytes(mine, b, name, notice, origin) {
   if (mine !== opened) return; say(`Reading ${name}`); await new Promise(r => setTimeout(r, 20)); const t0 = performance.now(), r = await Files.open(b, name); if (mine !== opened) return; if (busy) { busy = null; stop("Another file was opened."); }
   if (r.script !== undefined) { from = origin; setScript(r.script, `This script came ${notice}. Read it before you press Run. It runs in a sandbox without access to the network, to your files or to other pages.`); editor(true); say(`${name}: a script. It runs only when you press Run.`); return; }
   if (r.kernel) { dead(); const own = busy = {}; try { say(`${name} needs the kernel`); const q = r.bytes.slice().buffer, a = await request("read", {kind: r.kernel, name}, {bytes: q}, [q]); if (mine !== opened) return; if (a.value.error) throw new Error(`${name}: ${a.value.error}`); from = origin; setScript("", ""); live = true; show(decode(...split(a.scene))); $("output").textContent = String(a.value.printed); params = []; source = ""; } finally { if (busy === own) { busy = null; $("stop").disabled = true; } } }
-  else { from = origin; setScript(r.scene.script, r.scene.script ? `This script came ${notice}, with the model. Read it before you press Run. It runs in a sandbox without access to the network, to your files or to other pages.` : ""); if (!r.scene.name) r.scene.name = name.replace(/\.\w+$/, ""); show(r.scene); }
+  else { from = origin; setScript(r.scene.script, r.scene.script ? `This script came ${notice}, with the model. Read it before you press Run. It runs in a sandbox without access to the network, to your files or to other pages.` : ""); kept = r.scene.script; if (!r.scene.name) r.scene.name = name.replace(/\.\w+$/, ""); show(r.scene); }
   say(`${name}: ${viewer.count()}, ${viewer.triangles()} triangles, read in ${((performance.now() - t0) / 1000).toFixed(1)} s`); }
 const openFile = f => f && opening(async mine => { if (f.size > Files.MAX.file) throw new Error(`${f.name} is larger than ${Files.MAX.file / 1e6} MB`); await openBytes(mine, new Uint8Array(await f.arrayBuffer()), f.name, "with a file", null); });
 const plain = t => { try { return decodeURIComponent(t); } catch { return t; } };
@@ -83,7 +88,7 @@ $("open").onclick = () => $("file").click(); $("file").onchange = e => { openFil
 $("results").querySelector("select").onchange = async e => { try { const r = await request("scene", {number: +e.target.value}); show(decode(...split(r.scene))); } catch (x) { wrong(x); } };
 $("source").addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); run(); } }); $("save").onclick = () => { const u = URL.createObjectURL(new Blob([$("source").value], {type: "text/x-python"})), a = document.createElement("a"); a.href = u; a.download = "model.py"; a.click(); setTimeout(() => URL.revokeObjectURL(u), 10000); };
 addEventListener("dragover", e => { e.preventDefault(); $("view").classList.add("drop"); }); addEventListener("dragleave", e => { if (!e.relatedTarget) $("view").classList.remove("drop"); }); addEventListener("drop", e => { e.preventDefault(); $("view").classList.remove("drop"); openFile(e.dataTransfer.files[0]); });
-fetch("runtime/runtime.json").then(r => r.ok ? r.json() : null).then(r => { if (r) $("size").textContent = `${Math.round(r.core.reduce((s, q) => s + q.size, 0) / 1e6)} MB`; else $("kernel").textContent = "This copy of the application has no kernel, so scripts, STEP and IGES files cannot be opened."; }).catch(() => {});
+fetch("runtime/runtime.json").then(r => r.ok ? r.json() : null).then(r => { if (r) $("size").textContent = `${Math.round(r.core.reduce((s, q) => s + q.size, 0) / 1e6)} MB`; else { runs = false; $("kernel").textContent = "This copy of the application has no kernel, so scripts, STEP and IGES files cannot be opened."; } }).catch(() => {});
 if ("serviceWorker" in navigator && isSecureContext) { const p = globalThis.trustedTypes ? trustedTypes.createPolicy("structcad", {createScriptURL: () => "sw.js"}) : null; const sw = navigator.serviceWorker, ready = w => { if (w && w.state === "installed" && sw.controller) $("news").hidden = false; };
   sw.register(p ? p.createScriptURL("") : "sw.js").then(r => { ready(r.waiting); r.addEventListener("updatefound", () => { const w = r.installing; w.addEventListener("statechange", () => ready(w)); }); }).catch(() => {}); }
 globalThis.structcadApp = {get viewer() { return viewer; }, link, get live() { return live; }, get busy() { return !!busy; }};

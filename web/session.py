@@ -137,7 +137,8 @@ def read(path, kind, name=""):
         return dict(printed="\n".join(str(w.message) for w in notes)[:PRINTED], error=None, results=[name])
     except Exception as e:
         _shown[:] = before
-        return dict(printed="", error=_error(e), results=[])
+        t = str(e)                                          # what the parser says about numbers and lists of Python is no help here
+        return dict(printed="", error=t if t.startswith(("STEP", "IGES", "import", "not a")) else f"the file is damaged, or has something that is not supported ({type(e).__name__}: {t[:200]})", results=[])
 
 
 def scene(number=0):
