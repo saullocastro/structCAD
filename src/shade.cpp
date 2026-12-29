@@ -23,6 +23,20 @@ void samples(const I &T, size_t nx, const I &t, const F &u, const F &v) {
   for (size_t i = 0; i < m; i++) need(s[i] >= 0 && (size_t)s[i] < n); }
 }
 void bind_shade(py::module_ &m) {
+  // Depth buffer: the triangles `which` of T with corners xy (pixels), depth and iz (1/z for a perspective, else not used). z, tri, u, v of the nearest one are left at each of the W x H pixels whose centre it covers
+  m.def("nearest", [](const D &xy, const D &depth, const D &iz, const I &T, const I &which, bool perspective, int W, int H, F &zbuf, py::array_t<int, py::array::c_style> &tri, F &b1, F &b2) {
+    const size_t nx = rows(xy, 2), all = (size_t)W * H; samples(T, nx, which, F(which.size()), F(which.size())); need(W > 0 && H > 0 && (size_t)depth.size() == nx && (size_t)iz.size() == nx && (size_t)zbuf.size() == all && (size_t)tri.size() == all && (size_t)b1.size() == all && (size_t)b2.size() == all);
+    float *zb = zbuf.mutable_data(), *ub = b1.mutable_data(), *vb = b2.mutable_data(); int *tb = tri.mutable_data(); const double inf = std::numeric_limits<double>::infinity();
+    for (size_t n = 0; n < (size_t)which.size(); n++) { const long long t = which.data()[n], *c = T.data() + 3 * t; const double *p = xy.data() + 2 * c[0], *q = xy.data() + 2 * c[1], *r = xy.data() + 2 * c[2];
+      const double r0 = std::max(std::ceil(std::min({p[1], q[1], r[1]}) - .5), 0.), r1 = std::min(std::floor(std::max({p[1], q[1], r[1]}) - .5), H - 1.); if (!(r1 >= r0) || !(std::max({p[0], q[0], r[0]}) > 0) || !(std::min({p[0], q[0], r[0]}) < W)) continue;
+      const double ax = q[0] - p[0], ay = q[1] - p[1], bx = r[0] - p[0], by = r[1] - p[1], det = ax * by - ay * bx; if (!(std::fabs(det) > 1e-12)) continue;
+      double A[3][3] = {{0, 0, 0}, {by / det, -bx / det, (bx * p[1] - by * p[0]) / det}, {-ay / det, ax / det, (ay * p[0] - ax * p[1]) / det}}; for (int k = 0; k < 3; k++) A[0][k] = -A[1][k] - A[2][k]; A[0][2] += 1;      // l_i = a x + b y + c for the three corners
+      const double Z[3] = {depth.data()[c[0]], depth.data()[c[1]], depth.data()[c[2]]}, V[3] = {iz.data()[c[0]], iz.data()[c[1]], iz.data()[c[2]]};
+      for (long long y = (long long)r0; y <= (long long)r1; y++) { double e[3], lo = -inf, hi = inf; for (int k = 0; k < 3; k++) { const double a = A[k][0]; e[k] = A[k][1] * (y + .5) + A[k][2] + 1e-9; if (a > 0) lo = std::max(lo, -e[k] / a); else if (a < 0) hi = std::min(hi, -e[k] / a); else if (e[k] < 0) lo = inf; }
+        const long long x0 = (long long)std::max(std::ceil(std::clamp(lo, -1., W + 1.) - .5), 0.), x1 = (long long)std::min(std::floor(std::clamp(hi, -1., W + 1.) - .5), W - 1.);
+        for (long long x = x0; x <= x1; x++) { float u = float(A[1][0] * (x + .5) + e[1]), v = float(A[2][0] * (x + .5) + e[2]);
+          if (perspective) { const double w0 = (1 - u - v) * V[0], w1 = u * V[1], w2 = v * V[2], s = w0 + w1 + w2; u = float(w1 / s); v = float(w2 / s); }
+          const float z = float(Z[0] + u * (Z[1] - Z[0]) + v * (Z[2] - Z[0])); const long long i = y * W + x; if (z >= zb[i]) zb[i] = z, tb[i] = (int)t, ub[i] = u, vb[i] = v; } } } });
   // One direction of light: Q covers the solid with points, M turns to texels and to the depth. got += w where X sees the light, total += w; w: cosine with N, or 1
   m.def("depth_pass", [](const F &Q, const F &X, const F &N, const F &M, const F &d, int res, float tex, const F &jitter, bool weighted, F &total, F &got) {
     const size_t nq = rows(Q, 3), n = rows(X, 3); need(rows(N, 3) == n && rows(M, 3) == 3 && d.size() == 3 && rows(jitter, (int)n) == 2 && (size_t)total.size() == n && (size_t)got.size() == n && res > 0);

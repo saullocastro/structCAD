@@ -402,11 +402,10 @@ class Scene:
                 P = move(np.array([e.point_at(q) for q in np.linspace(0, 1, 2 if e.type == "line" else 97)]))
                 self._segments(P[:-1], P[1:], color, w, 1.0, 1.0, clip)
             return
-        if deflection is None:
-            deflection = np.linalg.norm(np.ptp(np.array(s.bbox), axis=0)) / 1000
-        key = id(s), float(deflection)
-        F = self._facets.get(key) or tessellate(s, deflection, 0.09)      # parts of assemblies are often repeated
-        self._facets[key] = F
+        key = id(s), deflection                                       # parts of assemblies are often repeated; the shape is kept too, else another one could get its number
+        if key not in self._facets:
+            self._facets[key] = tessellate(s, np.linalg.norm(np.ptp(np.array(s.bbox), axis=0)) / 1000 if deflection is None else deflection, 0.09), s
+        F = self._facets[key][0]
         info = {f.index: f for f in s.faces}
         keep = {i for i, f in info.items() if faces is None or faces(f)}
         owners = {}
@@ -530,10 +529,7 @@ class Scene:
                     s = w0 + w1 + w2
                     u, v = (w1 / s).astype(np.float32), (w2 / s).astype(np.float32)
                 yield which[t], p, u, v, (Z[t, 0] + u * (Z[t, 1] - Z[t, 0]) + v * (Z[t, 2] - Z[t, 0])).astype(np.float32)
-        for t, p, u, v, z in hits(np.flatnonzero(solid)):
-            np.maximum.at(zbuf, p, z)
-            w = np.flatnonzero(z == zbuf[p])
-            tri[p[w]], b1[p[w]], b2[p[w]] = t[w], u[w], v[w]
+        _core.nearest(xy, depth, iz, S.T, np.flatnonzero(solid), D is not None, W, H, zbuf, tri, b1, b2)
         glass = [f for f in ([a[(z > zbuf[p]) & (z < np.inf)] for a in (t, p, u, v, z)] for t, p, u, v, z in hits(np.flatnonzero(~solid))) if len(f[0])] if not solid.all() else []
 
         shade = _Lights(S, solid, self._light, R, size, quality)

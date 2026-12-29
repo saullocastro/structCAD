@@ -125,7 +125,7 @@ class Solid:
         if near:
             self.pattern = near.pattern
         else:                                                     # pairs of nodes with a common element, row by row, and the place of each block in this list
-            pairs, place = np.unique(cells[:, :, None]*len(X) + cells[:, None, :], return_inverse=True)
+            pairs, place = np.unique(cells[:, :, None].astype(np.int64)*len(X) + cells[:, None, :], return_inverse=True)
             self.pattern = pairs % len(X), np.searchsorted(pairs, np.arange(len(X) + 1)*len(X)), place.ravel()
         column, start, place = self.pattern
         K = K.transpose(0, 1, 3, 2, 4).reshape(-1, 9)

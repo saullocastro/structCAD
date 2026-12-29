@@ -38,7 +38,7 @@ def strains(x):
         J = np.einsum('ka,eai->eki', dN, y)
         det = J[:, 0, 0]*J[:, 1, 1] - J[:, 0, 1]*J[:, 1, 0]
         inv = np.stack([np.stack([J[:, 1, 1], -J[:, 0, 1]], -1), np.stack([-J[:, 1, 0], J[:, 0, 0]], -1)], 1)/det[:, None, None]
-        return N, dN, J, det, inv, np.einsum('eik,ka->eia', inv, dN)
+        return N, dN, J, det, inv, inv @ dN
 
     def tied(r, s, k):
         """Covariant shear strain w,k + J_k . (beta) at a point on the side; beta = (ry, -rx)."""
@@ -58,12 +58,12 @@ def strains(x):
         B[:, 3, 4::6], B[:, 4, 3::6] = d[:, 0], -d[:, 1]
         B[:, 5, 4::6], B[:, 5, 3::6] = d[:, 1], -d[:, 0]
         c = np.stack([(1 - s)/2*low + (1 + s)/2*high, (1 - r)/2*left + (1 + r)/2*right], 1)
-        B[:, 6:8] = np.einsum('eik,ekm->eim', inv, c)
+        B[:, 6:8] = inv @ c
         B[:, 8, 5::6], B[:, 8, 0::6], B[:, 8, 1::6] = N, centre[:, 1]/2, -centre[:, 0]/2
         out.append(B)
         area.append(det)
     B = np.stack(out, 1)
-    return np.einsum('eqkai,eij->eqkaj', B.reshape(n, 4, 9, 8, 3), R).reshape(n, 4, 9, 24), np.stack(area, 1)
+    return (B.reshape(n, 288, 3) @ R).reshape(n, 4, 9, 24), np.stack(area, 1)
 
 
 class Shell:
