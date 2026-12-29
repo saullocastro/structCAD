@@ -10,6 +10,7 @@ volume of the integration points:
 
 All derivatives below follow from these two lines. They are those of the discrete equations, so they agree with finite differences to rounding.
 """
+from copy import copy
 import numpy as np
 from scipy.linalg import cho_factor, cho_solve
 from scipy.sparse import bsr_matrix
@@ -34,13 +35,18 @@ class Factors:
     The elements are divided at a plane again and again. Two parts have only the nodes between them in common, so each can be eliminated by itself, down
     to the nodes that it shares with the rest; what is left of both is added, and the common nodes follow. All work is done on small dense matrices.
 
-    X : corners decide where the elements are divided; cells : elements; k : matrices of the elements (n, 30, 30); fixed : supports.
+    X : corners decide where the elements are divided; cells : elements; k : matrices of the elements (n, 10, 10, 3, 3); fixed : supports.
     """
 
-    def __init__(self, X, cells, k, fixed, leaf=40):
+    def __init__(self, X, cells, k, fixed, leaf=60):
         self.centre, self.cells, self.k, self.fixed = X[cells[:, :4]].mean(1), cells, k, fixed.ravel()
         self.steps, self.leaf, self.done, self.place = [], leaf, np.zeros(len(X), bool), np.zeros(X.size, int)
         self._eliminate(np.arange(len(cells)))
+        self.order, n = np.concatenate([i for i, *_ in self.steps]), 0
+        self.place[self.order] = np.arange(len(self.order))        # numbers in the order of elimination
+        for k, (i, r, *matrices) in enumerate(self.steps):
+            self.steps[k] = slice(n, n + len(i)), self.place[r], *matrices
+            n += len(i)
         del self.centre, self.cells, self.k, self.fixed, self.done, self.place
 
     def _eliminate(self, e):
@@ -63,7 +69,8 @@ class Factors:
         if parts is None:
             free, d = ~self.fixed[d], self.place[d]
             on = free[:, :, None] & free[:, None, :]
-            A = np.bincount((d[:, :, None]*m + d[:, None, :])[on], self.k[e][on], m*m).reshape(m, m).astype(np.float32)
+            k = self.k[e].transpose(0, 1, 3, 2, 4).reshape(on.shape)
+            A = np.bincount((d[:, :, None]*m + d[:, None, :])[on], k[on], m*m).reshape(m, m).astype(np.float32)
         else:
             A = np.zeros((m, m), np.float32)
             for q, B in parts:
@@ -76,26 +83,25 @@ class Factors:
         return r, A[n:, n:] - G @ A[:n, n:]
 
     def _halves(self, e):
-        """Two parts of the elements e, beside the plane across x, y or z between 30 and 70 % of them that cuts the fewest nodes; and these nodes."""
-        best, n = (np.inf,), len(e)
-        for x in self.centre[e].T:
-            order = e[np.argsort(x, kind='stable')]
-            nodes, first = np.unique(self.cells[order], return_index=True)
-            last = n - 1 - np.unique(self.cells[order[::-1]], return_index=True)[1]//10
-            first = first//10                                      # a cut before element k goes through the nodes with first < k <= last
-            cut = np.cumsum(np.bincount(first + 1, minlength=n + 1)[:n] - np.bincount(last + 1, minlength=n + 1)[:n])
-            k = 3*n//10 + np.argmin(cut[3*n//10:7*n//10 + 1])
-            if cut[k] < best[0]:
-                best = cut[k], (order[:k], order[k:]), nodes[(first < k) & (k <= last)]
-        return best[1:]
+        """Two parts of the elements e, beside the plane across the longest side that cuts the fewest nodes with 30 to 70 % of them on each side; and these nodes."""
+        x, n = self.centre[e], len(e)
+        order = e[np.argsort(x[:, np.argmax(np.ptp(x, axis=0))], kind='stable')]
+        nodes, first = np.unique(self.cells[order], return_index=True)
+        last = n - 1 - np.unique(self.cells[order[::-1]], return_index=True)[1]//10
+        first = first//10                                          # a cut before element k goes through the nodes with first < k <= last
+        cut = np.cumsum(np.bincount(first + 1, minlength=n + 1)[:n] - np.bincount(last + 1, minlength=n + 1)[:n])
+        k = 3*n//10 + np.argmin(cut[3*n//10:7*n//10 + 1])
+        return (order[:k], order[k:]), nodes[(first < k) & (k <= last)]
 
     def solve(self, f):
-        f, u = f.astype(np.float32), np.zeros(len(f), np.float32)
+        g = f[self.order].astype(np.float32)
+        v, u = np.zeros_like(g), np.zeros(len(f))
         for i, r, _, G in self.steps:
-            f[r] -= G @ f[i]
+            g[r] -= G @ g[i]
         for i, r, inverse, G in reversed(self.steps):
-            u[i] = inverse @ f[i] - u[r] @ G
-        return u.astype(float)
+            v[i] = inverse @ g[i] - v[r] @ G
+        u[self.order] = v
+        return u
 
 
 class Solid:
@@ -116,22 +122,25 @@ class Solid:
             raise ValueError('the nodes were moved so far that elements are turned over: make a new mesh of the rebuilt part')
         n = len(cells)
         g = self.G.reshape(n, 4, 30)
-        T = np.einsum('eqm,eqn->emn', g*self.w[..., None], g, optimize=True).reshape(n, 10, 3, 10, 3)
-        K = self.la*T + self.mu*T.transpose(0, 1, 4, 3, 2)
-        tr = self.mu*np.einsum('eakbk->eab', T)
-        for i in range(3):
-            K[:, :, i, :, i] += tr
-        self.near, self.k = near.near or near if near else None, K.reshape(n, 30, 30)
+        T = np.einsum('eqm,eqn->emn', g*self.w[..., None], g, optimize=True).reshape(n, 10, 3, 10, 3).transpose(0, 1, 3, 2, 4).copy()
+        self.k = self.la*T + self.mu*T.swapaxes(3, 4)
+        self.k += self.mu*(T[..., 0, 0] + T[..., 1, 1] + T[..., 2, 2])[..., None, None]*np.eye(3)
+        self.near = near.near or near if near else None
         if near:
             self.pattern = near.pattern
         else:                                                     # pairs of nodes with a common element, row by row, and the place of each block in this list
             pairs, place = np.unique(cells[:, :, None].astype(np.int64)*len(X) + cells[:, None, :], return_inverse=True)
             self.pattern = pairs % len(X), np.searchsorted(pairs, np.arange(len(X) + 1)*len(X)), place.ravel()
         column, start, place = self.pattern
-        K = K.transpose(0, 1, 3, 2, 4).reshape(-1, 9)
-        blocks = np.stack([np.bincount(place, K[:, i], len(column)) for i in range(9)], 1).reshape(-1, 3, 3)
+        blocks = np.stack([np.bincount(place, k, len(column)) for k in self.k.reshape(-1, 9).T], 1).reshape(-1, 3, 3)
         self.K = bsr_matrix((blocks, column, start), (X.size, X.size))
         self._inverse = None
+
+    def supported(self, fixed, near=None):
+        """The same solid with other supports."""
+        S = copy(self)
+        S.fixed, S.near, S._inverse = np.asarray(fixed, bool), near.near or near if near else None, None
+        return S
 
     def solve(self, F):
         """Displacements (n_nodes, 3) under the nodal forces F, by conjugate gradients; the factors are kept for further loads."""
