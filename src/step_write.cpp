@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <deque>
 #include <pybind11/stl.h>
+#include "build.hpp"
 #include "exchange.hpp"
 #include "io.hpp"
 #include "text.hpp"
@@ -97,7 +98,7 @@ struct StepPart {                                            // faces of one sha
     const Spot p = inner_point(m, f); V3 z; Surf<double> S = surface_out(m, f); if (S.type == ST::Sphere) ball_frame(S, f); const int g = s.surface(S, p.x, p.n, z); std::string B; int k = 0;
     for (auto &loop : m.F[f].loops) { std::string l = "EDGE_LOOP('',"; const int n = (int)loop.size(); StepText::seq(l, n, [&](int i) { const HE h = loop[sign > 0 ? i : n - 1 - i]; std::string o = "ORIENTED_EDGE('',*,*,"; s.ref(o, E(h.e)); o += h.rev == (sign > 0) ? ",.F.)" : ",.T.)"; s.ref(l, s.add(std::move(o))); }); l += ')';
       std::string b = k ? "FACE_BOUND(''," : "FACE_OUTER_BOUND('',"; s.ref(b, s.add(std::move(l))); b += ",.T.)"; if (k++) B += ','; s.ref(B, s.add(std::move(b))); }
-    std::string name; for (auto &t : m.F[f].tags) if (!dressing(t)) { if (!name.empty()) name += ','; name += t; }
+    std::string name; for (auto &t : shown(m.F[f].tags)) if (!dressing(t)) { if (!name.empty()) name += ','; name += t; }
     std::string t = "ADVANCED_FACE('" + step_string(name) + "',(" + B + "),"; s.ref(t, g); t += dot(p.n * double(sign), z) > 0 ? ",.T.)" : ",.F.)"; return s.add(std::move(t)); }
 };
 }  // namespace

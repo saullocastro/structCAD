@@ -175,7 +175,8 @@ Supports and loads
 ------------------
 
 Tags lead from the geometry to the nodes. Give a tag to a tool before a Boolean, or to the faces that a rule selects; both stay with the shape in later operations and in a rebuild.
-``nodes_of`` gives the nodes of a face, :func:`structcad.structural.nodal_loads` the forces at the nodes, and an exported file has a set of nodes for every tag:
+``nodes_of`` gives the nodes of a face, :func:`structcad.structural.nodal_loads` the forces at the nodes, and an exported file has a set of nodes for every tag that was given
+(:doc:`07_import_export` says which names are left out):
 
 .. code-block:: python
 

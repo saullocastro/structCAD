@@ -3,6 +3,7 @@
 #include <variant>
 #include <pybind11/numpy.h>
 #include <pybind11/stl.h>
+#include "build.hpp"
 #include "exchange.hpp"
 #include "io.hpp"
 #include "text.hpp"
@@ -131,7 +132,7 @@ struct Part {                                                // curves and solid
     std::vector<int> out; for (auto &sh : b.shells) { Fields q{(long long)sh.size()};
       for (auto &u : sh) { const Spot at = inner_point(m, u.f); V3 n; Fields face{(long long)surface(u.f, at, n)}; const bool plus = u.sign > 0, same = dot(n, at.n * double(u.sign)) > 0; const auto &L = m.F[u.f].loops; face.push_back((long long)L.size()); face.push_back(1LL);      // same: the entity's normal is the outward one
         for (auto &l : L) { Fields r{(long long)l.size()}; for (size_t i = 0; i < l.size(); i++) { const HE h = l[plus == same ? i : l.size() - 1 - i]; for (long long k : {0LL, le, ne[h.e], (long long)((!h.rev == (plus == same)) != curves[h.e].second), 0LL}) r.push_back(k); } face.push_back((long long)s.add(508, std::move(r), IgesText::use(st, 1))); }
-        More q1 = label(m.F[u.f].tags); q1.form = 1; q1.status = st; q.push_back((long long)s.add(510, std::move(face), q1)); q.push_back((long long)same); }
+        More q1 = label(shown(m.F[u.f].tags)); q1.form = 1; q1.status = st; q.push_back((long long)s.add(510, std::move(face), q1)); q.push_back((long long)same); }
       out.push_back(s.add(514, std::move(q), IgesText::use(st, 1))); }
     f = {(long long)out[0], 1LL, (long long)out.size() - 1}; for (size_t i = 1; i < out.size(); i++) f.push_back((long long)out[i]), f.push_back(1LL); return s.add(186, std::move(f)); }
 };

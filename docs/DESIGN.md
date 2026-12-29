@@ -1275,3 +1275,10 @@ It is worked out only where something was taken for the same, so other cuts cost
 - *Which side of the chain of an offset is inside* is read off at the places farthest out in eight directions. These were points of the polygons that stand for the curves. The polygon of an ellipse with the half axis 1640 is farther off the curve than a distance of 0.25, so the wire itself
   seemed to be outside of its parallel. Now the extremes are found on the curves. The chords to the points before and after the place decide the turn; tangents do not, as they have no reliable direction beside a cusp.
 - *Direction of an offset.* The algorithm wants the wire to run counterclockwise, or the offset on the right, and turns it round if needed. The result is turned back.
+
+## Names that no user gave (`tags.cpp`, `io.py`)
+
+`side`, `start` and `end` come from the operation, and a model with many extrusions got sets of these names through all parts. The tag itself cannot say who gave it, and a mark for the whole model would mix the parts again as soon as
+one of them is tagged. So `add_tag` puts a second entry beside the name, the name after the character 1, if the user or a file gives it. It is copied with the tags, so Booleans, copies and rebuilds need nothing of their own; `unify` keeps
+faces apart that differ in it, as for every tag of the user. `shown` takes it out of what Python gets, and `automatic` lists the names without it, which `mesh_sets` and the files leave out.
+The writers of STEP and IGES use `shown` as well, so the mark is in no file, and the names that a file has count as given (`import.cpp`).

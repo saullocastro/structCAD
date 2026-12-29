@@ -721,22 +721,34 @@ def _used(mesh, cells=None):
     return u, r
 
 
-def _tag_sets(mesh):
+def _every_tag(sets):
+    """Whether the names that extrusions, revolutions, sweeps and lofts give to their faces make sets too."""
+    if sets not in ("given", "all"):
+        raise ValueError(f'sets must be "given" or "all", not {sets!r}')
+    return sets == "all"
+
+
+def _set_tags(e, every=False):
+    """The tags of a face or an edge that make sets."""
+    return list(e.tags) if every else [t for t in e.tags if t not in e._i["automatic"]]
+
+
+def _tag_sets(mesh, every=False):
     T = {}
     for f in mesh.shape.faces:
-        for t in _names(f.tags):                            # colours and layers are no node sets
+        for t in _names(_set_tags(f, every)):               # colours and layers are no node sets
             T.setdefault(t, []).append(f)
     for e in mesh.shape.edges:
-        for t in _names(e.tags):
+        for t in _names(_set_tags(e, every)):
             T.setdefault(t, []).append(e)
     return T
 
 
-def _node_sets(mesh):
+def _node_sets(mesh, every=False):
     """Indices of the nodes of every tag of the meshed entities, or of the sets of a mesh without a shape."""
     if mesh._sets is not None:
         return {t: s["nodes"] for t, s in mesh._sets.items()}
-    return {t: np.unique(np.concatenate([mesh.nodes_of(e) for e in ent])) for t, ent in _tag_sets(mesh).items()}
+    return {t: np.unique(np.concatenate([mesh.nodes_of(e) for e in ent])) for t, ent in _tag_sets(mesh, every).items()}
 
 
 def _labels(names, own, what):
@@ -782,15 +794,15 @@ def _around(solids):
     return out
 
 
-def _property_sets(mesh):
+def _property_sets(mesh, every=False):
     """The same for Nastran, where the only solid has a name as well."""
-    S, n = _element_sets(mesh)
+    S, n = _element_sets(mesh, every)
     if not S and mesh._sets is None and len(mesh.shape.solids) == 1:
         S = {"part:0": np.arange(n)}
     return S, n
 
 
-def _element_sets(mesh):
+def _element_sets(mesh, every=False):
     """Numbers in the file, from 0, of the elements that belong to every tag of the meshed entities, or to every solid if there are several."""
     from .structural import mesh_sets
     start, n = {}, 0
@@ -800,7 +812,7 @@ def _element_sets(mesh):
     dim = 3 if mesh.solid_cells else 2 if mesh.surface_cells else 1
     if mesh._sets is not None:
         return {k: np.sort(np.concatenate([start[t] + i for t, i in s["elements"].items()])) for k, s in mesh._sets.items() if s["dim"] == dim}, n
-    sets = {k: s for k, s in mesh_sets(mesh).items() if s["dim"] == dim and _names([k])}
+    sets = {k: s for k, s in mesh_sets(mesh, "all" if every else "given").items() if s["dim"] == dim and _names([k])}
     if dim == 3:
         if len(sets) == 1:                                                # one solid: E_<TYPE> says the same
             sets = {}
@@ -809,7 +821,7 @@ def _element_sets(mesh):
         solids = mesh.shape.solids
         around = _around(solids) if len(solids) > 1 else {}
         for i, v in enumerate(solids):                                    # a tag of every face of a solid is a tag of the solid
-            tags = set(_names(set.intersection(*(set(f.tags) for f in v.faces))))
+            tags = set(_names(set.intersection(*(set(_set_tags(f, every)) for f in v.faces))))
             if doubt := tags & around.get(i, set()):
                 _warn(f"sets of elements: solid {i} lies inside of other parts, and the tag{'s' if len(doubt) > 1 else ''} {', '.join(map(repr, sorted(doubt)))} of its faces can be that of the part "
                       f"around it: its elements are left out of this set. 'part:{i}' names them")
@@ -819,21 +831,21 @@ def _element_sets(mesh):
     return {k: np.sort(np.concatenate([start[t] + i for t, i in s["elements"].items()])) for k, s in sets.items()}, n
 
 
-def _named_sets(mesh):
+def _named_sets(mesh, every=False):
     """Sets of nodes (indices) and of elements (places in the file, from 0) by tag, and their names for Abaqus."""
-    nodes, elements = _node_sets(mesh), _element_sets(mesh)[0]
+    nodes, elements = _node_sets(mesh, every), _element_sets(mesh, every)[0]
     return nodes, elements, _labels(nodes, {"NALL"}, "nodes"), _labels(elements, {f"E_{t.upper()}" for t in mesh.cells}, "elements of a type")
 
 
-def _group_names(mesh):
+def _group_names(mesh, every=False):
     """Names of the physical groups of Gmsh in their order, with their dimensions."""
-    tags = {t: s["dim"] for t, s in mesh._sets.items() if s["dim"]} if mesh._sets is not None else {t: 2 if hasattr(e[0], "normal") else 1 for t, e in _tag_sets(mesh).items()}
+    tags = {t: s["dim"] for t, s in mesh._sets.items() if s["dim"]} if mesh._sets is not None else {t: 2 if hasattr(e[0], "normal") else 1 for t, e in _tag_sets(mesh, every).items()}
     if bad := [t for t in tags if '"' in t or not t.isprintable()]:
         raise ValueError(f"the tag {bad[0]!r} cannot be the name of a physical group in Gmsh, which ends at a quotation mark or a line break: the file was not written")
     return tags
 
 
-def _groups(mesh, tags):
+def _groups(mesh, tags, every=False):
     """What goes into a file of Gmsh, in its order: (type, first row, end) in the arrays of elements, and the numbers of the physical group and of the entity."""
     ids = {t: i + 1 for i, t in enumerate(tags)}
     if mesh._sets is not None:                                              # an element has the first set that contains it
@@ -848,14 +860,14 @@ def _groups(mesh, tags):
         return
     dim = 3 if mesh._v else 2 if (mesh._t or mesh._q) else 1
     for e in mesh.shape.faces if dim >= 2 else mesh.shape.edges:
-        names = _names(e.tags)
+        names = _names(_set_tags(e, every))
         for t, a, b in mesh._places[min(dim, 2) - 1].get(e.index, ()):
             yield t, a, b, ids[names[0]] if names else 0, e.index + 1
     if dim == 3:
         yield from ((t, 0, len(c), 0, 1) for t, c in mesh.solid_cells.items())
 
 
-def numbering(mesh, format=".inp"):
+def numbering(mesh, format=".inp", sets="given"):
     """Numbers and names that a mesh file gives to nodes, elements and sets.
 
     For programs that add to such a file, for example loads, sections or ties, or that read results.
@@ -868,6 +880,8 @@ def numbering(mesh, format=".inp"):
         Mesh.
     format : {".inp", ".bdf", ".nas", ".vtk", ".msh"}, optional
         Kind of file, Abaqus by default.
+    sets : {"given", "all"}, optional
+        As in :func:`write_inp` and :func:`write_msh`: ``"all"`` for the file that was written with it.
 
     Returns
     -------
@@ -918,13 +932,14 @@ def numbering(mesh, format=".inp"):
     r = _used(mesh, _every(mesh) if format == ".msh" else None)[1]
     nodes, elements, n = np.where(r < 0, -1, r + first), {}, first
     written = lambda x: (lambda q: q[q >= 0])(nodes[x])
+    all_tags = _every_tag(sets)
     out = dict(nodes=nodes, elements=elements, node_sets={}, element_sets={}, node_set_names={}, element_set_names={})
     if format == ".msh":
-        tags = _group_names(mesh)
+        tags = _group_names(mesh, all_tags)
         every = _every(mesh)
         elements.update({t: np.zeros(len(c), int) for t, c in every.items()})
         groups = {}
-        for t, a, b, group, _ in _groups(mesh, tags):
+        for t, a, b, group, _ in _groups(mesh, tags, all_tags):
             elements[t][a:b] = np.arange(n, n + b - a)
             groups.setdefault(group, []).append(elements[t][a:b])
             n += b - a
@@ -935,12 +950,12 @@ def numbering(mesh, format=".inp"):
         elements[t] = np.arange(n, n + len(c))
         n += len(c)
     if format == ".inp":
-        nset, eset, a, b = _named_sets(mesh)
+        nset, eset, a, b = _named_sets(mesh, all_tags)
         out["node_sets"] = {"NALL": np.sort(written(slice(None))), **{t: q for t, x in nset.items() if len(q := written(x))}}
         out["element_sets"] = {**{f"E_{t.upper()}": q.copy() for t, q in elements.items()}, **{t: q + 1 for t, q in sorted(eset.items())}}
         out["node_set_names"], out["element_set_names"] = {t: a.get(t, t) for t in out["node_sets"]}, {t: b.get(t, t) for t in out["element_sets"]}
     elif format != ".vtk":
-        out["element_sets"] = {t: q + 1 for t, q in _property_sets(mesh)[0].items()}
+        out["element_sets"] = {t: q + 1 for t, q in _property_sets(mesh, all_tags)[0].items()}
         out["element_set_names"] = {t: t for t in out["element_sets"]}
     return out
 
@@ -962,8 +977,9 @@ def write_inp(mesh, path, types=None, sets=True):
     types : dict, optional
         Element names that replace the default ones, e.g. ``{"quad4": "S4"}``. The defaults are B31, B32, S3, STRI65, S4R, S8R,
         S9R5, C3D4, C3D10, C3D8R, C3D20R, C3D6, C3D15 and C3D5; Abaqus has no pyramid with 13 nodes, so these are refused.
-    sets : bool, optional
-        If False, no sets of tags and solids are written. True by default.
+    sets : bool or {"given", "all"}, optional
+        True, the default, or ``"given"`` writes the sets of the tags that were given by the user or by an imported file. ``"all"`` writes also those of the names ``"side"``, ``"start"`` and ``"end"`` that
+        extrusions, revolutions, sweeps and lofts give to their faces; one such set can go through many parts. False writes no sets of tags and solids.
 
     Raises
     ------
@@ -983,7 +999,7 @@ def write_inp(mesh, path, types=None, sets=True):
     ab = {**_ABQ, **(types or {})}
     _known("Abaqus", mesh, ab)
     u, r = _used(mesh)
-    nodes, elements, node_name, element_name = _named_sets(mesh) if sets else ({},) * 4
+    nodes, elements, node_name, element_name = _named_sets(mesh, sets is not True and _every_tag(sets)) if sets else ({},) * 4
     with open(path, "w") as f:
         f.write("*HEADING\nstructCAD\n*NODE, NSET=NALL\n")
         f.writelines("%d, %.12g, %.12g, %.12g\n" % (i + 1, *mesh.nodes[n]) for i, n in enumerate(u))
@@ -1056,7 +1072,7 @@ def write_bdf(mesh, path, pid=1):
     u, r = _used(mesh)
     own = None
     if isinstance(pid, dict):
-        S, n = _property_sets(mesh)
+        S, n = _property_sets(mesh, True)                                  # a name in pid is asked for
         own = np.zeros(n, int)
         for t, q in reversed(pid.items()):
             if t not in S:
@@ -1129,7 +1145,7 @@ def write_vtk(mesh, path, point_data=None):
                 np.savetxt(f, v, fmt="%.12g")
 
 
-def write_msh(mesh, path):
+def write_msh(mesh, path, sets="given"):
     """Write a mesh in the format 2.2 of Gmsh, as text.
 
     Parameters
@@ -1138,6 +1154,8 @@ def write_msh(mesh, path):
         Mesh. The elements of the faces are written also for solids.
     path : str or path-like
         File.
+    sets : {"given", "all"}, optional
+        Which tags are physical groups. ``"all"`` includes the names ``"side"``, ``"start"`` and ``"end"`` that the operation gave to a face and not the user, see :func:`write_inp`.
 
     Raises
     ------
@@ -1155,10 +1173,10 @@ def write_msh(mesh, path):
     """
     every = _every(mesh)
     u, r = _used(mesh, every)
-    tags = _group_names(mesh)
+    tags = _group_names(mesh, every_tag := _every_tag(sets))
     ids = {t: i + 1 for i, t in enumerate(tags)}
     rows = []
-    for t, a, b, phys, ent in _groups(mesh, tags):
+    for t, a, b, phys, ent in _groups(mesh, tags, every_tag):
         for row in (r[every[t][a:b]] + 1)[:, _GPERM.get(t, slice(None))]:
             rows.append(f"{_GMSH[t]} 2 {phys} {ent} " + " ".join(map(str, row)))
     with open(path, "w") as f:

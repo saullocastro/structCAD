@@ -42,7 +42,9 @@ Body mk_extrude_to(Model &m, const Body &b, const E3 &d, int surf);             
 Body mk_transform(Model &m, const Body &b, const Xform &x);
 Body mk_sphere(Model &m, const E3 &c, const E3 &ex, const E3 &ey, const Expr &r);
 Body opened(Model &m, const Body &b); std::map<int, double> edge_angles(Model &m, const Body &b, std::vector<int> only = {}); std::map<int, int> edge_sides(Model &m, const Body &b);
-void add_tag(std::vector<std::string> &t, const std::string &name);              // before the names of the parts of a prism, if it is not there yet
+void add_tag(std::vector<std::string> &t, const std::string &name, bool user = true);              // before the names of the parts of a prism, if it is not there yet
+constexpr char GIVEN = 1;      // first character of the entry which says that a name like "side" was given by the user
+std::vector<std::string> shown(const std::vector<std::string> &t), automatic(const std::vector<std::string> &t);      // the tags without these entries; the names of parts that no user gave
 double shell_volume(Model &m, const std::vector<FaceUse> &shell);             // by quadrature on the exact faces
 int shell_outward(Model &m, const std::vector<FaceUse> &shell);               // 1 or -1 by crossings of a line with the exact faces, 0 if undecided: faster
 Body mk_solid(Model &m, const std::vector<int> &faces, const std::vector<int> &caps = {}, const FaceUse *known = nullptr);                                          // sew oriented shells into solids

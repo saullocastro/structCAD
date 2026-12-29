@@ -69,7 +69,7 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
   Parts that are not thin are reported with their place. Not: mixed models of solids and shells, links and strips on steep slanted steps (use offsets); about 1 % of random panels is refused
 - flat stiffened panels (blade, T, I, Z, hat) as solid, shell or beam model; ribs, spars and stringers in a wing as sheets. Not: curved panels, solid ribs and spars, cut-outs for the stringers
 - nodal loads for all element types, material axes, sets and masses of parts
-- node sets from tags; Abaqus, Nastran, Gmsh and VTK output
+- node sets from tags that the user or a file gave, with `sets="all"` also from the names that extrusions, revolutions, sweeps and lofts give to their faces; Abaqus, Nastran, Gmsh and VTK output
 
 ## Meshing limits
 - hexahedra and wedges need a sweepable solid (one target face; one or several source faces; stacks; upright sheets with four edges inside); `"wedge"` fills the

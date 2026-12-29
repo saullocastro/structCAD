@@ -2,8 +2,15 @@
 #include "build.hpp"
 namespace sc {
 // The names that an extrusion, a revolution, a sweep or a loft gives to its faces come last: the first tag is the one of the user.
-void add_tag(std::vector<std::string> &t, const std::string &name) {
-  if (std::find(t.begin(), t.end(), name) != t.end()) return; auto part = [](const std::string &s) { return s == "side" || s == "start" || s == "end"; }; t.insert(part(name) ? t.end() : std::find_if(t.begin(), t.end(), part), name); }
+// If the user or a file gives one of these names, a second entry says so: the name after the character 1. It goes wherever the tag goes, and `shown` leaves it out of what Python sees. Sets of meshes need the difference.
+static bool part_name(const std::string &s) { return s == "side" || s == "start" || s == "end"; }
+void add_tag(std::vector<std::string> &t, const std::string &name, bool user) {
+  auto has = [&](const std::string &s) { return std::find(t.begin(), t.end(), s) != t.end(); }; auto own = [](const std::string &s) { return part_name(s) || s[0] == GIVEN; };
+  if (!name.empty() && name[0] == GIVEN) { if (!has(name)) t.push_back(name); return; }
+  if (!has(name)) t.insert(part_name(name) ? std::find_if(t.begin(), t.end(), [](const std::string &s) { return s[0] == GIVEN; }) : std::find_if(t.begin(), t.end(), own), name);
+  if (user && part_name(name) && !has(GIVEN + name)) t.push_back(GIVEN + name); }
+std::vector<std::string> shown(const std::vector<std::string> &t) { std::vector<std::string> r; for (auto &s : t) if (s[0] != GIVEN) r.push_back(s); return r; }
+std::vector<std::string> automatic(const std::vector<std::string> &t) { std::vector<std::string> r; for (auto &s : t) if (part_name(s) && std::find(t.begin(), t.end(), GIVEN + s) == t.end()) r.push_back(s); return r; }
 Body tagged(Model &m, const Body &b, const std::string &name, const std::vector<int> *only) {
   Body r = b; std::map<int, int> done; auto add = [&](std::vector<std::string> &t) { add_tag(t, name); };
   auto face = [&](int f) { if (only && std::find(only->begin(), only->end(), f) == only->end()) return f; auto it = done.find(f); if (it != done.end()) return it->second; Face q = m.F[f]; add(q.tags); m.F.push_back(q); return done[f] = (int)m.F.size() - 1; };
