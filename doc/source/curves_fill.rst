@@ -132,6 +132,8 @@ Offsets of planar wires
     corners. Right: an open wire has a side to the right and one to the left; tight bends lose the parts that
     come too close.
 
+A parallel wire runs in the direction of its original, on whichever side it lies, so stations on both count from the same end. Its first edge need not be the parallel of the first edge of a closed original.
+
 Moving every edge by :math:`d` along its normal and closing the gaps at corners by arcs gives a closed chain. It contains the parallel wire, but also
 parts that are too close to other edges. The *winding number* of a point is the number of turns that the chain makes around it. The result is the border between the
 places where it is one and those where it is zero. As it changes by one where the chain crosses itself, counting along the chain is

@@ -19,6 +19,7 @@ void bind_curves(py::module_ &m) {
   m.def("corners", [](Model &M, const Body &w, const std::vector<int> &v, py::object a, py::object b, bool chamfer) { return mk_corners(M, w, v, ex(a), ex(b), chamfer); });
   // what to do at the ends of a wire: None, a length, or a wire to stop at
   struct Ends { Expr l[2]; Body w[2]; const Expr *pl[2] = {nullptr, nullptr}; const Body *pw[2] = {nullptr, nullptr}; Ends(py::object a, py::object b) { int k = 0; for (auto &o : {a, b}) { if (py::isinstance<Body>(o)) w[k] = o.cast<Body>(), pw[k] = &w[k]; else if (!o.is_none()) l[k] = ex(o), pl[k] = &l[k]; k++; } } };
+  m.def("part_of_wire", [](Model &M, const Body &w, py::object a, py::object b) { return mk_part(M, w, ex(a), ex(b)); });
   m.def("trim", [](Model &M, const Body &w, py::object a, py::object b) { Ends e(a, b); return mk_trim(M, w, e.pl[0], e.pl[1], e.pw[0], e.pw[1]); });
   m.def("extend", [](Model &M, const Body &w, py::object a, py::object b, bool natural) { Ends e(a, b); return mk_extend(M, w, e.pl[0], e.pl[1], e.pw[0], e.pw[1], natural); });
 }

@@ -1251,3 +1251,13 @@ It is worked out only where something was taken for the same, so other cuts cost
 - *Copies* (`copies`). One pass over the frames with `mk_transform`; no Python object per copy and no growing copy of the list of bodies, as `collect` has. The first copy of a row without names is the shape itself.
 - *Sides* (`orient`). The sign of n . v is looked at in all points of a triangulation, on plane faces its corners, where a linear function has its extremes. For whole sheets the integral over the triangles decides: for a direction it depends on the boundary only, so
   it is zero to rounding for a tube seen from the side.
+
+## Calls for packages on top (`mesh.py`, `io.py`, `elements.py`, `planar.cpp`)
+- *Rows.* `FEMesh._places` counts once, face by face, where the elements of every entity are in the arrays; `rows_of`, the Gmsh writer and `numbering` use it. The writer of `.inp` and `numbering` take the names and sets from one function (`_named_sets`), so they cannot differ;
+  the tests read the written files with a reader of their own.
+- *Meshes without a shape.* `ArrayMesh` is an `FEMesh` whose links to the kernel (`_m`, `_t`, `_q`, `_e`, `_v`, `shape`, `model`) are properties that raise. So no function can give a silent wrong answer: whatever needs the shape is refused, with the name of the
+  function that the user called, which is the outermost frame inside of the package. `_sets` is None for all other meshes.
+- *Part of a wire* (`Plane2::part`). `parting` decides whether a place stays in a joint for other parameters. If so, the vertex of the joint is taken; if not, the place is refused with the parameter.
+- *Which side of the chain of an offset is inside* is read off at the places farthest out in eight directions. These were points of the polygons that stand for the curves. The polygon of an ellipse with the half axis 1640 is farther off the curve than a distance of 0.25, so the wire itself
+  seemed to be outside of its parallel. Now the extremes are found on the curves. The chords to the points before and after the place decide the turn; tangents do not, as they have no reliable direction beside a cusp.
+- *Direction of an offset.* The algorithm wants the wire to run counterclockwise, or the offset on the right, and turns it round if needed. The result is turned back.

@@ -1409,7 +1409,7 @@ class Shape:
         - if it has a tag, or if the faces have different tags or colours. The names of the sides of primitives and extrusions (``"xmin"`` to ``"zmax"``, ``"start"``, ``"end"``, ``"side"``) do not count here;
         - if the surfaces are the same only at the current values of the parameters: this is tested as in :meth:`unify`;
         - if the merged face of a cylinder or cone would go round by more than half a turn: a whole cylinder has two faces;
-        - between sheets, where it is the joint of two panels.
+        - between sheets, where it is the joint of two panels, also of two in one plane; :meth:`unify` merges them.
 
         *Check.* Where entities a little apart were identified, the volumes of :math:`A \cap B`, :math:`A \setminus B` and, for a union, the result have to add up to
         those of the operands within this error, and 40 points of the space have to be on the right side. If this check or the operation fails, it is repeated
@@ -1675,7 +1675,7 @@ class Shape:
         Returns
         -------
         Shape
-            Wire. It can consist of several parts, ``info["loops"]`` tells how many and `loops` gives them.
+            Wire in the direction of the original, on both sides of it. It can consist of several parts, ``info["loops"]`` tells how many and `loops` gives them.
 
         Raises
         ------
@@ -1834,6 +1834,58 @@ class Shape:
         [0.0, 1.0, 0.0]
         """
         return self.model._new("_ends", self, start, end, None)
+
+    def between(self, start=None, end=None):
+        """The part of a wire between two places.
+
+        See :doc:`/stations`.
+
+        Parameters
+        ----------
+        start, end : Station, float, Expr or tuple, optional
+            Where the part begins and ends: a station of :meth:`stations`, a length from the start of the wire, or a point ``(x, y, z)`` on it. Default: the ends of an open wire.
+            On a closed wire both are needed, and an end that is not after the start is reached through the first point of the wire.
+
+        Returns
+        -------
+        Shape
+            Open wire from `start` to `end`, in the direction of this one. Whole edges in between are those of this wire, so meshes of both have common nodes there; divided edges keep their tags.
+
+        Raises
+        ------
+        ValueError
+            If a place is not on the wire (the message has its distance), the end does not lie after the start, or a place lies in a joint of the wire only for the present values of the parameters.
+
+        See Also
+        --------
+        stations : Places, and the direction of a wire.
+        trim : Lengths to take off, or another wire as the end.
+        extend
+
+        Notes
+        -----
+        The lengths are arc lengths, and the wire may be a curve in space. A place inside of an edge divides it, and its vertex follows the parameters exactly, as a station does. A place in a joint
+        divides nothing: the part ends with the edge. This is only possible if the place stays in the joint for all parameters, as the first point of an edge or a fraction of
+        the length of equal edges does; otherwise a small change would divide one of the two edges, and there would be no derivative.
+
+        Examples
+        --------
+        One side of a frame, and a quarter of a circle across its first point:
+
+        >>> import structcad as sc
+        >>> m = sc.Model(a=4.0, r=2.0)
+        >>> w = m.polyline([(0, 0, 0), (m["a"], 0, 0), (m["a"], 3, 0), (0, 3, 0)])
+        >>> round(w.between(m["a"], (m["a"], 3, 0)).length, 9), len(w.between(1.0, 5.0).edges)
+        (3.0, 2)
+        >>> ring = m.circle(m["r"])
+        >>> s = ring.stations(8)
+        >>> q = ring.between(s[7], s[1])
+        >>> print(round(q.length, 9), q.measure()["d_measure"].round(9))
+        3.141592654 [0.         1.57079633]
+        """
+        if self._b.free_edges and start is None and end is None:
+            raise ValueError("between(): give a start, an end or both")
+        return self.model._new("_between", self, *(tuple(q) if q is not None and hasattr(q, "__len__") else q for q in (start, end)))
 
     def extend(self, start=None, end=None, natural=False):
         """Lengthen an open wire at its ends.
@@ -2943,9 +2995,53 @@ class Shape:
         Notes
         -----
         With the unit normal :math:`n` every point moves to :math:`x - 2\,((x - o) \cdot n)\,n`. This turns the faces round; their direction is corrected, so that
-        the volume of a mirrored solid is positive.
+        the volume of a mirrored solid is positive. The normals of a mirrored sheet stay turned: they are not the images of the normals of the original but opposite to them, see :meth:`flip`.
         """
         return self.model._new("_mirror", self, tuple(normal), tuple(origin))
+
+    def flip(self, faces=None):
+        """Turn the normals of sheets to the other side.
+
+        See :doc:`/stations`.
+
+        Parameters
+        ----------
+        faces : list of Face, str or callable, optional
+            Faces to turn: a list, a tag, or a rule ``face -> bool``, as in :meth:`sheet`. Default: all.
+
+        Returns
+        -------
+        Shape
+            The same sheets with the same edges and tags. The normals of the chosen faces are opposite, and the nodes of their elements run around the other way.
+
+        Raises
+        ------
+        ValueError
+            If the shape has solids, whose normals always point outwards, if it has no faces, or if no face is selected.
+
+        See Also
+        --------
+        orient : Normals towards a direction, a point or an axis.
+        mirror : Turns the normals of sheets as well.
+        thicken : Has a side that the normals decide.
+        structcad.mesh.FEMesh.normals_at
+
+        Notes
+        -----
+        The chart :math:`S(u, v)` is replaced by one that runs the other way, on the same surface, so nothing is approximated and all derivatives stay the same. Faces that were joined still are.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> s = sc.Model().rect(2, 1)
+        >>> s.faces[0].normal[2], s.flip().faces[0].normal[2]
+        (1.0, -1.0)
+        """
+        if self._b.n_solids:
+            raise ValueError(f"flip(): the shape has {self._b.n_solids} solid{'s' * (self._b.n_solids > 1)}, whose normals always point outwards: a sheet is needed, for example shape.sheet(tag)")
+        if not self._b.free_faces:
+            raise ValueError("flip(): the shape has no faces")
+        return self.model._new("_flip", self, faces)
 
     def scale(self, factor, origin=(0, 0, 0)):
         r"""Scale the shape about a point.
@@ -5805,11 +5901,12 @@ class Model:
 
         See Also
         --------
+        carry : Repeat expressions and shapes in the new model.
         Shape.rebuild : Repeat a construction in such a model.
 
         Notes
         -----
-        Expressions of this model cannot be used in the new one directly; :meth:`Shape.rebuild` copies those that a shape needs.
+        Expressions of this model cannot be used in the new one directly: :meth:`carry` repeats them there, and shapes too. :meth:`Shape.rebuild` does this for one shape.
 
         Examples
         --------
@@ -5869,6 +5966,58 @@ class Model:
             done.append(s)
         catch_up(float("inf"))
         return self._cache[id(shape)]
+
+    def carry(self, x):
+        """Repeat expressions or shapes of the original model in a model made by :meth:`at`.
+
+        See :doc:`/guide/02_parameters`.
+
+        Parameters
+        ----------
+        x : Expr, Shape, Station, Stations, or a tuple, list or dict of them
+            Of the model on which :meth:`at` was called. Numbers, texts and None stay as they are; a rule, such as ``lambda e: ...``, sees the new values of the parameters.
+
+        Returns
+        -------
+        Expr, Shape, Station, Stations, tuple, list or dict
+            The same for this model, with the values of its parameters.
+
+        Raises
+        ------
+        ValueError
+            If this model was not made by :meth:`at`, if `x` belongs to a third model, or for a shape without a recipe and for single faces, edges and vertices, which cannot be repeated.
+
+        See Also
+        --------
+        at
+        Shape.rebuild : One shape in a model of its own.
+
+        Notes
+        -----
+        :meth:`Shape.rebuild` is ``shape.model.at(...).carry(shape)``. With one model for many shapes and expressions, they can be combined afterwards, and what they have in common is made
+        once: a shape that is carried twice, or that is a part of two others, is the same object.
+
+        Examples
+        --------
+        A description with a plate and the distance of its holes, for another width:
+
+        >>> import structcad as sc
+        >>> m = sc.Model(w=4.0)
+        >>> part = {"plate": m.rect(m["w"], 2), "pitch": m["w"] / 4, "n": 3}
+        >>> n = m.at(w=6.0)
+        >>> new = n.carry(part)
+        >>> round(new["plate"].area, 9), new["pitch"].value, new["n"]
+        (12.0, 1.5, 3)
+        >>> hole = n.circle(new["pitch"] / 4)                    # new shapes with them
+        """
+        src = getattr(self, "_src", None)
+        if src is None:
+            raise ValueError("carry(): this model was not made by Model.at(): there is no model from which something could be repeated")
+        try:
+            src._own((x,))
+        except ValueError:
+            raise ValueError("carry(): something belongs to another model than the one on which at() was called") from None
+        return self._tr(x)
 
     def _tr(self, a):
         if isinstance(a, Shape):
@@ -8609,6 +8758,26 @@ class Model:
             raise ValueError("give a length or a wire for at least one end")
         a, b = (q._b if isinstance(q, Shape) else q for q in (a, b))
         return _core.trim(self._m, self._m.opened(s._b), a, b) if natural is None else _core.extend(self._m, s._b, a, b, natural)
+
+    def _between_(self, s, a, b):
+        from .stations import _Root, _Wire
+        def place(q):                                                   # a station of this wire is known by its length, another one by its point
+            if not isinstance(q, Station):
+                return q
+            own = q._root.source
+            return q.distance if isinstance(own, _Wire) and own.shape is s and own.rule is None else tuple(q.point)
+        a, b = place(a), place(b)
+        try:
+            r = _Root(_Wire(s, None), ((0.0, 1.0), a, b, None, None, None, None, None, "after"))
+            if r.track.closed and (a is None or b is None or not _val(r.at[1]) - _val(r.at[0]) < r.L * (1 - 1e-9)):
+                raise ValueError("stations: on a closed wire the start and the end are needed, at two different places")
+            return _core.part_of_wire(self._m, s._b, *r.at)
+        except ValueError as e:
+            raise ValueError("between(): " + str(e).removeprefix("stations: ").replace(". A slice turns the order round: stations[::-1]", "")) from None
+
+    def _flip_(self, s, faces):
+        chosen = {f.index for f in s.faces} if faces is None else set(self._faces(s, faces))
+        return _core.Body.of([_core.turned_face(self._m, f) if f in chosen else f for f in s._b.free_faces], s._b.free_edges, s._b.free_verts)
 
     def _coons_(self, c):
         b, e, _ = _core.coons(self._m, [q._b.free_edges[0] for q in c])

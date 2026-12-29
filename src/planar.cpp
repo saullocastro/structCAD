@@ -20,6 +20,7 @@ struct Plane2 {
   explicit Plane2(Model &m_) : m(m_) {}
   std::string where(const V3 &x) const { char t[96]; std::snprintf(t, sizeof t, "(%.6g, %.6g, %.6g)", x.x, x.y, x.z); return t; }
   double cr(const V3 &a, const V3 &b) const { return dot(cross(a, b), N); }
+  static std::string num(double x) { char t[32]; std::snprintf(t, sizeof t, "%.6g", x); return t; }
   int count() const { return (int)he.size(); }
 
   // with: another wire in the same plane, or null; any: a straight wire needs no particular plane; space: neither does any other wire, only its ends are asked for
@@ -162,12 +163,13 @@ struct Plane2 {
     // number of turns at the places of the chain that are farthest out: 1 on the left if it turns left there, else 0. The places are found on the curves, not among the points of their
     // polygons: with a large radius and a small distance, the polygon of the wire itself reaches farther out here and there than that of the moved edges
     int base = 0; bool known = false;
-    for (int z = 0; z < 8; z++) { const V3 u = e1 * std::cos(z * PI / 4 + 0.1234) + e2 * std::sin(z * PI / 4 + 0.1234), left = cross(N, u); double far = -1e300, at = 0; int on_ = -1; auto offer = [&](int i, double x) { const double v = dot(C[i].at(x), u); if (v > far) far = v, at = x, on_ = i; };
-      for (int i = 0; i < nc; i++) offer(i, 0);
+    for (int z = 0; z < 8; z++) { const V3 u = e1 * std::cos(z * PI / 4 + 0.1234) + e2 * std::sin(z * PI / 4 + 0.1234); double far = -1e300, at = 0; int on_ = -1; V3 before, P, after;      // the farthest place, and the points of the chain before and after it
+      auto offer = [&](int i, double x, const V3 &a, const V3 &b) { const V3 q = C[i].at(x); const double v = dot(q, u); if (v > far) far = v, at = x, on_ = i, before = a, P = q, after = b; };
+      auto last = [&](int i) { return C[(i + nc - 1) % nc].pts.rbegin()[1]; }; auto next = [&](int i) { return C[(i + 1) % nc].pts[1]; };
+      for (int i = 0; i < nc; i++) offer(i, 0, last(i), C[i].pts[1]);
       for (int i = 0; i < nc; i++) { const Pc &c = C[i]; const size_t np = c.pts.size(); for (size_t k = 0; k < np; k++) { const double v = dot(c.pts[k], u); if (v + 2 * c.sag < far || (k && dot(c.pts[k - 1], u) > v) || (k + 1 < np && dot(c.pts[k + 1], u) > v)) continue;
-          double lo = c.ts[k ? k - 1 : 0], hi = c.ts[std::min(k + 1, np - 1)]; if (!(dot(c.d(lo), u) > 0 && dot(c.d(hi), u) < 0)) { offer(i, c.ts[k]); continue; } for (int it = 0; it < 60 && hi - lo > 1e-15; it++) { const double x = 0.5 * (lo + hi); (dot(c.d(x), u) > 0 ? lo : hi) = x; } offer(i, 0.5 * (lo + hi)); } }
-      auto way = [&](int i, double x) { const V3 g = C[i].d(x); const double l = norm(g); return l > 0 ? dot(g, left) / l : 0.0; };      // at a corner both directions together turn left or right
-      const double t = at <= 0 ? way((on_ + nc - 1) % nc, 1) + way(on_, 0) : at >= 1 ? way(on_, 1) + way((on_ + 1) % nc, 0) : way(on_, at); if (std::fabs(t) < 1e-9) continue;
+          const size_t p = k ? k - 1 : 0, q = std::min(k + 1, np - 1); double lo = c.ts[p], hi = c.ts[q]; if (dot(c.d(lo), u) > 0 && dot(c.d(hi), u) < 0) { for (int it = 0; it < 60 && hi - lo > 1e-15; it++) { const double x = 0.5 * (lo + hi); (dot(c.d(x), u) > 0 ? lo : hi) = x; } offer(i, 0.5 * (lo + hi), k ? c.pts[p] : last(i), k + 1 < np ? c.pts[q] : next(i)); } else if (k && k + 1 < np) offer(i, c.ts[k], c.pts[p], c.pts[q]); } }
+      const double t = cr(P - before, after - P); if (std::fabs(t) <= 1e-12 * norm(P - before) * norm(after - P)) continue;      // both chords cannot lead farther out, so the sign is that of the turn, at corners and cusps too
       int here = 0; for (auto &p : part) if (p.p == on_ && at >= p.a) here = p.w; const int b = (t > 0 ? 1 : 0) - here; if (known && b != base) throw std::invalid_argument("the moved edges are too close together to be told apart; change the distance slightly"); base = b; known = true; }
     if (!known) throw std::invalid_argument("the moved edges are too close together to be told apart; change the distance slightly");
     // border between one and zero
@@ -199,6 +201,19 @@ struct Plane2 {
   int between(int i, int v0, int v1) {
     const Edge e = m.E[he[i].e]; double t0, t1; const int k = own(i, t0, t1); const Curve<double> c = m.ev().curve(k); auto par = [&](int v, double old, double other) { if (v < 0) return old; double g = 0.5 * (old + other); return project(c, m.V[v].x, c.type == CT::Ellipse ? &g : nullptr); }; const double a = par(v0, t0, t1), b = par(v1, t1, t0); if (v0 < 0) v0 = he[i].rev ? e.v1 : e.v0; if (v1 < 0) v1 = he[i].rev ? e.v0 : e.v1; const int r = m.add_edge(k, v0, v1, a, b); m.E[r].tags = e.tags; return r; }
 
+  // The part from the length a to the length b; on a closed wire b can lie beyond the first point. A place in a joint takes the vertex that is there and divides no edge.
+  std::vector<int> part(const Expr &a, const Expr &b) {
+    const int ne = count(); arc.clear(); for (auto &h : he) arc.emplace_back(m, h.e, (bool)h.rev, true);      // as exact as the stations are
+    std::vector<Expr> from{Expr(0.0)}; for (int i = 0; i < ne; i++) from.push_back(from[i] + arc[i].length()); const Expr all = from[ne]; const double tol = 1e-9 * all.c;
+    struct Place { int k, v; }; auto place = [&](const Expr &l, bool end) {      // the edge after the place, for the end before it, and the new vertex on it or -1
+      const bool next = l.c > all.c + tol; const Expr x = next ? l - all : l; int i = 0; while (i < ne && x.c > from[i + 1].c - tol) i++;      // the last joint that is not after x is from[i]
+      if (std::fabs(x.c - from[i].c) <= tol) { int p = -1; const Expr one = Expr(1.0) / Expr(all.c); parting(m, {{E3(x * one, Expr(0.0), Expr(0.0)), E3(from[i] * one, Expr(0.0), Expr(0.0))}}, p);
+        if (p >= 0) throw std::invalid_argument("the place at the length " + num(x.c) + ", " + where(val(i < ne ? arc[i].A : arc[ne - 1].B)) + ", lies " + (i % ne || closed ? "in a joint" : "at an end") + " of the wire only for the present value of the parameter '" + m.g.names[p] + "': a small change would divide another edge");
+        return Place{i - (end ? 1 : 0) + (next ? ne : 0), -1}; }
+      return Place{i + (next ? ne : 0), m.add_vertex(arc[i].along(x - from[i], nullptr))}; };
+    const Place A = place(a, false), B = place(b, true); std::vector<int> r;
+    for (int i = A.k; i <= B.k; i++) { const int x = i == A.k ? A.v : -1, y = i == B.k ? B.v : -1; r.push_back(x >= 0 || y >= 0 || (i == A.k && he[i % ne].rev) ? between(i % ne, x, y) : he[i % ne].e); } return r; }      // the first edge gives the direction
+
   // ---- ends of an open wire
   // crossing of edge i (or of its continuation) with another wire, nearest to the end where: 0 start, 1 end
   std::vector<int> cut_ends(const Expr *a, const Expr *b, const Body *wa, const Body *wb) {
@@ -221,6 +236,7 @@ struct Plane2 {
 Body mk_offset_wire(Model &m, const Body &w, const Expr &d, int joint, const E3 *normal, int &loops) { Plane2 p(m); p.read(w, normal); Body b; const auto r = p.offset(d, joint); loops = (int)r.size(); for (auto &l : r) b.edges.insert(b.edges.end(), l.begin(), l.end()); return b; }
 Body mk_corners(Model &m, const Body &w, const std::vector<int> &verts, const Expr &a, const Expr &b, bool chamfer) { Plane2 p(m); p.read(w, nullptr); Body r; r.edges = p.corners(verts, a, b, chamfer); return r; }
 Body mk_trim(Model &m, const Body &w, const Expr *a, const Expr *b, const Body *wa, const Body *wb) { Plane2 p(m); p.read(w, nullptr, wa ? wa : wb, true); Body r; r.edges = p.cut_ends(a, b, wa, wb); return r; }
+Body mk_part(Model &m, const Body &w, const Expr &a, const Expr &b) { Plane2 p(m); p.read(w, nullptr, nullptr, true, true); Body r; r.edges = p.part(a, b); return r; }
 Body mk_extend(Model &m, const Body &w, const Expr *a, const Expr *b, const Body *wa, const Body *wb, bool natural) { Plane2 p(m); p.read(w, nullptr, wa ? wa : wb, true, !wa && !wb); Body r; r.edges = p.extend(a, b, wa, wb, natural); return r; }
 E3 wire_normal(Model &m, const Body &w, const E3 *normal, double &area) { Plane2 p(m); p.read(w, normal); area = p.closed ? p.area() : 0; return p.n; }
 // The loops of a planar face: in its plane, simple, apart from each other, and the holes inside the outline but not inside each other.

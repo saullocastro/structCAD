@@ -2179,7 +2179,13 @@ def _asked(name):
 def _needs_shape(name):
     def get(self):
         raise ValueError(f"{_asked(name)}: this mesh was made by from_arrays() and has no shape, which is needed here")
-    return property(get, doc="Refused: there is no shape.")
+    return property(get, doc="""Refused, as there is no shape.
+
+        Raises
+        ------
+        ValueError
+            Always.
+        """)
 
 
 class ArrayMesh(FEMesh):
@@ -2189,8 +2195,12 @@ class ArrayMesh(FEMesh):
 
     Parameters
     ----------
-    nodes, cells, sets
-        See :func:`from_arrays`.
+    nodes : array_like
+        Coordinates, see :func:`from_arrays`.
+    cells : dict
+        Elements.
+    sets : dict, optional
+        Named sets.
 
     Attributes
     ----------
@@ -2333,11 +2343,33 @@ class ArrayMesh(FEMesh):
         return quality(self._at(X), self.cells)
 
     def field(self, values, dvalues=None):
-        """Refused: a field needs the shape."""
+        """Refused, as a field needs the shape.
+
+        Parameters
+        ----------
+        values, dvalues : array_like
+            See :meth:`FEMesh.field`.
+
+        Raises
+        ------
+        ValueError
+            Always.
+        """
         raise ValueError("field: this mesh was made by from_arrays() and has no shape, which is needed here")
 
     def deformed(self, U, scale=1.0, dU=None, inner=None, steps=1):
-        """Refused: the deformed mesh follows a shape. Move the nodes instead: ``from_arrays(mesh.nodes + U, mesh.cells)``."""
+        """Refused, as a deformed mesh follows a shape. For moved nodes use ``from_arrays(mesh.nodes + U, mesh.cells)``.
+
+        Parameters
+        ----------
+        U, scale, dU, inner, steps : object
+            See :meth:`FEMesh.deformed`.
+
+        Raises
+        ------
+        ValueError
+            Always.
+        """
         raise ValueError("deformed: this mesh was made by from_arrays() and has no shape, which is needed here; for moved nodes use from_arrays(mesh.nodes + U, mesh.cells, sets)")
 
 

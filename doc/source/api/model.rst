@@ -19,10 +19,14 @@ Parameters
     Model.values
     Model.at
 
+    Model.carry
+
 .. automethod:: Model.param
 .. autoproperty:: Model.names
 .. autoproperty:: Model.values
 .. automethod:: Model.at
+
+.. automethod:: Model.carry
 
 Points and curves
 -----------------

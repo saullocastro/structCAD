@@ -8,7 +8,7 @@ import functools
 import numpy as np
 from . import _core
 from .arguments import warn as _warn
-from .elements import _poly, _rule
+from .elements import _poly, _rule, _slope
 from .mesh import FEMesh
 
 __all__ = ["NodalField", "SmoothField", "DeformedMesh", "JigShape", "jig_shape", "measure_gradient"]
