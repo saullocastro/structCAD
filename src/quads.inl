@@ -28,6 +28,9 @@
   // Sweeps over the nodes that still move, or whose neighbours do.
   template <class Place> static void settle_all(Quads &q, std::vector<char> &act, int sweeps, const Place &place) { act.resize(q.X.size(), 1); for (int it = 0; it < sweeps; it++) { bool any = false; for (int v = q.nf; v < (int)q.X.size(); v++) if (act[v] && !q.at[v].empty()) { act[v] = 0; if (settle_quad(q, v, place) < 3e-3) continue; any = true; act[v] = 1; for (int e : q.at[v]) for (int u : q.E[e]) if (u >= 0) act[u] = 1; } if (!any) break; } }
 
+  // The smallest distance of a node from the opposite sides: the time step of an explicit analysis follows from it.
+  static double height(const Quads &q, const T4 &e) { double r = 1e300; const int n = Quads::size(e); for (int k = 0; k < n; k++) { const V3 a = q.X[e[k]], d = q.X[e[(k + 1) % n]] - a; const double l = norm(d); for (int j = 2; j < n; j++) r = std::min(r, norm(cross(d, q.X[e[(k + j) % n]] - a)) / l); } return r; }
+
   // Two triangles are taken to each other: the triangle at the start and the next quadrilateral are five sides, which are divided again so that the triangle lies at the side to walk through.
   // way: 1 does not walk through a neck, a side between two nodes on the borders; 2 takes the triangles from the last one.
   static bool walk_triangles(Quads &q, int way = 0) {
@@ -44,17 +47,17 @@
         if (best < -8) { all = false; break; } q.set(a, bq); q.set(b, bt); }
     } return all; }
 
-  template <class Place> static void clean_quads(Quads &q, const Place &place) {
+  template <class Place> static void clean_quads(Quads &q, const Place &place, bool thorough = false) {
     auto ideal = [&](int v) { return v < q.nf ? q.want[v] : 4; }; auto miss = [&](int v, int n) { if (n < 1 || (v >= q.nf && n < 3)) return 100; const int d = n - ideal(v); return d * d; };
-    std::vector<char> act(q.X.size(), 1);
+    std::vector<char> act(q.X.size(), 1); bool tall = false;      // tall: a change is taken back too if the smallest height around gets less
     // applies a change of the elements, settles the nodes around and takes it back if the shapes get worse
     auto attempt = [&](const std::vector<std::pair<int, T4>> &to, int gone, int into, const V3 *where, double slack, int fresh = -1) {
       std::set<int> nodes; std::vector<std::pair<int, T4>> old; std::set<int> el; for (auto &c : to) { if (q.E[c.first][0] >= 0) for (int k = 0; k < Quads::size(q.E[c.first]); k++) nodes.insert(q.E[c.first][k]); el.insert(c.first); } if (gone >= 0) for (int e : q.at[gone]) el.insert(e); if (fresh >= 0) nodes.insert(fresh); std::set<int> ring = nodes; for (int v : nodes) for (int e : q.at[v]) { el.insert(e); for (int k = 0; k < Quads::size(q.E[e]); k++) ring.insert(q.E[e][k]); }
-      auto worst = [&](double &sum) { double w = 1; sum = 0; std::set<int> z = el; for (int v : ring) for (int e : q.at[v]) z.insert(e); for (int e : z) if (q.E[e][0] >= 0) { const double s = q.shape(q.E[e]); w = std::min(w, s); sum += (1 - s) * (1 - s); } return w; }; double s0, s1; const double w0 = worst(s0);
+      auto worst = [&](double &sum, double &low) { double w = 1; sum = 0; low = 1e300; std::set<int> z = el; for (int v : ring) for (int e : q.at[v]) z.insert(e); for (int e : z) if (q.E[e][0] >= 0) { const double s = q.shape(q.E[e]); w = std::min(w, s); sum += (1 - s) * (1 - s); if (tall) low = std::min(low, height(q, q.E[e])); } return w; }; double s0, s1, l0, l1; const double w0 = worst(s0, l0);
       std::vector<std::pair<int, std::pair<V2, V3>>> pos; std::vector<V3> nrm; for (int v : ring) { pos.push_back({v, {q.P[v], q.X[v]}}); nrm.push_back(q.N[v]); } for (int e : el) old.push_back({e, q.E[e]});
       for (auto &c : to) q.set(c.first, c.second); if (gone >= 0) { const std::vector<int> l = q.at[gone]; for (int e : l) { T4 t = q.E[e]; for (int &v : t) if (v == gone) v = into; q.set(e, t); } if (where) place(into, *where); }
       bool ok = true; for (auto &c : old) { const T4 &t = q.E[c.first]; if (t[0] < 0) continue; const int n = Quads::size(t); for (int i = 0; i < n; i++) for (int j = 0; j < i; j++) ok = ok && t[i] != t[j]; }
-      if (ok) { for (int it = 0; it < 6; it++) for (int v : ring) if (v >= q.nf && !q.at[v].empty()) settle_quad(q, v, place); const double w1 = worst(s1); ok = slack > 0 ? w1 > std::min(w0, 0.2) - 1e-9 || s1 < s0 + slack - 1 : w1 >= std::min(w0, 0.55) && s1 < s0; }
+      if (ok) { for (int it = 0; it < 6; it++) for (int v : ring) if (v >= q.nf && !q.at[v].empty()) settle_quad(q, v, place); const double w1 = worst(s1, l1); ok = slack > 0 ? w1 > std::min(w0, 0.2) - 1e-9 || s1 < s0 + slack - 1 : w1 >= std::min(w0, 0.55) && s1 < s0 && (!tall || (l1 >= l0 * (1 - 1e-9) && s1 < s0 - 1e-3 && w1 >= w0 - 1e-9)); }
       if (ok) { act.resize(q.X.size(), 1); for (int v : ring) act[v] = 1; return true; } for (auto &c : old) q.set(c.first, {-1, -1, -1, -1}); for (auto &c : old) q.set(c.first, c.second); for (size_t i = 0; i < pos.size(); i++) { q.P[pos[i].first] = pos[i].second.first; q.X[pos[i].first] = pos[i].second.second; q.N[pos[i].first] = nrm[i]; } return false; };
     // around the end of a line two elements can meet at two sides, one of them on the line: they are no hexagon then
     auto hexagon = [](const int *r) { return r[1] != r[4] && r[1] != r[5] && r[2] != r[4] && r[2] != r[5]; };
@@ -80,7 +83,10 @@
     int tried = 0; for (size_t e = 0; e < q.E.size() && tried < 3 + 200000 / (int)(q.E.size() + 5000); e++) { if (q.E[e][0] < 0 || q.E[e][3] < 0 || q.shape(q.E[e]) > 0.35) continue; tried++; auto around = [&]() { std::set<int> r; for (int v : q.E[e]) if (v >= 0) for (int g : q.at[v]) r.insert(g); for (int g : std::set<int>(r)) for (int v : q.E[g]) if (v >= 0) for (int u : q.at[v]) r.insert(u); r.insert((int)e); return r; };
       std::set<int> zone = around(); for (int g : std::set<int>(zone)) for (int v : q.E[g]) if (v >= 0) for (int u : q.at[v]) zone.insert(u); auto sum = [&](size_t n0) { double s = 0; for (int g : zone) if (q.E[g][0] >= 0) { const double z = 1 - q.shape(q.E[g]); s += z * z; } for (size_t g = n0; g < q.E.size(); g++) if (q.E[g][0] >= 0) { const double z = 1 - q.shape(q.E[g]); s += z * z; } return s; };
       const size_t n0 = q.E.size(); const double before = sum(n0); double best = before - 1e-3; Quads keep = q, good; bool found = false; for (int c = 0; c < 12; c++) { if (change((int)e, c, 6)) { std::set<int> z = around(); for (size_t g = n0; g < q.E.size(); g++) z.insert((int)g); repair(std::vector<int>(z.begin(), z.end())); const double s = sum(n0); if (s < best) { best = s; good = q; found = true; } q = keep; } } if (found) q = std::move(good); }
-    settle_all(q, act, 12, place); }
+    settle_all(q, act, 12, place);
+    // A change that makes shapes better is tried at every element that is no good square, and kept if the smallest height around does not get less. That takes many attempts. A face whose smallest height is less at the end keeps what it had.
+    if (thorough) { auto least = [&] { double r = 1e300; for (auto &e : q.E) if (e[0] >= 0) r = std::min(r, height(q, e)); return r; }; const double was = least(); const Quads keep = q; tall = true;
+      for (int round = 0; round < 6; round++) { int n = 0; for (int e = 0; e < (int)q.E.size(); e++) { if (q.E[e][0] < 0 || q.E[e][3] < 0 || q.shape(q.E[e]) > 0.9) continue; for (int c = 0; c < 14; c++) if (change(e, c, 0)) { n++; break; } } if (!n) break; } tall = false; settle_all(q, act, 12, place); if (least() < was) q = keep; } }
 
   // T: triangles of the face, with the nb nodes on the borders first; pack: the chart is regular, new points can be placed.
   Quads quad_face(int f, const Tri2 &T, const std::vector<V3> &X, const std::vector<double> &h, int nb, const std::vector<int> &id, const std::map<std::pair<int, int>, int> &seg, double a, double b, bool pack) const {
@@ -130,7 +136,7 @@
     for (auto &s : seg) if (s.second % 2 == 0) q.wall.insert(s.first); const std::vector<T4> paired = q.E; q.link(); walk_triangles(q);
     auto place = [&](int v, const V3 &to) { const V2 c0 = q.P[v]; const V3 x0 = q.X[v]; V2 c1 = c0; for (int it = 0; it < 2; it++) { V3 x, su, sv; S.d1(c1.u / a, c1.v / b, x, su, sv); const V3 r = to - x; const double E = dot(su, su), F = dot(su, sv), H = dot(sv, sv), D = E * H - F * F, r1 = dot(su, r), r2 = dot(sv, r); if (!(D > 0)) return false; c1.u += a * (r1 * H - r2 * F) / D; c1.v += b * (r2 * E - r1 * F) / D; if (S.type == ST::Plane) break; }
       const V3 x1 = S.eval<double>(c1.u / a, c1.v / b); if (!(norm(x1 - to) < 2 * norm(to - x0) + 1e-12)) return false; q.P[v] = c1; q.X[v] = x1; q.N[v] = normal(c1); return true; };
-    clean_quads(q, place);
+    clean_quads(q, place, o.effort > 1);
     // Between the end of a line in the face and a border near it there is room for one element. Triangles that walk through such a neck can leave elements whose nodes all lie on the line: the cleaning takes
     // an element without area for one that is turned over, and no motion of nodes opens it. Then the triangles walk in other ways, and the best result is used: a triangle or two can stay.
     // `lost`: its nodes lie on one line, or neither diagonal divides it into two triangles with an area.
@@ -140,7 +146,7 @@
     auto mended = [&](const Quads &g, const T4 &e) { const int n = Quads::size(e); int k = 0; double most = -1; for (int i = 0; i < n; i++) if (const double l = norm(g.X[e[i]] - g.X[e[(i + 1) % n]]); l > most) most = l, k = i; for (int i = 0; i < n; i++) if (norm(cross(g.X[e[i]] - g.X[e[k]], g.X[e[(k + 1) % n]] - g.X[e[k]])) > 1e-3 * most * most) return false;
       const int w = g.across((int)(&e - g.E.data()), e[k], e[(k + 1) % n]); return w >= 0 && g.shape(g.E[w]) > 1e-2; };
     auto faults = [&](const Quads &g) { std::array<double, 2> r{0, 0}; double w = 1; for (auto &e : g.E) if (e[0] >= 0) { const double z = g.shape(e); w = std::min(w, z); r[0] += e[3] < 0 ? 1 : z > 1e-2 ? 0 : 2; if (z <= 1e-2 && lost(g, e) && !mended(g, e)) r[0] += 100; } r[1] = -w; return r; };
-    auto r0 = faults(q); if (r0[0] >= 100) { Quads best = q; for (int way = 1; way < 4 && r0[0] > 0; way++) { q.E = paired; q.P = P; q.X = Y; q.N.resize(P.size()); for (size_t i = nb; i < P.size(); i++) q.N[i] = normal(P[i]); q.link(); walk_triangles(q, way); clean_quads(q, place); const auto r = faults(q); if (r < r0) r0 = r, best = q; } q = std::move(best); }
+    auto r0 = faults(q); if (r0[0] >= 100) { Quads best = q; for (int way = 1; way < 4 && r0[0] > 0; way++) { q.E = paired; q.P = P; q.X = Y; q.N.resize(P.size()); for (size_t i = nb; i < P.size(); i++) q.N[i] = normal(P[i]); q.link(); walk_triangles(q, way); clean_quads(q, place, o.effort > 1); const auto r = faults(q); if (r < r0) r0 = r, best = q; } q = std::move(best); }
     return q; }
 
   // ------------------------------------------------------------ numbers of elements on the edges

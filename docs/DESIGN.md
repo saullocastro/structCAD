@@ -98,6 +98,8 @@ volume of each is known.
 ### Sizes from the curvature, quadrilaterals and equal sides (`src/mesh.cpp`)
 * `least(f)` limits the size that follows from the curvature, not the one that the user gives. The limit depends on the area of the face, because a tenth of the size alone
   made slim cones inaccurate. `explain` compares the number of elements with the one that the size alone needs, and counts the neighbours of fine faces with them.
+* **Low elements** (`thorough` in `clean_quads`, `effort=2`). The smoothing looks at shapes only, so small squares cost nothing. Moving nodes to raise the smallest height gave 1 % if no corner got worse, 8 % with
+  corners down to 0.4: the connections hold the heights. So all changes of connections are tried at every element below 0.9, and kept if the shapes get better and the smallest height around does not get less.
 * **Rounding** (`pieces`). With `rounding="nearest"` the sizes along an edge grow by span / n, span being the integral of 1/h. `firm` is the largest ratio of the size h to the one that curvature or a wall needs,
   so n is at least span `firm` (less the usual 0.15): where the curvature decides, `firm` is 1 and the number is that of "up". Numbers that must be equal are made equal afterwards, by the larger one, as before.
 * **Quadrilaterals** (`src/quads.inl`). Before, triangles of twice the size were joined in pairs and all elements halved: every edge had an even number of elements, nothing was aligned, mean scaled Jacobian 0.913 on

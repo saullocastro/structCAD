@@ -291,6 +291,21 @@ face, so elements that ``morph`` has folded over are found too:
     >>> q['inverted']
     0
 
+In explicit dynamics the smallest height of an element sets the time step of the whole model. ``heights()`` lists it for every element:
+
+.. code-block:: python
+
+    >>> web = m.rect(300., 100.)
+    >>> for x in (75., 225.):
+    ...     web = web - m.disk(25., (x, 50., 0.))
+    >>> h = [web.mesh(15., element="quad", angle=a, effort=e).heights()["quad4"].min() for a, e in ((.35, 1), (.7, 1), (.7, 2))]
+    >>> bool(h[0] < h[1] <= h[2] < 15)
+    True
+
+Beside holes it is smaller than ``size`` for two reasons. The first is the curvature: with ``angle=0.35`` the elements on the edge of a hole of the radius :math:`r` are :math:`0.35 r` long, and those beside them hardly
+higher. A larger ``angle`` helps where the exact shape of the hole does not matter. The second are nodes with three or five elements, which every mesh of quadrilaterals around a hole has. ``effort=2`` tries more
+connections there; it takes several times as long. A strip between a hole and an edge that is narrower than ``size`` stays as it is.
+
 .. warning::
 
     For triangles and quadrilaterals in space :math:`\det J` is replaced by the area
