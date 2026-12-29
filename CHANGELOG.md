@@ -4,22 +4,21 @@ The versions follow [semantic versioning](https://semver.org). Before 1.0 a mino
 
 ## Unreleased
 
-The first release: a CAD kernel in C++ with a Python interface, and a mesher for finite elements.
+The first release. structCAD is a CAD kernel in C++ with a Python interface, and a mesher for finite elements, for parts whose dimensions change: by hand, in a study or with an optimiser.
 
-- **Parameters and gradients.** Dimensions can be expressions of design parameters. Measures and all mesh nodes have exact derivatives, forward and adjoint; `morph` moves a mesh, `rebuild` makes the shape again.
-- **Solids.** Primitives, extrusions, revolutions, sweeps, lofts, Booleans, fillets, chamfers, offsets, shells, draft, holes, ribs, removal of features, healing.
-- **Curves and surfaces.** Lines, conics, helices, NURBS, Coons and Gordon surfaces, interpolation and approximation, planar wires with offset and trimming.
-- **Meshes.** Lines, triangles, quadrilaterals, tetrahedra, hexahedra, wedges and pyramids, linear and quadratic, on the exact geometry; rows of elements around holes, layers in swept solids, equal nodes on opposite sides; common nodes where parts touch; Abaqus, Nastran, Gmsh and VTK files, with sets or property numbers from tags.
-- **Structural design.** Section properties with torsion and warping, mid-surfaces, stiffened panels, masses, nodal loads, shell models from solids, spline patches for isogeometric analysis.
-- **Sheet metal, threads, welds.** Flanges, hems, joggles and blanks; metric and trapezoidal threads, keyways, grooves for rings, undercuts, centre holes and splined shafts by the names of their standards; fillet and butt welds as solids with throat areas.
-- **Distances and checks.** Distances, clearances and wall thicknesses with derivatives; `check` lists defects with their places, `heal` repairs many of them.
-- **From results to geometry.** Shapes from deformed meshes, triangles and points; parameters fitted to a target; free-form deformation.
-- **Exchange.** STEP, IGES, glTF, OBJ and STL in both directions, VRML out; dimensions, tolerances and materials in STEP AP242.
-- **Drawings and views.** Hidden lines, sections, details and dimensions in SVG, PDF and DXF; interactive pages for notebooks and browsers; still pictures with shading.
-- **In the browser.** An application that opens models and runs scripts without an installation.
-- **Assemblies.** Constraints between parts with derivatives of the positions, interference, mass, parts lists.
-- **Documentation.** A user guide, pages on the theory, the reference of all functions, 42 notebooks with stored results, and a guide for language models.
+- **Parameters and derivatives.** Every dimension can be an expression of design parameters. Volumes, areas, inertia, distances and all mesh nodes have exact derivatives, forward and adjoint. `morph` moves a mesh, `rebuild` makes the shape again.
+- **Solids and sheets.** Primitives, extrusions, revolutions, sweeps, lofts, Booleans, fillets, chamfers, offsets, shells, draft, holes, ribs and grooves.
+- **Curves and surfaces.** Lines, conics, helices, NURBS, splines through or near points, Coons and Gordon surfaces, filled holes, offset and trimming of planar wires.
+- **Meshes.** Lines, triangles, quadrilaterals, tetrahedra, hexahedra, wedges and pyramids, linear and quadratic, with common nodes where parts touch; rows of elements around holes, layers through a thickness, equal nodes on opposite sides. Files for Abaqus, Nastran, Gmsh and VTK, with sets from tags.
+- **Structural design.** Section properties with torsion and warping, mid-surfaces and shell models of thin-walled solids, flat stiffened panels, masses, nodal loads, spline patches for isogeometric analysis.
+- **Sheet metal, machine details, welds.** Flanges, hems, joggles and flat blanks; threads, keyways, ring grooves, undercuts, centre holes and involute splines by the names of their standards; fillet and butt welds as solids.
+- **Assemblies.** Constraints between parts, with derivatives of the positions; interference, clearance, mass and parts lists.
+- **Imported parts.** `check` lists defects, `heal` repairs many of them, `defeature` removes holes and blends, `dimension` gives a part without history parameters. Triangles become exact planes, cylinders, cones, spheres and tori.
+- **From results to geometry.** Solids from deformed meshes, shapes that are right under load, parameters fitted to a target, free-form deformation.
+- **Files.** STEP, IGES, glTF, OBJ and STL in both directions, VRML out; dimensions, tolerances and materials in STEP AP242.
+- **Drawings and views.** Sections, details, dimensions and hidden lines in SVG, PDF and DXF; interactive views in notebooks; still pictures.
+- **In the browser.** [An application](https://saullocastro.github.io/structCAD/main/app/) opens models and runs scripts without an installation.
 
-Python 3.10 or newer on Linux, macOS and Windows; NumPy is the only package needed.
+**What it does not do.** It has no finite element solver and no editing with the mouse. Hexahedra need solids that can be swept or divided into such parts. A derivative holds within one topology. Some corners, offsets and drafts are refused, with a message that says where. The [page of limits](https://saullocastro.github.io/structCAD/main/guide/13_limits.html) has the list.
 
-There is no finite element solver. `docs/COVERAGE.md` in the repository compares the scope with OpenCASCADE and names the known limits.
+**Install.** `python -m pip install structcad`, with Python 3.10 or newer on Linux, macOS or Windows; NumPy is the only package needed. The [documentation](https://saullocastro.github.io/structCAD/) has a user guide, the reference of all functions and 42 worked notebooks.

@@ -193,7 +193,7 @@ through points of the curve with :math:`h^4`. The notebook
 A tetrahedron that is good with straight sides can become flat when its sides on the
 surface are bent. If three of them leave a corner in the same smooth surface, their
 tangents lie in one plane, and :math:`\det J` is zero there. A single element like this
-can spoil the stress at a node: in the fan blade of :doc:`../notebooks/show_fan_blade`
+can spoil the stress at a node: in an earlier mesh of the blade of :doc:`../notebooks/show_fan_blade`
 one with an angle of 2 degrees gave 260 MPa instead of 155. The elements next to
 curved surfaces are therefore improved a second time, with the angles of the curved
 element at all its nodes. Only the inside changes; the nodes on the surface stay.

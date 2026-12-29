@@ -38,19 +38,22 @@ Geometry
       - where faces vanish: some round joints at edges and faces that bend as sharply as the distance, some spline faces, and mixed directions. ``shell`` has sharp joints only
       - :doc:`../offset`
     * - Draft
-      - walls that are normal to the pull direction somewhere, upright steps in the parting line, angles at which an edge vanishes
+      - walls that are normal to the pull direction somewhere, upright steps in the parting line, walls that run into a hole, a boss or another wall, angles at which an edge vanishes
       - :doc:`../draft`
     * - Sweeps, lofts
-      - Frenet frames at an inflection; sections with corners at a kink that leaves its plane
+      - Frenet frames at an inflection; sections with corners at a kink that leaves its plane; kinks with several sections. No end slopes for lofts of sections with holes
       - :doc:`../sweeps_lofts_features`
     * - Threads
-      - :meth:`.Shape.thread` marks them or cuts them; a cut thread of many turns takes long
+      - :meth:`.Shape.thread` marks them or cuts them; no rounded roots, tolerances or tapered threads
       - :doc:`../sheet_metal_and_details`
+    * - Details, welds
+      - no gears, no Woodruff keys, no grooves for moving O-rings; welds without excess metal and penetration, butt welds only V, HV, X and I between equal ends
+      - :doc:`../sheet_metal_and_details`, :doc:`../welds`
     * - Sheet metal
-      - flanges at straight edges only; ``unfold`` refuses tubes, bends that close a ring, sharp folds, varying thickness and blanks that overlap
+      - flanges at straight edges only; ``unfold`` refuses cones, parts without a plane wall such as tubes, bends that close a ring, sharp folds, varying thickness and blanks that overlap
       - :doc:`../sheet_metal_and_details`
     * - Filling
-      - corners that turn inwards, more than 128 corners (8 with ``continuity=2``)
+      - corners that turn inwards, more than 128 corners (8 with ``continuity=2``), curves inside the patch
       - :doc:`../curves_fill`
     * - Scaling
       - different factors along the axes only for planes, lines and splines
@@ -72,6 +75,12 @@ Import and export
     * - Formats
       - no import of VRML, of triangles in STEP files, or of compressed glTF (Draco); no native files of CAD programs
       - :doc:`../export`
+    * - Repair
+      - ``heal`` closes gaps and holes; it does not repair wrong surfaces
+      - :doc:`../distance`
+    * - Triangles, points
+      - noise above a limit gives a message or plane triangles; splines near points need the points in rows
+      - :doc:`../mesh_import`, :doc:`../curves_fill`
     * - Annotations
       - none on edges, no composite tolerances, no datum targets, no graphic annotations
       - :doc:`../step_annotations`
@@ -90,7 +99,7 @@ Meshes and gradients
       - Limit
       - Page
     * - Hexahedra
-      - only in solids that can be swept, or are divided into such parts; there is no mesher for hexahedra in any solid. A tube with a U-bend is refused, and so is a solid with a sheet across the direction of the sweep
+      - only in solids that can be swept, or are divided into such parts; there is no mesher for hexahedra in any solid. A bent tube has to be divided with :func:`structcad.mesh.swept_parts` first. A solid with a sheet across the direction of the sweep is refused
       - :doc:`08_special_meshes`
     * - Pyramids
       - no nodal fields, no deformed meshes, no Abaqus file with quadratic ones

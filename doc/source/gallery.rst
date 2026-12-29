@@ -50,7 +50,7 @@ Launcher tank
     :class: dark-light
     :target: notebooks/show_tank.html
 
-How flat may the dome be? The best one has the axis ratio 1.47, just beyond the ratio at which its rim comes under compression; a flatter dome buckles from inner pressure. :doc:`Read the notebook <notebooks/show_tank>`. `Turn the model in the browser <app/index.html?example=tank>`__.
+How flat may the dome be? The best one has the axis ratio 1.475, just beyond the ratio at which its rim comes under compression; a flatter dome buckles from inner pressure. :doc:`Read the notebook <notebooks/show_tank>`. `Turn the model in the browser <app/index.html?example=tank>`__.
 
 
 Planetary gearbox
