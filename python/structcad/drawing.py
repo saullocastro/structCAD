@@ -789,6 +789,8 @@ def _number(x, digits, angle=False):
     n = _written(math.degrees(x) if angle else x, digits)
     if float(n) == 0 and x:
         raise ValueError(f"the dimension {x:.6g} would be written as 0: give more `digits`")
+    if abs(float(n) - (math.degrees(x) if angle else x)) > 0.01 * abs(math.degrees(x) if angle else x):
+        _warn(f"the dimension {math.degrees(x) if angle else x:.6g} is written as {n}, more than 1 % away: give more `digits`")
     return n + ("\xb0" if angle else "")
 
 
@@ -1046,6 +1048,18 @@ def _punched(s):
                 break
         else:
             found.append(([e], c, r, n))
+    # a tube, or a collar around a hole, has the same circle at both ends: one hole
+    wall, kept, seen = {}, [], set()
+    for f in s.faces if found else ():
+        if f.type == "cylinder":
+            for e in f.edges:
+                wall.setdefault(e.index, set()).add(f.index)
+    for g in found:
+        own = set().union(*(wall.get(e.index, ()) for e in g[0]))
+        if not own & seen:
+            kept.append(g)
+        seen |= own
+    found = kept
     # a full circle, and the material begins at it: the rim of a round disk has material in the middle
     return [(E, n, float(f"{2 * r:.9g}")) for E, c, r, n in found
             if abs(sum(e.length for e in E) - 2 * math.pi * r) < 1e-6 * r and s.distance(s.model.point(tuple(c))).value > r * (1 - 1e-6)]

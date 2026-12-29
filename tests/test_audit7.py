@@ -148,3 +148,38 @@ def test_seam_along_an_edge_that_another_part_divides():
     E = [e for e in s.solids[0].edges if e.concave] + [e for e in s.solids[1].edges if abs(e.midpoint[2] - 2) < 1e-9 and abs(e.tangent[1]) > .9]
     with pytest.warns(UserWarning, match="1 of the selected edges"):
         s.fillet_weld(E, 1.0)
+
+
+def test_order_of_faces_at_an_edge_without_a_direction():
+    """Four faces met at an edge of two surfaces with one tangent plane: its direction was not a number, and a Boolean operation read outside of its memory (crash)."""
+    from structcad.mesh import swept_parts
+    m = sc.Model(r=5.0)
+    a, b = math.sin(.7), 1 - math.cos(.7)
+    path = m.wire(m.line((0, 0, 0), (30, 0, 0)), m.arc3((30, 0, 0), (30 + 20 * a, 20 * b, 0), (50, 20, 0)), m.arc3((50, 20, 0), (50, 20 + 15 * a, 15 * b), (50, 35, 15)), m.line((50, 35, 15), (50, 35, 50)))
+    s = m.sweep(m.disk(m["r"], normal=(1, 0, 0)), path.rotate(math.pi / 2, axis=(1, 0, 0)))
+    try:
+        assert swept_parts(s).volume == pytest.approx(s.volume, rel=1e-9)
+    except ValueError as e:
+        assert "swept_parts" in str(e)
+
+
+def test_material_directions_on_nothing():
+    """`on` with no face, an empty list or the tag of an edge, gave NaN for every element."""
+    from structcad.structural import material_directions
+    m = sc.Model()
+    s = m.rect(4, 2)
+    s.edges[0].tag("root")
+    for on in ([], "root", s.edges[0]):
+        with pytest.raises(ValueError, match="no face"):
+            material_directions(s.mesh(1), (1, 0, 0), on=on)
+
+
+def test_numbers_and_holes_of_a_drawing():
+    """In metres a hole of 8 mm got the callout 0.01; a tube without thickness counted as two holes."""
+    m = sc.Model()
+    v = sc.Drawing(m.box(.1, .06, .005).hole(.004, (.02, .02, .005))).view("top")
+    with pytest.warns(UserWarning, match="0.008 is written as 0.01"):
+        v.holes()
+    collar = m.cylinder(3, 10, origin=(10, 10, 0)).sheet("side")
+    for s in (collar, collar.rotate(1, axis=(0, 0, 1)), (m.rect(20, 20) - m.disk(3, (10, 10, 0))) | collar):
+        assert [q.text for q in sc.Drawing(s).view("top").holes()] == ["\xd86"]

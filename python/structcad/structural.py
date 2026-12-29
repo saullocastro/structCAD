@@ -1507,7 +1507,7 @@ def material_directions(mesh, along, angle=0.0, on=None):
     Raises
     ------
     ValueError
-        If the reference direction is normal to an element, is zero, or is not known.
+        If the reference direction is normal to an element, is zero, or is not known, or if `on` names no face.
     KeyError
         If no face has the tag `on`.
 
@@ -1556,6 +1556,8 @@ def material_directions(mesh, along, angle=0.0, on=None):
         if along.shape != (3,) or not _np.linalg.norm(along) > 0:
             raise ValueError("the reference direction must be a vector that is not zero")
     wanted = None if on is None else {f.index for f in _entities(mesh, on) if isinstance(f, Face)}
+    if wanted is not None and not wanted & (set(mesh._t) | set(mesh._q)):
+        raise ValueError(f"on: {on!r} names no face of the mesh")
     out = {}
     for cells in (mesh._t, mesh._q):
         for f, c in cells.items():
