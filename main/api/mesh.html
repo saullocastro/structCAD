@@ -1653,7 +1653,8 @@ surfaces cut. By default the cuts are searched for.</p>
 </div>
 <p class="rubric">Notes</p>
 <p>Faces that continue each other are joined first (<a class="reference internal" href="shape.html#structcad.api.Shape.unify" title="structcad.api.Shape.unify"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.api.Shape.unify()</span></code></a>). Then the whole planes and cylinders of the faces are tried, and
-the one is taken that leaves the fewest faces on solids that cannot be swept, until there are none; at most three cuts one after the other may bring no gain. This finds the usual cuts of plates with bosses and pads, flanges on tubes, tees and brackets. It does not
+the one is taken that leaves the fewest faces on solids that cannot be swept, until there are none; at most three cuts one after the other may bring no gain. This finds the usual cuts of plates with bosses and pads, flanges on tubes, tees and brackets. Where they
+do not help, the planes across a swept bar or tube are tried in which the pieces of its path meet. It does not
 find other curved cuts, as for a tube that ends on another tube: give these as solids. A cut follows its face when the parameters change.</p>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>

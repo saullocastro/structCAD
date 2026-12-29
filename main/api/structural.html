@@ -2116,7 +2116,7 @@ zero or negative at corners, which contact and explicit analyses do not accept; 
 
 <dl class="py function">
 <dt class="sig sig-object py" id="structcad.structural.material_directions">
-<span class="sig-prename descclassname"><span class="pre">structcad.structural.</span></span><span class="sig-name descname"><span class="pre">material_directions</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mesh</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">along</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.structural.material_directions" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">structcad.structural.</span></span><span class="sig-name descname"><span class="pre">material_directions</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mesh</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">along</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">on</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.structural.material_directions" title="Link to this definition">#</a></dt>
 <dd><p>Material axes of the shell elements, at their centres.</p>
 <p>See <a class="reference internal" href="../structural.html"><span class="doc">Sections, mid-surfaces and stiffened structures</span></a>.</p>
 <dl class="field-list simple">
@@ -2128,6 +2128,9 @@ zero or negative at corners, which contact and explicit analyses do not accept; 
 direction of the surface of the face, e.g. <code class="docutils literal notranslate"><span class="pre">&quot;u&quot;</span></code> around and <code class="docutils literal notranslate"><span class="pre">&quot;v&quot;</span></code> along the axis of a cylinder.</p>
 </dd>
 <dt><strong>angle</strong><span class="classifier">float, optional</span></dt><dd><p>Angle in radians by which axis 1 is turned from the reference direction about the normal of the element. 0 by default.</p>
+</dd>
+<dt><strong>on</strong><span class="classifier">Face, str or list, optional</span></dt><dd><p>Faces, or tags of them, that need directions, for example the skin of a wing without its ribs, to which the span is normal. The elements of the others get NaN.
+By default all faces.</p>
 </dd>
 </dl>
 </dd>
@@ -2141,6 +2144,8 @@ unit vectors of axis 1, axis 2 and the normal, a right-handed system.</p>
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
 <dt>ValueError</dt><dd><p>If the reference direction is normal to an element, is zero, or is not known.</p>
+</dd>
+<dt>KeyError</dt><dd><p>If no face has the tag <span class="math notranslate nohighlight">\(on\)</span>.</p>
 </dd>
 </dl>
 </dd>

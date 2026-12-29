@@ -84,7 +84,7 @@ part = (tray + boss).fillet(1, lambda e: e.concave and e.type == &quot;circle&qu
 part = part.hole(1.6, (L / 2, B / 2, H * 0.6), depth=10)                               # screw hole, along -z by default
 half = part &amp; m.box(L / 2, B, H)
 moved = part.translate(0, 0, 10).rotate(sc.rad(90), axis=(1, 0, 0))</pre>
-<p class=item><code>+</code> or <code>fuse</code>, <code>-</code> or <code>cut</code>, <code>&amp;</code> or <code>common</code>, <code>|</code> or <code>fragment</code> (cuts at common faces and keeps all pieces, for meshes with common nodes).</p>
+<p class=item><code>+</code> or <code>fuse</code>, <code>-</code> or <code>cut</code>, <code>&amp;</code> or <code>common</code>, <code>|</code> or <code>fragment</code> (cuts at common faces and keeps all pieces, for meshes with common nodes; a sheet does not divide a solid in two, a box does).</p>
 <p class=item><code>fillet(radius, edges)</code>, <code>chamfer(length, edges)</code>, <code>draft(angle, faces, neutral_plane)</code> (a face, <code>"zmin"</code>, whose outline stays, or <code>(point, normal)</code>), <code>shell(thickness, open)</code>, <code>offset(distance)</code>, <code>thicken(thickness)</code> (of sheets), <code>rib(profile, thickness, direction)</code>, <code>groove(profile, width, depth)</code>.</p>
 <p class=item><code>edges</code> is a tag, a rule <code>lambda e: ...</code>, a list, or left out for all sharp edges. A tag selects the edges that have it and those around faces that have it: <code>part.fillet(2, "zmax")</code>; two tags select the edges between them: <code>"zmax &amp; ymax"</code>. In a rule, <code>e.tags</code> has only names given to edges, not those of its faces. Tags and rules skip seams and smooth edges by themselves. <code>faces</code> and <code>open</code> work in the same way with <code>lambda f: ...</code>.</p>
 <p class=item><code>hole(radius, origin, axis=(0, 0, -1), depth=None, counterbore=(radius, depth), countersink=(radius, angle))</code>; without <code>depth</code> it goes through. With <code>diameter=</code> the first numbers of <code>counterbore</code> and <code>countersink</code> are diameters too.</p>
@@ -130,7 +130,8 @@ grad = mesh.vjp(np.ones_like(X))                    # dJ/dp from dJ/dX
 mesh.show(field=X[:, 2], name=&quot;height&quot;)             # also displacements=U, fields={&quot;name&quot;: values}</pre>
 <p class=item><code>sizes={"hole": 1.5}</code> gives a tag its own size. Curved faces get smaller elements by themselves (<code>angle=0.35</code> rad for each); small fillets then make most of the mesh: <code>min_size=2</code> limits this.</p>
 <p class=item><code>mesh.quality()</code> gives, for each type of element, the number of <code>inverted</code> elements and the extreme angles; <code>mesh.measure()</code> the volume of the elements.</p>
-<p class=item><code>mesh.export("part.inp")</code> for Abaqus, <code>.bdf</code> for Nastran, <code>.vtk</code>, <code>.msh</code>.</p>
+<p class=item><code>mesh.export("part.inp")</code> for Abaqus, <code>.bdf</code> for Nastran, <code>.vtk</code>, <code>.msh</code>. Every tag is a node set in <code>.inp</code>, and an element set too if it is on faces of a sheet or on a whole solid; <code>mesh.export("p.bdf", pid={"skin": 1, "web": 2})</code>.</p>
+<p class=item>If <code>element="hex"</code> is refused: <code>from structcad.mesh import swept_parts</code> and mesh <code>swept_parts(part)</code>.</p>
 <h2>Assemblies and files</h2>
 <pre>import structcad as sc
 

@@ -2826,13 +2826,14 @@ hole does not contain the tip of the drill. A drill for a metric thread is about
 <dt class="sig sig-object py" id="structcad.drawing.View.holes">
 <span class="sig-name descname"><span class="pre">holes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skip</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.drawing.View.holes" title="Link to this definition">#</a></dt>
 <dd><p>Callouts for all round holes that are seen along their axis, one for each kind.</p>
+<p>Holes of a sheet without thickness, such as a blank of <a class="reference internal" href="shape.html#structcad.api.Shape.unfold" title="structcad.api.Shape.unfold"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.api.Shape.unfold()</span></code></a>, get their number and diameter.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
 <dt><strong>tol</strong><span class="classifier">float, tuple or str, optional</span></dt><dd><p>Tolerance of the diameters, see <a class="reference internal" href="#structcad.drawing.View.linear" title="structcad.drawing.View.linear"><code class="xref py py-meth docutils literal notranslate"><span class="pre">linear()</span></code></a>.</p>
 </dd>
 <dt><strong>skip</strong><span class="classifier">callable, str or list, optional</span></dt><dd><p>Holes that get no callout, are not counted and give no warning: a rule for a <a class="reference internal" href="features.html#structcad.features.Hole" title="structcad.features.Hole"><code class="xref py py-class docutils literal notranslate"><span class="pre">structcad.features.Hole</span></code></a>, the tag of
-one of their faces, or a list of holes, circular edges and faces.</p>
+one of their faces, or a list of holes, circular edges and faces. In a sheet the rule is asked for a circular <a class="reference internal" href="entities.html#structcad.api.Edge" title="structcad.api.Edge"><code class="xref py py-class docutils literal notranslate"><span class="pre">structcad.api.Edge</span></code></a>, and tags are those of edges.</p>
 </dd>
 </dl>
 </dd>

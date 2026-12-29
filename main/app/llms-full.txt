@@ -1583,6 +1583,7 @@ Examples:
 Non-manifold union; also ``a | b``.
 
 All pieces are kept and share faces, edges and vertices. A mesh of the result is conforming across the pieces.
+A sheet inside a solid gives it nodes, but does not divide it into two solids, also where it goes all the way through: cut with a box, ``(s & half) | (s - half)``.
 
 See `/guide/05_booleans`.
 Parameters:
@@ -2607,7 +2608,8 @@ See `/welds`.
 Parameters:
   edges : callable, str or list of Edge, optional
       Lines of the root, where the surfaces of two parts meet in an inner corner. A rule is asked for the edges of the parts joined to one solid; outer edges are left out.
-      Default: all inner corners.
+      An inner corner within one part, as in a tube, is not a root.
+      Default: all inner corners between two parts.
   leg : float or Expr, optional
       Leg `z`, along each of the two surfaces.
   throat : float or Expr, optional
@@ -2626,7 +2628,7 @@ Raises:
   TypeError
       If not exactly one of leg and throat is given, or a pitch without a length.
   ValueError
-      If there is no inner corner, the angle between the surfaces changes along the edge and the throat is given, pieces are asked for on an edge that is neither a line nor a circle,
+      If there is no inner corner between two parts, the angle between the surfaces changes along the edge and the throat is given, pieces are asked for on an edge that is neither a line nor a circle,
       a piece is too long, the leg is too large for a face, or the seam runs into another part.
   RuntimeError
       If the bead does not fit on the faces, as `chamfer`.
@@ -5096,7 +5098,8 @@ Examples:
 Write a mesh as input of Abaqus.
 
 Every tag gives a node set with its name, and every type of element an element set ``E_<TYPE>``. All nodes are in the set
-``NALL``.
+``NALL``. The tags of the faces of a sheet, and of the edges of a wire, give element sets too, with the same name, for the sections. So does a tag that all faces of a
+solid have, as from ``solid.tag("core")`` before a fragment. Several solids also have the element sets ``part:0``, ``part:1``, ... in the order of ``shape.solids``.
 Parameters:
   mesh : FEMesh
       Mesh; the elements of the highest dimension are written.
@@ -5106,7 +5109,7 @@ Parameters:
       Element names that replace the default ones, e.g. ``{"quad4": "S4"}``. The defaults are B31, B32, S3, STRI65, S4R, S8R,
       S9R5, C3D4, C3D10, C3D8R, C3D20R, C3D6, C3D15 and C3D5; Abaqus has no pyramid with 13 nodes, so these are refused.
   sets : bool, optional
-      If False, no node sets of tags are written. True by default.
+      If False, no sets of tags and solids are written. True by default.
 Raises:
   ValueError
       If an element has no name in Abaqus. Nothing is written then.
@@ -5118,11 +5121,26 @@ Parameters:
       Mesh; the elements of the highest dimension are written.
   path : str or path-like
       File.
-  pid : int, optional
-      Property number of all elements, 1 by default. The property itself is not written.
+  pid : int or dict, optional
+      Property number of all elements, 1 by default, or ``{tag: number}`` with the names of the element sets of `write_inp`: tags of the faces of a sheet, of
+      the edges of a wire or of whole solids, or ``"part:0"`` for a solid by its place. The first tag of the dict
+      that an element has counts. The properties themselves are not written.
 Raises:
   ValueError
-      For ``line3`` and ``quad9`` elements, which have no counterpart here. Nothing is written then.
+      For ``line3`` and ``quad9`` elements, which have no counterpart here, or if an element has none of the tags in `pid`. Nothing is written then.
+  KeyError
+      If no element has a tag given in `pid`.
+Examples:
+  >>> import structcad as sc, os, tempfile
+  >>> m = sc.Model()
+  >>> tee = m.rect(4, 2).tag("skin").fragment(m.rect(4, 1, origin=(0, 1, 0), normal=(0, -1, 0)).tag("web"))
+  >>> with tempfile.TemporaryDirectory() as d:
+  ...     path = os.path.join(d, "tee.bdf")
+  ...     _ = tee.mesh(1.0, element="quad").export(path, pid={"skin": 1, "web": 2})
+  ...     with open(path) as f:
+  ...         rows = [line.split() for line in f if line.startswith("CQUAD4")]
+  >>> [sum(r[2] == k for r in rows) for k in ("1", "2")]
+  [8, 4]
 
 ### write_vtk(mesh, path, point_data=None)
 Write a mesh in the legacy VTK format.
@@ -5597,7 +5615,7 @@ Examples:
   >>> print((F.sum(0) + 0.0).round(9)[2], dF.sum(0)[2].round(9))
   2.0 [2.]
 
-### material_directions(mesh, along, angle=0.0)
+### material_directions(mesh, along, angle=0.0, on=None)
 Material axes of the shell elements, at their centres.
 
 See `/structural`.
@@ -5609,6 +5627,9 @@ Parameters:
       direction of the surface of the face, e.g. ``"u"`` around and ``"v"`` along the axis of a cylinder.
   angle : float, optional
       Angle in radians by which axis 1 is turned from the reference direction about the normal of the element. 0 by default.
+  on : Face, str or list, optional
+      Faces, or tags of them, that need directions, for example the skin of a wing without its ribs, to which the span is normal. The elements of the others get NaN.
+      By default all faces.
 Returns:
   dict
       ``{type: axes}`` for the types of ``mesh.surface_cells``, in the order of the elements. ``axes`` has the shape (n_elements, 3, 3); the rows are the
@@ -5616,6 +5637,8 @@ Returns:
 Raises:
   ValueError
       If the reference direction is normal to an element, is zero, or is not known.
+  KeyError
+      If no face has the tag `on`.
 Examples:
   >>> import structcad as sc
   >>> from structcad.structural import material_directions
@@ -6584,12 +6607,14 @@ Examples:
 
 ### View.holes(tol=None, skip=None)
 Callouts for all round holes that are seen along their axis, one for each kind.
+
+Holes of a sheet without thickness, such as a blank of `structcad.api.Shape.unfold`, get their number and diameter.
 Parameters:
   tol : float, tuple or str, optional
       Tolerance of the diameters, see `linear`.
   skip : callable, str or list, optional
       Holes that get no callout, are not counted and give no warning: a rule for a `structcad.features.Hole`, the tag of
-      one of their faces, or a list of holes, circular edges and faces.
+      one of their faces, or a list of holes, circular edges and faces. In a sheet the rule is asked for a circular `structcad.api.Edge`, and tags are those of edges.
 Returns:
   list of Dimension
       One for each group of equal holes that open towards the eye. Holes that a callout cannot describe are left out with a warning.

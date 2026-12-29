@@ -69,7 +69,7 @@ tetrahedra.
     0.0 0.1 0.25 0.5
 
 ``swept_parts`` divides a solid with bosses, flanges or ribs into parts that can be swept, along the planes and cylinders of its own faces. It
-returns a shape with the same parameters. Other cuts are given as sheets:
+returns a shape with the same parameters. A bar or tube swept along a path of several pieces, such as a line and an arc, is divided where the pieces meet. Other cuts are given as planes, faces or solids:
 
 .. code-block:: python
 

@@ -76,7 +76,7 @@ Import and export
       - none on edges, no composite tolerances, no graphic annotations
       - :doc:`../step_annotations`
     * - Drawings
-      - no stepped sections, no automatic dimensioning of a whole part, threads as notes only
+      - no stepped sections, no automatic dimensioning of a whole part, no thin lines along a thread seen from the side
       - :doc:`../making_drawings`
 
 Meshes and gradients
@@ -90,7 +90,7 @@ Meshes and gradients
       - Limit
       - Page
     * - Hexahedra
-      - only in solids that can be swept, or are divided into such parts; there is no mesher for hexahedra in any solid
+      - only in solids that can be swept, or are divided into such parts; there is no mesher for hexahedra in any solid. A closed tube of spline faces is refused, as its two ends have two faces each
       - :doc:`08_special_meshes`
     * - Pyramids
       - no nodal fields, no deformed meshes, no Abaqus file with quadratic ones

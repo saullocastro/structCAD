@@ -2179,7 +2179,8 @@ faces. The solids of <span class="math notranslate nohighlight">\(o\)</span> cou
 <dt class="sig sig-object py" id="structcad.api.Shape.fragment">
 <span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">fragment</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">o</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.fragment" title="Link to this definition">#</a></dt>
 <dd><p>Non-manifold union; also <code class="docutils literal notranslate"><span class="pre">a</span> <span class="pre">|</span> <span class="pre">b</span></code>.</p>
-<p>All pieces are kept and share faces, edges and vertices. A mesh of the result is conforming across the pieces.</p>
+<p>All pieces are kept and share faces, edges and vertices. A mesh of the result is conforming across the pieces.
+A sheet inside a solid gives it nodes, but does not divide it into two solids, also where it goes all the way through: cut with a box, <code class="docutils literal notranslate"><span class="pre">(s</span> <span class="pre">&amp;</span> <span class="pre">half)</span> <span class="pre">|</span> <span class="pre">(s</span> <span class="pre">-</span> <span class="pre">half)</span></code>.</p>
 <p>See <a class="reference internal" href="../guide/05_booleans.html"><span class="doc">Booleans</span></a>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -3754,7 +3755,8 @@ gives two different last digits of a depth, that of the second one is used.</p>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
 <dt><strong>edges</strong><span class="classifier">callable, str or list of Edge, optional</span></dt><dd><p>Lines of the root, where the surfaces of two parts meet in an inner corner. A rule is asked for the edges of the parts joined to one solid; outer edges are left out.
-Default: all inner corners.</p>
+An inner corner within one part, as in a tube, is not a root.
+Default: all inner corners between two parts.</p>
 </dd>
 <dt><strong>leg</strong><span class="classifier">float or Expr, optional</span></dt><dd><p>Leg <span class="math notranslate nohighlight">\(z\)</span>, along each of the two surfaces.</p>
 </dd>
@@ -3779,7 +3781,7 @@ seam: <span class="math notranslate nohighlight">\(kind\)</span>, <span class="m
 <dd class="field-odd"><dl class="simple">
 <dt>TypeError</dt><dd><p>If not exactly one of leg and throat is given, or a pitch without a length.</p>
 </dd>
-<dt>ValueError</dt><dd><p>If there is no inner corner, the angle between the surfaces changes along the edge and the throat is given, pieces are asked for on an edge that is neither a line nor a circle,
+<dt>ValueError</dt><dd><p>If there is no inner corner between two parts, the angle between the surfaces changes along the edge and the throat is given, pieces are asked for on an edge that is neither a line nor a circle,
 a piece is too long, the leg is too large for a face, or the seam runs into another part.</p>
 </dd>
 <dt>RuntimeError</dt><dd><p>If the bead does not fit on the faces, as <a class="reference internal" href="#structcad.api.Shape.chamfer" title="structcad.api.Shape.chamfer"><code class="xref py py-meth docutils literal notranslate"><span class="pre">chamfer()</span></code></a>.</p>

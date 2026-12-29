@@ -8,7 +8,7 @@ Fillet welds
 ------------
 
 :meth:`~structcad.Shape.fillet_weld` fills the inner corners between the parts. The size is the throat :math:`a` or the leg :math:`z`. Where two beads meet at a corner of a web they end in a mitre,
-and round a tube the bead closes. If a web leans, the leg below it differs from those at its sides for the same throat; the beads meet all the same.
+and round a tube the bead closes. The inner corners within one part, as along a square tube, get none. If a web leans, the leg below it differs from those at its sides for the same throat; the beads meet all the same.
 
 >>> import structcad as sc
 >>> m = sc.Model(a=4.0)

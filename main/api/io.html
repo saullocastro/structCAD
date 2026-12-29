@@ -2302,7 +2302,8 @@ use of it an occurrence with an item defined transformation <a class="reference 
 <span class="sig-prename descclassname"><span class="pre">structcad.io.</span></span><span class="sig-name descname"><span class="pre">write_inp</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mesh</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">types</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sets</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.io.write_inp" title="Link to this definition">#</a></dt>
 <dd><p>Write a mesh as input of Abaqus.</p>
 <p>Every tag gives a node set with its name, and every type of element an element set <code class="docutils literal notranslate"><span class="pre">E_&lt;TYPE&gt;</span></code>. All nodes are in the set
-<code class="docutils literal notranslate"><span class="pre">NALL</span></code>.</p>
+<code class="docutils literal notranslate"><span class="pre">NALL</span></code>. The tags of the faces of a sheet, and of the edges of a wire, give element sets too, with the same name, for the sections. So does a tag that all faces of a
+solid have, as from <code class="docutils literal notranslate"><span class="pre">solid.tag(&quot;core&quot;)</span></code> before a fragment. Several solids also have the element sets <code class="docutils literal notranslate"><span class="pre">part:0</span></code>, <code class="docutils literal notranslate"><span class="pre">part:1</span></code>, … in the order of <code class="docutils literal notranslate"><span class="pre">shape.solids</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
@@ -2313,7 +2314,7 @@ use of it an occurrence with an item defined transformation <a class="reference 
 <dt><strong>types</strong><span class="classifier">dict, optional</span></dt><dd><p>Element names that replace the default ones, e.g. <code class="docutils literal notranslate"><span class="pre">{&quot;quad4&quot;:</span> <span class="pre">&quot;S4&quot;}</span></code>. The defaults are B31, B32, S3, STRI65, S4R, S8R,
 S9R5, C3D4, C3D10, C3D8R, C3D20R, C3D6, C3D15 and C3D5; Abaqus has no pyramid with 13 nodes, so these are refused.</p>
 </dd>
-<dt><strong>sets</strong><span class="classifier">bool, optional</span></dt><dd><p>If False, no node sets of tags are written. True by default.</p>
+<dt><strong>sets</strong><span class="classifier">bool, optional</span></dt><dd><p>If False, no sets of tags and solids are written. True by default.</p>
 </dd>
 </dl>
 </dd>
@@ -2343,13 +2344,17 @@ S9R5, C3D4, C3D10, C3D8R, C3D20R, C3D6, C3D15 and C3D5; Abaqus has no pyramid wi
 </dd>
 <dt><strong>path</strong><span class="classifier">str or path-like</span></dt><dd><p>File.</p>
 </dd>
-<dt><strong>pid</strong><span class="classifier">int, optional</span></dt><dd><p>Property number of all elements, 1 by default. The property itself is not written.</p>
+<dt><strong>pid</strong><span class="classifier">int or dict, optional</span></dt><dd><p>Property number of all elements, 1 by default, or <code class="docutils literal notranslate"><span class="pre">{tag:</span> <span class="pre">number}</span></code> with the names of the element sets of <a class="reference internal" href="#structcad.io.write_inp" title="structcad.io.write_inp"><code class="xref py py-func docutils literal notranslate"><span class="pre">write_inp()</span></code></a>: tags of the faces of a sheet, of
+the edges of a wire or of whole solids, or <code class="docutils literal notranslate"><span class="pre">&quot;part:0&quot;</span></code> for a solid by its place. The first tag of the dict
+that an element has counts. The properties themselves are not written.</p>
 </dd>
 </dl>
 </dd>
 <dt class="field-even">Raises<span class="colon">:</span></dt>
 <dd class="field-even"><dl class="simple">
-<dt>ValueError</dt><dd><p>For <code class="docutils literal notranslate"><span class="pre">line3</span></code> and <code class="docutils literal notranslate"><span class="pre">quad9</span></code> elements, which have no counterpart here. Nothing is written then.</p>
+<dt>ValueError</dt><dd><p>For <code class="docutils literal notranslate"><span class="pre">line3</span></code> and <code class="docutils literal notranslate"><span class="pre">quad9</span></code> elements, which have no counterpart here, or if an element has none of the tags in <span class="math notranslate nohighlight">\(pid\)</span>. Nothing is written then.</p>
+</dd>
+<dt>KeyError</dt><dd><p>If no element has a tag given in <span class="math notranslate nohighlight">\(pid\)</span>.</p>
 </dd>
 </dl>
 </dd>
@@ -2363,7 +2368,20 @@ S9R5, C3D4, C3D10, C3D8R, C3D20R, C3D6, C3D15 and C3D5; Abaqus has no pyramid wi
 <p class="rubric">Notes</p>
 <p>Nodes are written as GRID in the large field format, elements as CBAR, CTRIA3, CTRIA6, CQUAD4, CQUAD8, CTETRA, CHEXA and
 CPENTA in the small field format. The mid-side nodes of hexahedra and wedges are put into the order of Nastran. Tags are not
-written.</p>
+written, but choose the property numbers.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span><span class="o">,</span><span class="w"> </span><span class="nn">os</span><span class="o">,</span><span class="w"> </span><span class="nn">tempfile</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tee</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">rect</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">tag</span><span class="p">(</span><span class="s2">"skin"</span><span class="p">)</span><span class="o">.</span><span class="n">fragment</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">rect</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">normal</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span><span class="o">.</span><span class="n">tag</span><span class="p">(</span><span class="s2">"web"</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">with</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">TemporaryDirectory</span><span class="p">()</span> <span class="k">as</span> <span class="n">d</span><span class="p">:</span>
+<span class="gp">... </span>    <span class="n">path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">d</span><span class="p">,</span> <span class="s2">"tee.bdf"</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="n">_</span> <span class="o">=</span> <span class="n">tee</span><span class="o">.</span><span class="n">mesh</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">element</span><span class="o">=</span><span class="s2">"quad"</span><span class="p">)</span><span class="o">.</span><span class="n">export</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">pid</span><span class="o">=</span><span class="p">{</span><span class="s2">"skin"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">"web"</span><span class="p">:</span> <span class="mi">2</span><span class="p">})</span>
+<span class="gp">... </span>    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">path</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+<span class="gp">... </span>        <span class="n">rows</span> <span class="o">=</span> <span class="p">[</span><span class="n">line</span><span class="o">.</span><span class="n">split</span><span class="p">()</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">f</span> <span class="k">if</span> <span class="n">line</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"CQUAD4"</span><span class="p">)]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="nb">sum</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">==</span> <span class="n">k</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"1"</span><span class="p">,</span> <span class="s2">"2"</span><span class="p">)]</span>
+<span class="go">[8, 4]</span>
+</pre></div>
+</div>
 </dd></dl>
 
 <dl class="py function">

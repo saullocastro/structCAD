@@ -38,7 +38,7 @@ Formats
       - looking at a model in the browser (:doc:`../web_viewer`)
     * - Abaqus ``.inp``, Nastran ``.bdf``, Gmsh ``.msh``, ``.vtk``
       - out
-      - meshes; ``.inp`` with a node set per tag, ``.msh`` with a physical group per tag
+      - meshes; ``.inp`` with sets of nodes and elements per tag, ``.bdf`` with property numbers per tag, ``.msh`` with a physical group per tag
       - the analysis
 
 Triangles that are read become exact faces where this is possible (:doc:`../mesh_import`).
@@ -161,6 +161,24 @@ Export of meshes
     ...         text = file.read()
     >>> 'NSET=ZMAX' in text.upper()
     True
+
+A tag gives the set of its nodes, for supports and loads. A tag of faces in a sheet, of edges in a wire, or of a whole solid also gives the set of its elements with the same name, for sections
+and materials. In a Nastran file the tags choose the property numbers:
+
+.. code-block:: python
+
+    >>> m = sc.Model()
+    >>> tee = m.rect(40, 20).tag('skin').fragment(m.rect(40, 12, origin=(0, 10, 0), normal=(0, -1, 0)).tag('web'))
+    >>> mesh = tee.mesh(4., element='quad')
+    >>> with tempfile.TemporaryDirectory() as d:
+    ...     name = mesh.export(os.path.join(d, 'tee.inp'), types={'quad4': 'S4'})
+    ...     with open(name) as file:
+    ...         sets = [line.strip() for line in file if line.startswith('*ELSET')]
+    ...     name = mesh.export(os.path.join(d, 'tee.bdf'), pid={'skin': 1, 'web': 2})
+    >>> sets
+    ['*ELSET, ELSET=skin', '*ELSET, ELSET=web']
+
+Sections, materials, loads and supports themselves are not written: add them to the file, or include it in another one.
 
 The numbering of the nodes in an element follows Abaqus and VTK. The names of the
 elements can be replaced, for example ``export(path, types={'quad4': 'S4'})``.

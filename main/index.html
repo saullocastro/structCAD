@@ -1541,15 +1541,15 @@ and distance with respect to every parameter.</p>
 <span class="n">big</span> <span class="o">=</span> <span class="n">part</span><span class="o">.</span><span class="n">rebuild</span><span class="p">(</span><span class="n">r</span><span class="o">=</span><span class="mf">20.0</span><span class="p">)</span>        <span class="c1"># the same recipe, new topology</span>
 </pre></div>
 </div>
-<section id="what-it-does-better">
-<h2>What it does better<a class="headerlink" href="#what-it-does-better" title="Link to this heading">#</a></h2>
+<section id="what-it-is-made-for">
+<h2>What it is made for<a class="headerlink" href="#what-it-is-made-for" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><strong>Derivatives without a step size</strong>, through Booleans, fillets, lofts and intersections, also as adjoint products with a cost that does not grow with the number of
-parameters (<a class="reference internal" href="guide/09_gradients.html"><span class="doc">Gradients</span></a>). OpenCASCADE has none.</p></li>
+parameters (<a class="reference internal" href="guide/09_gradients.html"><span class="doc">Gradients</span></a>). OpenCASCADE itself gives no derivatives.</p></li>
 <li><p><strong>Geometry and mesh from one source.</strong> Tags become sets of nodes, stiffened panels get common nodes, and solids, mid-surfaces and sections come from the same parameters
 (<a class="reference internal" href="structural.html"><span class="doc">Sections, mid-surfaces and stiffened structures</span></a>).</p></li>
 <li><p><strong>Checked results.</strong> Volumes, derivatives and meshes are compared with formulas and with other programs, and the references are checked as well (<a class="reference internal" href="guide/11_verification.html"><span class="doc">Accuracy and verification</span></a>).</p></li>
-<li><p><strong>Speed.</strong> Of 171 operations that OpenCASCADE does too, structCAD is faster in more than nine tenths (<a class="reference internal" href="guide/speed_opencascade.html"><span class="doc">Speed compared with OpenCASCADE</span></a>).</p></li>
+<li><p><strong>Speed.</strong> In 160 of 171 test cases that both solve correctly structCAD is faster than OpenCASCADE, in 2 slower (<a class="reference internal" href="guide/speed_opencascade.html"><span class="doc">Speed compared with OpenCASCADE</span></a>, which says how the cases were chosen).</p></li>
 </ul>
 </section>
 <section id="what-it-does-not-do">
@@ -1810,7 +1810,7 @@ parameters (<a class="reference internal" href="guide/09_gradients.html"><span c
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#what-it-does-better">What it does better</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#what-it-is-made-for">What it is made for</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#what-it-does-not-do">What it does not do</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#where-to-begin">Where to begin</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#user-guide">User guide</a></li>

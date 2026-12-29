@@ -1768,6 +1768,11 @@ A warning says which of these fails.</p>
 of the line on the skin, moved by the height in this plane and normal to the chord of the line. On a strongly curved skin the height normal to the skin is therefore smaller towards the ends. For a height that changes along the span, give a solid instead of a number. Ribs, spars, skins and stringers
 have common edges, and a mesh joins them without further work. Holes in the ribs for the stringers are not made.</p>
 </section>
+<section id="sections-and-plies-of-the-bays">
+<h2>Sections and plies of the bays<a class="headerlink" href="#sections-and-plies-of-the-bays" title="Link to this heading">#</a></h2>
+<p>Tag the faces of a bay, <code class="docutils literal notranslate"><span class="pre">wing.tag(&quot;bay2&quot;,</span> <span class="pre">lambda</span> <span class="pre">f:</span> <span class="pre">...)</span></code>: an Abaqus file then has the set of its elements, and a Nastran file its property number (<a class="reference internal" href="guide/07_import_export.html"><span class="doc">Import and export</span></a>).
+<a class="reference internal" href="api/structural.html#structcad.structural.material_directions" title="structcad.structural.material_directions"><code class="xref py py-func docutils literal notranslate"><span class="pre">structcad.structural.material_directions()</span></code></a> gives the axes to which the angles of the plies refer. Limit it to the skin with <code class="docutils literal notranslate"><span class="pre">on=&quot;skin&quot;</span></code> if the direction is that of the span, which is normal to the ribs.</p>
+</section>
 <section id="loads-that-keep-the-equilibrium">
 <h2>Loads that keep the equilibrium<a class="headerlink" href="#loads-that-keep-the-equilibrium" title="Link to this heading">#</a></h2>
 <p>Consistent loads do the same work as the distributed load for all motions that the elements can represent. Their resultant force and moment are those of the load, for
@@ -1832,6 +1837,7 @@ as well as that of the stiffness.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#what-a-mid-surface-keeps-and-what-it-loses">What a mid-surface keeps and what it loses</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#from-a-solid-to-a-shell-model">From a solid to a shell model</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#stringers-that-follow-a-skin">Stringers that follow a skin</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#sections-and-plies-of-the-bays">Sections and plies of the bays</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#loads-that-keep-the-equilibrium">Loads that keep the equilibrium</a></li>
 </ul>
   </nav></div>
