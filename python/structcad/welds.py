@@ -4,6 +4,7 @@ from itertools import combinations
 import numpy as np
 from . import _core
 from .api import Edge, _cross, _dot, _frame, _unit, _val, _vsub, atan2, cos, sin, sqrt, tan
+from .arguments import warn as _warn
 from .features import _outward, circle
 from .threads import _near
 
@@ -340,11 +341,22 @@ def fillet_weld(m, s, edges, leg, throat, length, pitch, at):
     whole = m.fuse(parts) if len(parts) > 1 else s
     size = np.linalg.norm(np.subtract(*whole.bbox))
     found = _picked(whole.edges, edges, points, size)
+    if points is not None:                                                # an edge at which a further part ends is divided in the joined parts: all pieces of it are meant
+        have = np.array([e.midpoint for e in found]).reshape(-1, 3)
+        rest = [i for i, p in zip(m._edges(s, edges), points) if not len(have) or np.linalg.norm(have - p, axis=1).min() > 1e-6 * size]
+        for i in rest:
+            old = Edge(m, i)
+            pieces = [e for e in whole.edges if e not in found and _on_edge(old, np.array(e.midpoint), size)]
+            if not pieces:
+                _warn(f"fillet_weld(): the selected edge at {_near(old.midpoint)} is no edge of the joined parts and gets no seam")
+            found += pieces
     inner = [e for e in found if e.concave]
     sel = [e for e in inner if not _own_corner(parts, e, size)]           # the inner corner of a tube or an angle joins nothing
     if inner and not sel:
         raise ValueError(f"fillet_weld(): every inner corner that is selected, such as the one at {_near(inner[0].midpoint)}, lies within one part, and a seam joins two. "
                          "Keep the parts together with collect() or fragment(), not with a union")
+    if isinstance(edges, (list, tuple)) and (rest := [e for e in found if e not in sel]) and sel:
+        _warn(f"fillet_weld(): {len(rest)} of the selected edges, such as the one at {_near(rest[0].midpoint)}, are no inner corners between two parts and get no seam")
     if not sel:
         raise ValueError("fillet_weld(): none of the edges is an inner corner between two faces: " + (f"{len(found)} edges are selected, all of them outer or flat ones" if found else "no edges are selected")
                          + ". Parts that do not touch have no such edge")

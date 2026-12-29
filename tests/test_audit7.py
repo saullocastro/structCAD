@@ -119,7 +119,7 @@ def test_triangles_far_from_the_origin(tmp_path):
 
     def get(i, t, k):
         a = G["accessors"][i]
-        return np.frombuffer(D, t, a["count"] * k, G["bufferViews"][a["bufferView"]]["byteOffset"]).reshape(-1, k)
+        return np.frombuffer(D, t, a["count"] * (k if a["type"] == "VEC3" else 1), G["bufferViews"][a["bufferView"]]["byteOffset"]).reshape(-1, k)
     X, N, tri = get(p["attributes"]["POSITION"], "<f4", 3).astype(float), get(p["attributes"]["NORMAL"], "<f4", 3), get(p["indices"], "<u4", 3)
     q = np.cross(X[tri[:, 1]] - X[tri[:, 0]], X[tri[:, 2]] - X[tri[:, 0]])
     assert ((q * N[tri[:, 0]]).sum(1) > 0).all()
@@ -134,3 +134,17 @@ def test_triangles_far_from_the_origin(tmp_path):
     n = np.array([r.split()[2:] for r in open(tmp_path / "b.stl") if r.startswith("facet")], float)
     q = np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0])
     assert ((q * n).sum(1) > .99 * np.linalg.norm(q, axis=1)).all()
+
+
+def test_seam_along_an_edge_that_another_part_divides():
+    """Both long edges of the foot of a web were selected; a stiffener ends at one of them, which is two edges in the joined parts, and this side was not welded."""
+    m = sc.Model()
+    s = m.collect(m.box(60, 20, 5, origin=(0, 0, -5)), m.box(60, 2, 10, origin=(0, 10, 0)), m.box(2, 8, 10, origin=(20, 2, 0)))
+    for k in (1, 2):
+        E = [e for e in s.solids[1].edges if abs(e.midpoint[2]) < 1e-9 and abs(e.tangent[0]) > .9][:k]
+        assert sum(float(w["length"]) for w in s.fillet_weld(E, 1.0).info["welds"]) == pytest.approx((58, 118)[k - 1])
+    a = m.box(30, 20, 2) + m.box(2, 20, 30)
+    s = m.collect(a, m.box(10, 20, 10, origin=(12, 0, 2)))
+    E = [e for e in s.solids[0].edges if e.concave] + [e for e in s.solids[1].edges if abs(e.midpoint[2] - 2) < 1e-9 and abs(e.tangent[1]) > .9]
+    with pytest.warns(UserWarning, match="1 of the selected edges"):
+        s.fillet_weld(E, 1.0)
