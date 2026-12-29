@@ -116,8 +116,8 @@ The order of operations
 1. Make the outline and the solids, and join them.
 2. Add the draft, because it needs walls that still end at sharp edges.
 3. Round and chamfer edges.
-4. Hollow the part. The walls inside then follow the roundings, whose convex radii must be larger than the
-   thickness of the wall.
+4. Hollow the part. The walls inside then follow the roundings. Where a convex radius is not larger than the
+   thickness of the wall, the corner inside is sharp.
 5. Drill the holes, all in one call (:doc:`05_booleans`).
 
 Rules that select faces and edges are evaluated at every rebuild, on the shape as it is at

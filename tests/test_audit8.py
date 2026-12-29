@@ -151,3 +151,33 @@ def test_sizes_grow_from_a_vertex_along_a_straight_edge():
     M = s.mesh(2., sizes={v: .05})
     d = np.diff(np.sort(M.nodes[M.nodes_of(e)][:, 0]))
     assert d[0] < .07 and (d[1:] / d[:-1]).max() < 1.8 and len(d) == 18          # the integral of ds / h is 17.7
+
+
+@pytest.mark.parametrize("points", [[(0, 0, 0), (3, 1, 0), (6, 0, 1), (9, 2, 0)], [(0, 0, 0), (5, .1, 0), (6, 2, 0), (6, 8, 1)]])
+def test_thin_pipe_along_a_spline_is_not_refused(points):
+    # two neighbouring pieces of the path were taken for places far apart: "comes back to 0 from itself"; 145 of 217 random pipes were refused
+    m = sc.Model()
+    path = m.spline(points)
+    e = path.edges[0]
+    s = m.sweep(m.disk(.05, points[0], normal=tuple(map(float, e.tangent_at(0)))), path)
+    assert s.volume == pytest.approx(pi * .05**2 * e.length, rel=1e-9) and not s.check()
+
+
+@pytest.mark.parametrize("radius, crosses", [(.07, False), (.08, True), (.1, True)])
+def test_end_of_a_path_beside_another_piece(radius, crosses):
+    # the start lies 0.15 beside the path: between one and two radii the pipe ran through itself without a word
+    m = sc.Model()
+    path = m.spline([(0, 0, 0), (2, 2, 0), (4, 0, 0), (2, -2, 0), (0, 0, .15), (-2, 2, .15)])
+    disk = m.disk(radius, normal=tuple(map(float, path.edges[0].tangent_at(0))))
+    if crosses:
+        with pytest.raises(ValueError, match="crosses itself"): m.sweep(disk, path)
+    else:
+        assert not m.sweep(disk, path).check()
+
+
+def test_ends_of_a_path_may_face_each_other():
+    # an open ring with a gap of 0.02 between its ends was refused for a radius of 0.3
+    m = sc.Model()
+    ring = m.arc(2, 0, 2 * pi - .01)
+    s = m.sweep(m.disk(.3, (2, 0, 0), normal=(0, 1, 0)), ring)
+    assert s.volume == pytest.approx(pi * .09 * 2 * (2 * pi - .01), rel=1e-9) and not s.check()
