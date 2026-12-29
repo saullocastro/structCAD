@@ -231,7 +231,7 @@ void main() { float h = mod(gl_FragCoord.x + gl_FragCoord.y, 9.0 * uRatio); colo
 const look = (eye, up) => { const z = unit(eye), x = unit(cross(up, z)); return [x, cross(z, x), z]; };
 const VIEWS = {iso: look([1, -1.3, 0.9], [0, 0, 1]), "+x": look([1, 0, 0], [0, 0, 1]), "-x": look([-1, 0, 0], [0, 0, 1]), "+y": look([0, 1, 0], [0, 0, 1]), "-y": look([0, -1, 0], [0, 0, 1]), "+z": look([0, 0, 1], [0, 1, 0]), "-z": look([0, 0, -1], [0, 1, 0])};
 const MODES = {shaded: "Shaded", hidden: "Shaded, hidden edges dashed", lines: "Hidden lines", glass: "See-through", wire: "Edges only"};
-const SIGNED = [[14, 61, 126], [35, 112, 205], [106, 171, 241], [239, 239, 239], [238, 140, 134], [203, 49, 50], [126, 23, 23]];
+const NOGL = "This view needs WebGL 2, which the browser does not offer.", SIGNED = [[14, 61, 126], [35, 112, 205], [106, 171, 241], [239, 239, 239], [238, 140, 134], [203, 49, 50], [126, 23, 23]];
 
 /** Element with properties and children; text is always set as text. */
 function make(tag, props = {}, ...kids) {
@@ -247,7 +247,7 @@ class Viewer {
     this.tip = make("div", {className: "scv-tip", hidden: true}); this.legend = make("div", {className: "scv-legend", hidden: true}); this.noteBox = make("div", {className: "scv-note"}); this.live = make("div", {className: "scv-live", role: "status", "aria-live": "polite"});
     this.bar = make("div", {className: "scv-bar", role: "toolbar", "aria-label": "View"}); this.panel = make("div", {className: "scv-panel", role: "region", "aria-label": "Properties of the view"}); this.stage = make("div", {className: "scv-stage"}, this.canvas, this.legend, this.noteBox, this.tip, this.bar); root.replaceChildren(this.stage, this.panel, this.live);
     this.panel.hidden = !options.panel; this.events(); const gl = this.gl = this.canvas.getContext("webgl2", {antialias: true, stencil: true, alpha: false, powerPreference: "high-performance"});
-    if (!gl) { this.noteBox.textContent = "This view needs WebGL 2, which the browser does not offer."; this.noteBox.setAttribute("role", "alert"); }
+    if (!gl) { this.noteBox.textContent = NOGL; this.noteBox.setAttribute("role", "alert"); }
     this.canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); this.lost = true; }); this.canvas.addEventListener("webglcontextrestored", () => { this.lost = false; this.start(); this.upload(); this.ask(true); });
     if (gl) this.start(); this.watch = new ResizeObserver(() => this.ask(true)); this.watch.observe(this.stage); this.scheme = matchMedia("(prefers-color-scheme: dark)"); this.onScheme = () => this.colours(); this.scheme.addEventListener("change", this.onScheme); this.colours(); if (scene) this.load(scene); }
 
@@ -261,7 +261,7 @@ class Viewer {
     this.parts = S.parts.map(p => { const c = apply(p.at, S.bodies[p.body].mid); return {...p, T: c.map((x, i) => (x - S.mid[i]) / r), away: c.map((x, i) => (x - S.mid[i]) / r)}; });
     if (this.parts.length > 1) { const m = [0, 1, 2].map(i => this.parts.reduce((a, p) => a + p.T[i], 0) / this.parts.length); for (const p of this.parts) p.away = sub(p.T, m); }
     this.shown = Object.fromEntries([...new Set(S.layers.map(l => l.name))].map(n => [n, keep && n in this.shown ? this.shown[n] : true])); if (!keep) { this.hiddenParts.clear(); this.explode = 0; this.section.on = false; this.section.at = 0; this.R = VIEWS[S.view] || VIEWS.iso; this.shift = [0, 0]; this.zoom = 1; } this.reach();
-    if (this.gl) this.noteBox.textContent = S.note; this.upload(); if (keep && this.held) this.late = true; else this.controls(); this.colours(); if (!keep) this.say(`${S.name || "Model"} opened: ${this.count()}`); }
+    this.noteBox.textContent = this.gl ? S.note : `${NOGL} ${S.note}`; this.upload(); if (keep && this.held) this.late = true; else this.controls(); this.colours(); if (!keep) this.say(`${S.name || "Model"} opened: ${this.count()}`); }
   count() { const S = this.S, f = new Array(S.bodies.length).fill(0), e = f.slice(); for (const l of S.layers) if (l.id !== null) (l.triangles ? f : e)[l.body] += l.count.length; let a = 0, b = 0; for (const p of S.parts) { a += f[p.body]; b += e[p.body]; } return `${S.parts.length > 1 ? S.parts.length + " parts, " : ""}${a} face${a === 1 ? "" : "s"}, ${b} edge${b === 1 ? "" : "s"}`; }
   triangles() { let n = 0; const per = new Array(this.S.bodies.length).fill(0); for (const l of this.gl ? this.layers : this.S.layers) if (l.triangles) per[l.body] += l.t.length / 3; for (const p of this.S.parts) n += per[p.body]; return n; }
   reach() { const away = Math.max(0, ...this.parts.map(p => len(p.away))); this.depth = 0.9 / (1.6 + 2 * this.explode * away + (this.S.move ? 1 : 0)); }
