@@ -1435,7 +1435,14 @@ class FEMesh:
         Notes
         -----
         The point :math:`S(u, v)` of the surface with :math:`(x - S) \cdot S_u = (x - S) \cdot S_v = 0` is found by Newton's method, and the normal is that of
-        :math:`S_u \times S_v` there. The surface is asked without its borders: a plane has no end, so a point beside the face can have the distance zero.
+        :math:`S_u \times S_v` there. The surface is asked without the borders of the face. What lies beyond them depends on :attr:`structcad.api.Face.type`:
+
+        - planes, cylinders, spheres and tori have no end, so a point beside the face can have the distance zero;
+        - a cone ends at its tip. For a point beyond it the tip is the nearest point, with the normal zero;
+        - a spline surface (``"nurbs"``) ends where its splines end, which is at the border of the face or farther out. For a point beyond the end the nearest point on this end counts. The distance
+          is measured to it and the normal is that of the surface there, so the way from the surface to the point does not follow the normal. `feet` shows this: beyond the end, and only there,
+          ``x - feet`` is not parallel to the normal.
+
         A list of points that follow each other closely is the fastest, as each search begins at the last result.
 
         Examples

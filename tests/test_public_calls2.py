@@ -2,6 +2,7 @@
 import collections
 import dataclasses
 import functools
+import math
 import os
 import sys
 import time
@@ -172,6 +173,45 @@ def test_feet():
     assert ball.normals_at(f, np.zeros((0, 3)), feet=True)[2].shape == (0, 3)
     with pytest.raises(TypeError, match="feet"):
         ball.normals_at(f, X, feet=2.0)
+
+
+def test_normals_beyond_the_end_of_a_surface():
+    m = sc.Model(h=1.0)
+    line = m.spline([(0, 0, 0), (1, 0.5, 0), (2, 0, 0)])
+    mesh = line.extrude(m["h"]).mesh(0.1)
+    f, = mesh.shape.faces
+    t = np.array(line.edges[0].tangent_at(1.0))
+    out = np.array([-t[1], t[0], 0])                             # to the convex side
+    Q = np.array([2, 0, 0.5]) + np.array([3 * t, 3 * t + 4 * out, 4 * out, (0, 0, 2.5)])      # beyond the end of the spline, there and beside it, beside only, and beyond the extrusion
+    n, d, y = mesh.normals_at(f, Q, feet=True)
+    assert f.type == "nurbs" and d == pytest.approx([3, 5, 4, 2], abs=1e-9)
+    assert np.abs(y[:3] - (2, 0, 0.5)).max() < 1e-9 and y[3] == pytest.approx([2, 0, 1], abs=1e-9)
+    assert np.abs(np.abs(n @ out) - 1).max() < 1e-9                   # the normal of the end, not the way to the point
+    assert mesh.normals_at(f, [(2, 0, 3)], h=2.0)[1] == pytest.approx([1])
+    # against the nearest of many nodes, for points all around curved surfaces
+    rng = np.random.default_rng(5)
+    for s in (line.extrude((0, 0.3, 1)), line.revolve(1.0, (1, 0, 0), (0, -2, 0))):
+        mesh = s.mesh(0.2)
+        f = mesh.shape.faces[0]
+        X = mesh.nodes[mesh.nodes_of(f)]
+        Q = X.mean(0) + 2 * rng.normal(size=(200, 3))
+        d, D = mesh.normals_at(f, Q)[1], np.sqrt(((Q[:, None] - X[None])**2).sum(2)).min(1)
+        assert (d <= D + 1e-12).all() and (D - d).max() < 0.2
+
+
+def test_normals_at_tips_and_poles():
+    m = sc.Model()
+    for s in (m.cone(2, 1, 1), m.cone(2, 0, 2)):                       # the tip is at z = 2, outside of the first one
+        mesh = s.mesh(0.7)
+        f = next(q for q in mesh.shape.faces if q.type == "cone")
+        n, d, y = mesh.normals_at(f, [(0, 0, 5), (0.1, 0, 2.5), (3, 0, 0), (0.5, 0, 0.5)], feet=True)
+        assert d == pytest.approx([3, math.hypot(0.1, 0.5), math.sqrt(0.5), math.sqrt(0.5)]) and np.abs(y[:2] - (0, 0, 2)).max() < 1e-12 and not n[:2].any()
+        assert np.abs(n[2:] - math.sqrt(0.5) * np.array([1, 0, 1])).max() < 1e-12
+    ball = m.sphere(2.0, center=(1, 1, 1)).mesh(1.0)
+    for f in ball.shape.faces:
+        for z in (-1, 1):
+            n, d, y = ball.normals_at(f, [(1, 1, 1 + 3 * z), (1 + 1e-13, 1, 1 + 0.5 * z), (1, 1, 1)], feet=True)
+            assert d == pytest.approx([1, 1.5, 2]) and np.abs(n[:2] - (0, 0, z)).max() < 1e-12 and np.abs(y[:2] - (1, 1, 1 + 2 * z)).max() < 1e-12
 
 
 # ---------------------------------------------------------------- Model.carry
