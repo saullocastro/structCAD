@@ -126,6 +126,13 @@ on("the script of another person's file is shown and waits, also behind that but
 on("kernel: damaged STEP and IGES files are refused in words, and the model stays", async p => {
   await shown(p); for (const n of ["part.step", "part.iges"]) { const t = fs.readFileSync(file(n), "latin1"); await p.setInputFiles("#file", {name: "cut" + path.extname(n), mimeType: "", buffer: Buffer.from(t.slice(0, t.length / 2 - 7), "latin1")}); await says(p, /^cut\.(step|iges): (STEP|IGES|not an|the file is damaged)/); assert.equal(await viewer(p, "v => v.S.name"), "Plate with a hole"); assert.match((await p.evaluate(() => structcadApp.link())).address, /example=plate/); } }, {start: "?example=plate", skip: !KERNEL});
 
+on("the cap has the area of the cut: as built, turned, far away, small and large; the sizes in the text too", async p => {
+  // the part is 30 x 20 x 10 with a hole of radius 5 along the short side; it is cut in the middle across the hole, and looked at from there. The two colours of the hatching belong to the cap alone
+  for (const [n, k] of [["cut_plain", 1], ["cut_turned", 1], ["far", 1], ["cut_small", 1e-3], ["cut_large", 1e3]]) { await p.setInputFiles("#file", file(n + ".scview")); await shown(p, n === "far" ? "Far" : n.slice(4)); const r = await viewer(p, `v => {
+      const f = v.S.info.filter(i => i && i.type === "plane"), big = f.reduce((a, b) => b.area > a.area ? b : a), z = big.normal, x = f.find(i => Math.abs(i.normal[0] * z[0] + i.normal[1] * z[1] + i.normal[2] * z[2]) < 1e-9).normal, y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
+      v.R = [x, y, z]; v.shown.edges = false; v.section = {on: true, axis: "picked", normal: z, at: 0, flip: false}; const c = v.draw2d(1), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data, col = v.S.layers[0].color[0]; let m = 0; for (let i = 0; i < d.length; i += 4) if ([0.88, 0.55].some(q => [0, 1, 2].every(j => Math.abs(d[i + j] - col[j] * q) < 1.6))) m++; const s = v.scale(); return [m * (2 * v.S.radius / c.width / s[0]) * (2 * v.S.radius / c.height / s[1]), big.area]; }`);
+    near(r[1] / k / k, 600 - 25 * Math.PI, 1e-9); near(r[0] / k / k, 600 - 25 * Math.PI, 0.01); } }, {skip: !GL});
+
 /** Whether nothing lies over the middle of an element, after it was scrolled to. */
 const free = (p, sel) => p.locator(sel).evaluate(e => { e.scrollIntoView({block: "nearest"}); const r = e.getBoundingClientRect(), q = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.width > 0 && !!q && (e === q || e.contains(q)); });
 on("a small screen: every button of the script can be reached, the legend is not covered, and nothing is wider than the screen", async p => {

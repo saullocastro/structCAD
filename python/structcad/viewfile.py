@@ -265,7 +265,7 @@ def read_scene(path):
         raise ValueError("this is not a .scview file")
     if b[:8] != _MAGIC:
         raise ValueError(f"version {b[7:8]!r} of the format is not known")
-    n, k = (int(x) for x in np.frombuffer(b, "<u4", 2, 8))
+    n, k = (int(x) for x in np.frombuffer(b, "<u4", 2, 8)) if len(b) >= 16 else (0, 0)
     if len(b) != 16 + n + k:
         raise ValueError(f"the file is damaged: it has {len(b)} bytes instead of {16 + n + k}")
 
@@ -274,10 +274,18 @@ def read_scene(path):
             if set(a) == {"at", "n", "type"}:
                 if "<" + str(a["type"]) not in _CODE:
                     raise ValueError("the file is damaged: unknown type of an array")
+                if not all(type(a[q]) is int and a[q] >= 0 for q in ("at", "n")) or a["at"] + a["n"] * int(a["type"][1]) > k:
+                    raise ValueError("the file is damaged: an array lies outside of the binary part")
                 return np.frombuffer(b, "<" + a["type"], a["n"], 16 + n + a["at"])
             return {k: fetch(v) for k, v in a.items()}
         return [fetch(v) for v in a] if isinstance(a, list) else a
-    return fetch(json.loads(b[16:16 + n]))
+    try:
+        data = json.loads(b[16:16 + n])
+        if not isinstance(data, dict):
+            raise ValueError("it is not an object")
+        return fetch(data)
+    except (json.JSONDecodeError, UnicodeDecodeError, RecursionError) as e:
+        raise ValueError(f"the file is damaged: its description cannot be read ({type(e).__name__})") from None
 
 
 def write_view(shape, path, compress=True, **kw):

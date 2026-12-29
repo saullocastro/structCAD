@@ -17,6 +17,8 @@ bad = (m.box(m["a"], 20, 10) - m.cylinder(m["r"], 10, origin=(15, 10, 0)).tag(EV
 bad.export(at("evil.scview"))
 part.show(name="Part", units="mm").export(at("page.html"))
 part.translate(1e6 + 0.25, -2e6, 3e5).show(name="Far", units="mm").export(at("far.scview"))
+for n, s in dict(plain=part, turned=part.rotate(0.7, axis=(1, 2, 3)), small=part.scale(1e-3), large=part.scale(1e3)).items():
+    s.show(name=n).export(at(f"cut_{n}.scview"))
 q = part.mesh(6.0, order=2)
 same = np.full(len(q.nodes), 3.5)
 q.show(field=same, name="constant", fields={"narrow": 1e5 + q.nodes[:, 0] / 30}, title="Fields").export(at("fields.scview"))
