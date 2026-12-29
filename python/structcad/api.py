@@ -17,7 +17,7 @@ import weakref as _weakref
 import warnings as _warnings
 import numpy as _np
 from . import _core
-from .arguments import warn as _warn
+from .arguments import no_attribute as _no_attribute, warn as _warn
 from .cliff import one_edge, wide
 from .reshape import _all_faces
 from .stations import Station, Stations
@@ -215,6 +215,12 @@ def _corner(what, origin, center, half):
     return tuple(c - sum(h[i] for h in half) for i, c in enumerate(center))
 
 
+def _sized(shape, *sizes):
+    """The shape, with those of its sizes (name, value) that must stay positive in a rebuild: what makes the shape would turn it over without a word."""
+    shape._sizes = [q for q in sizes if isinstance(q[1], Expr)] or None
+    return shape
+
+
 def _unit(a):
     if len(a) != 3:
         raise ValueError(f"a direction needs three coordinates, not {len(a)}")
@@ -247,6 +253,9 @@ def _place(x):
 class _Entity:
     def __init__(self, model, index):
         self.model, self.index = model, index
+
+    def __getattr__(self, name):                                        # only reached for names that do not exist
+        raise _no_attribute(self, name, _PLACES.get(type(self).__name__, {}))
 
     def __eq__(self, o):
         return type(self) is type(o) and self.model is o.model and self.index == o.index
@@ -388,6 +397,10 @@ class Edge(_Entity):
         -------
         tuple of float
             ``(x, y, z)``, the same as ``point_at(0.5)``. Except on lines and circles it is in general not halfway along the length.
+
+        See Also
+        --------
+        Edge.centroid : Centre of the length, which on a curved edge is beside the curve.
         """)
     tags = property(lambda s: s._i["tags"], doc="""Tags of the edge.
 
@@ -423,6 +436,62 @@ class Edge(_Entity):
         and not on an approximation.
         """
         return self.model._m.measured(_core.Body.of([], [self.index], []), 1)[0]
+
+    @property
+    def centroid(self):
+        r"""Centroid of the length.
+
+        Returns
+        -------
+        tuple of float
+            ``(x, y, z)``. On a line it is :attr:`midpoint`; on a curved edge it is in general not a point of the edge.
+
+        See Also
+        --------
+        Edge.midpoint : A point on the edge.
+        Edge.measure : The centroid with its derivatives.
+
+        Notes
+        -----
+        The integral :math:`\frac{1}{L} \int x \, ds` over the edge, by the rules described in :meth:`Shape.measure`.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> tuple(sc.Model().line((0, 0, 0), (4, 2, 0)).edges[0].centroid)
+        (2.0, 1.0, 0.0)
+        """
+        return tuple(self.model._m.measured(_core.Body.of([], [self.index], []), 1)[1:4])
+
+    def measure(self):
+        """Measure, centroid and second moments of this face or edge, with their derivatives.
+
+        See :doc:`/guide/10_mass_properties`.
+
+        Returns
+        -------
+        dict
+            As :meth:`Shape.measure`: ``measure`` is the area of a face or the length of an edge; with ``centroid``, ``moments``, and ``d_measure``,
+            ``d_centroid``, ``d_moments``, whose last axis stands for the parameters in the order of :attr:`Model.names`.
+
+        See Also
+        --------
+        Shape.measure : Theory, and the same for a whole shape.
+
+        Notes
+        -----
+        The derivatives hold for the edge or face as it moves with its ends or its outline.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(r=2.0)
+        >>> arc = m.arc(m["r"], 0, sc.rad(180)).edges[0]
+        >>> q = arc.measure()                                   # the centroid of a half circle is at 2 r / pi
+        >>> print(round(arc.centroid[1], 6), q["d_centroid"][1].round(6), q["d_measure"].round(6))
+        1.27324 [0.63662] [3.141593]
+        """
+        return Shape(self.model, _core.Body.of(*(([], [self.index]) if isinstance(self, Edge) else ([self.index], [])), [])).measure()
 
     def point_at(self, f):
         """Point at a fraction of the parameter range.
@@ -993,8 +1062,15 @@ class Face(_Entity):
         -------
         tuple of float
             ``(x, y, z)``. On a curved face it is in general not a point of the face.
+
+        See Also
+        --------
+        Face.point : A point on the face.
+        Face.measure : The centroid with its derivatives.
         """
         return tuple(self.model._m.measured(_core.Body.of([self.index], [], []), 2)[1:4])
+
+    measure = Edge.measure
 
     def spline(self, tol=None, box=False):
         """The face as one rational B-spline surface, with derivatives and trimming, for isogeometric analysis.
@@ -1063,6 +1139,11 @@ class Face(_Entity):
 _ELSEWHERE = dict(union="fuse() or +", join="fuse() or +", subtract="cut() or -", difference="cut() or -", intersect="common() or &", intersection="common() or &", split="fragment() or |", move="translate()", moved="translate()",
                   rotated="rotate()", bounding_box="bbox", center_of_mass="centroid", center="centroid, or the middle of bbox", mass="volume and a density, or structcad.structural.mass_properties()", save="export()", to_step="export('part.step')",
                   round="fillet()", hollow="shell()", select="a tag or a rule as argument of the operation, faces_with(), or a comprehension over faces and edges", surface_area="area", is_valid="check(), a list that is empty for a sound shape")
+# the same for the entities; other words are compared with the names that exist
+_PLACES = dict(Edge=dict(center="centroid, or midpoint, which is on the edge", centre="centroid, or midpoint, which is on the edge", middle="midpoint", point="midpoint, or point_at(f)", start="vertices[0].point", end="vertices[1].point", direction="tangent", normal="tangent, or the normal of one of faces",
+                         radius="1 / curvature", expr="expr_at(f)", bbox="centroid and vertices"),
+               Face=dict(center="centroid, or point, which is on the face", centre="centroid, or point, which is on the face", midpoint="point, or centroid", vertices="edges, whose vertices they are", bbox="shape.sheet([face]).bbox"),
+               Vertex={k: "point" for k in ("x", "y", "z", "position", "location", "coordinates", "centroid", "midpoint", "center")})
 _MOVES = ("_translate", "_rotate", "_mirror", "_scale")
 
 
@@ -1135,6 +1216,7 @@ class Shape:
             body, self.info = body
         self.model, self._b, self._recipe = model, body, recipe
         self._of, self._touch = None, None                              # shape that a solid was taken from; see _contacts()
+        self._sizes = None                                              # see _sized()
         self._groups = None                                             # tools of a Boolean operation that were one operand
         self._angles = None                                             # angles at the edges, see Edge.angle
         self._sides = None                                              # convex or concave, see Edge.concave
@@ -1359,9 +1441,7 @@ class Shape:
         return self.model._new("_sheet", self, faces)
 
     def __getattr__(self, name):                                        # only reached for names that do not exist
-        if name in _ELSEWHERE:
-            raise AttributeError(f"Shape has no {name!r}: use {_ELSEWHERE[name]}")
-        raise AttributeError(f"{type(self).__name__!r} object has no attribute {name!r}", name=name, obj=self)
+        raise _no_attribute(self, name, _ELSEWHERE)
 
     def __repr__(self):
         f, e, v = self._ent()
@@ -1683,7 +1763,7 @@ class Shape:
             r.append(part)
         return r
 
-    def offset_wire(self, distance, joints="round", normal=None):
+    def offset_wire(self, distance, joints="round", normal=None, *, whole=False):
         r"""Parallel wire at a distance from a planar wire, without the parts that would be too close to it.
 
         See :doc:`/curves_fill`.
@@ -1699,11 +1779,14 @@ class Shape:
         normal : sequence of 3 float or Expr, optional
             Normal of the plane; needed for the side of an open wire and for a straight wire that is not in a plane z = const. Default: the
             normal with a positive largest component, as in `Model.face`.
+        whole : bool, optional
+            If True, a moved edge stays one edge wherever it is smooth, however far it turns. By default a curve other than a line or an arc is divided where it has turned by 1.6 rad.
 
         Returns
         -------
         Shape
-            Wire in the direction of the original, on both sides of it. It can consist of several parts, ``info["loops"]`` tells how many and `loops` gives them.
+            Wire in the direction of the original, on both sides of it. It can consist of several parts, ``info["loops"]`` tells how many and `loops` gives them. ``info["error"]`` is the
+            largest distance found between an interpolated curve and the exact parallel, 0 for lines and arcs.
 
         Raises
         ------
@@ -1717,7 +1800,8 @@ class Shape:
 
         Notes
         -----
-        Lines and circles stay exact, other curves are interpolated to 1e-11 of the size. The moved edges and joints form a closed chain.
+        Lines and circles stay exact, other curves are interpolated with degree 9 to 1e-11 of the size, by halving the intervals between the knots; `whole` changes the number of edges and not this limit.
+        The moved edges and joints form a closed chain.
         The number of its turns around the points next to it changes by one at each crossing; the border between one and zero is
         the result. For round joints this is the set of points at the given distance from a closed wire, which has the perimeter
         :math:`P + 2 \pi d` outside a convex wire of perimeter :math:`P` [1]_. Parts of edges with a smaller radius of curvature than the distance disappear.
@@ -1732,10 +1816,17 @@ class Shape:
         >>> m = sc.Model(t=0.1)
         >>> w = m.polyline([(0, 0, 0), (4, 0, 0), (0, 3, 0)], closed=True)
         >>> frame = m.face(w, w.offset_wire(-m["t"]))
+
+        A frame that follows an elliptic skin, as one edge:
+
+        >>> skin = m.ellipse_arc(1120, 1000, -0.75, 0.75)
+        >>> inner = skin.offset_wire(-1.4, whole=True)
+        >>> len(skin.offset_wire(-1.4).edges), len(inner.edges), inner.info["error"] < 1e-8
+        (2, 1, True)
         """
         if joints not in ("round", "sharp", "natural"):
             raise ValueError("joints must be 'round', 'sharp' or 'natural'")
-        return self.model._new("_offset_wire", self, distance, ("round", "sharp", "natural").index(joints), None if normal is None else tuple(normal))
+        return self.model._new("_offset_wire", self, distance, ("round", "sharp", "natural").index(joints), None if normal is None else tuple(normal), *([True] if whole else []))
 
     def fillet_corners(self, radius, corners=None):
         """Round the corners of a planar wire with arcs tangent to both edges.
@@ -4214,6 +4305,7 @@ class Shape:
         See Also
         --------
         faces_with
+        tag_edges : The same for edges.
         Face.tag : Tag of one face, in place.
         Edge.tag : Tag of one edge, in place, e.g. for the supports of a sheet.
 
@@ -4232,6 +4324,60 @@ class Shape:
         6.0
         """
         return self.model._new("_tag", self, name) if faces is None else self.model._new("_tag", self, name, faces)
+
+    def tag_edges(self, name, edges=None):
+        """Tag the edges that a rule selects, or all edges.
+
+        See :doc:`/guide/02_parameters`.
+
+        Parameters
+        ----------
+        name : str
+            Tag.
+        edges : callable, str or list of Edge, optional
+            Rule ``edge -> bool``; or a tag, that of an edge or of the faces around which the edges are, as in :meth:`fillet`, or two as in ``"zmax & ymax"``; or edges of this shape. By
+            default all edges. A rule and a tag are looked at again by :meth:`rebuild`; a list cannot be rebuilt.
+
+        Returns
+        -------
+        Shape
+            The same shape with the tag. This one does not get it.
+
+        Raises
+        ------
+        ValueError
+            If no edge is selected.
+
+        See Also
+        --------
+        edges_with : The edges with a tag.
+        tag : The same for faces.
+        Edge.tag : Tag of one edge, in place.
+
+        Notes
+        -----
+        A rule is taken at its word: smooth edges, such as the seam of a cylinder, get the tag if the rule is true for them. A tag means only the edges where its faces have a corner.
+
+        Operations pass the tags of edges on as those of faces: to copies, to the parts of an edge that a Boolean divides, and to the edges that a blend, an offset or a draft moves. Two edges that
+        become one have the tags of both. An edge that vanishes, as below a fillet, takes its tag with it, and the new edges beside it have none. In a union, an edge with a tag stays also where the faces
+        beside it could be one, see :meth:`fuse`.
+
+        In a mesh the tag is a name for :meth:`structcad.mesh.FEMesh.nodes_of` and for ``sizes``, in a file of Abaqus a set of nodes, in one of Gmsh a physical group of line elements. If faces have the same tag,
+        ``nodes_of`` gives the nodes of the faces.
+
+        Examples
+        --------
+        The clamped edge of a plate with a hole, also for another length:
+
+        >>> import structcad as sc
+        >>> m = sc.Model(L=4.0)
+        >>> plate = m.rect(m["L"], 2).tag_edges("clamped", lambda e: e.midpoint[0] < 1e-9) - m.disk(0.3, (1, 0, 0))
+        >>> mesh = plate.rebuild(L=6.0).mesh(0.5)
+        >>> x = mesh.nodes[mesh.nodes_of("clamped")]
+        >>> bool((x[:, 0] == 0).all()), round(float(x[:, 1].max()), 9)
+        (True, 2.0)
+        """
+        return self.model._new("_tag_edges", self, name) if edges is None else self.model._new("_tag_edges", self, name, edges)
 
     # -- measures; each has a companion returning derivatives with respect to all parameters
     def _props(self, dim=None, about=(0.0, 0.0, 0.0)):
@@ -5568,7 +5714,7 @@ class Shape:
         KeyError
             If a parameter is unknown.
         ValueError
-            If the shape has no recipe, or if edges or faces were selected by a list.
+            If the shape has no recipe, or if edges or faces were selected by a list. Also for values that the functions which made the shape would refuse, such as a negative length of a box.
 
         Warns
         -----
@@ -5822,6 +5968,9 @@ class Model:
             raise KeyError(f"unknown parameter {name!r}: the model has " + (", ".join(self._p) or "no parameters"))
         return self._p[name]
 
+    def __getattr__(self, name):                                        # only reached for names that do not exist
+        raise _no_attribute(self, name)
+
     def __repr__(self):
         v = self.values
         return "<Model: " + (", ".join(f"{k}={x:.6g}" for k, x in list(v.items())[:12]) + (f", ... ({len(v)} parameters)" if len(v) > 12 else "") if v else "no parameters") + ">"
@@ -5856,6 +6005,125 @@ class Model:
             ``{name: value}``.
         """
         return {k: e.value for k, e in self._p.items()}
+
+    # -- derivatives of expressions
+    def gradient(self, x):
+        """Derivatives of expressions with respect to all parameters.
+
+        See :doc:`/guide/02_parameters`.
+
+        Parameters
+        ----------
+        x : Expr, float, or nested list, tuple or array of them
+            Expressions of this model, e.g. a mass, a thickness or the coordinates of a point. The derivatives of a plain number are zero.
+
+        Returns
+        -------
+        numpy.ndarray
+            Shape of `x` and one more axis at the end for the parameters, in the order of :attr:`names`.
+
+        Raises
+        ------
+        TypeError
+            If something in `x` is neither a number nor an expression.
+        ValueError
+            If an expression belongs to another model, or has no derivative at the current values, such as ``sqrt(a)`` at ``a = 0``.
+
+        See Also
+        --------
+        sensitivity : With respect to one parameter, or some of them.
+        Shape.measure : Derivatives of volumes, areas, lengths and centroids.
+        structcad.mesh.FEMesh.jacobian : Of the nodes of a mesh.
+
+        Notes
+        -----
+        The expressions are evaluated with dual numbers for eight parameters at a time, together, so that what they have in common is evaluated once [1]_. The derivatives are exact to rounding.
+        Coordinates that were measured on a shape, as :attr:`Vertex.expr`, are included. Where ``minimum``, ``maximum`` or ``abs`` have a kink, the derivative is that of one side.
+
+        References
+        ----------
+        .. [1] A. Griewank and A. Walther, *Evaluating Derivatives: Principles and Techniques of Algorithmic Differentiation*,
+           2nd ed., SIAM, 2008. doi:10.1137/1.9780898717761
+
+        Examples
+        --------
+        The mass of a tube, by its radius and its thickness:
+
+        >>> import math
+        >>> import structcad as sc
+        >>> m = sc.Model(r=100.0, t=2.0)
+        >>> mass = 2 * math.pi * m["r"] * m["t"] * 1500 * 2.7e-6
+        >>> print(mass, m.gradient(mass).round(6))
+        <Expr 5.089380099> [0.050894 2.54469 ]
+        >>> print(m.gradient([m["r"] / m["t"], m["r"] * 2]))
+        [[  0.5 -25. ]
+         [  2.    0. ]]
+        """
+        return self._rates(x, "gradient")
+
+    def sensitivity(self, x, name):
+        """Derivatives of expressions with respect to one parameter, or some of them.
+
+        See :doc:`/guide/02_parameters`.
+
+        Parameters
+        ----------
+        x : Expr, float, or nested list, tuple or array of them
+            Expressions of this model, as for :meth:`gradient`.
+        name : str or list of str
+            Name of a parameter, or several.
+
+        Returns
+        -------
+        float or numpy.ndarray
+            For one name an array with the shape of `x`, or a float for a single expression. For a list of names one more axis at the end, in the order of the list.
+
+        Raises
+        ------
+        KeyError
+            If a name is unknown.
+        TypeError, ValueError
+            As for :meth:`gradient`.
+
+        See Also
+        --------
+        gradient : All parameters.
+        structcad.mesh.FEMesh.sensitivity : The same for the nodes of a mesh.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(a=3.0, b=4.0)
+        >>> d = sc.hypot(m["a"], m["b"])
+        >>> round(m.sensitivity(d, "a"), 9), m.sensitivity(d, ["b", "a"]).round(9)
+        (0.6, array([0.8, 0.6]))
+        """
+        one = isinstance(name, str)
+        names = [name] if one else list(name) if isinstance(name, (list, tuple)) else None
+        if names is None or not all(isinstance(n, str) for n in names):
+            raise TypeError(f"sensitivity(): name must be the name of a parameter or a list of them, not {name!r}")
+        if bad := [n for n in names if n not in self._p]:
+            raise KeyError(f"unknown parameters {bad}: the model has {', '.join(self._p) or 'none'}")
+        have = self.names
+        r = self._rates(x, "sensitivity", names)[..., [have.index(n) for n in names]]
+        return r if not one else r[..., 0] if r.ndim > 1 else float(r[0])
+
+    def _rates(self, x, what, names=None):
+        try:
+            a = _np.array(x, object)                                    # an expression is no sequence
+        except ValueError:
+            a = None
+        q = [] if a is None else a.ravel().tolist()
+        if a is None or any(isinstance(e, (list, tuple)) for e in q):
+            raise ValueError(f"{what}(): the rows of x have different lengths")
+        for i, e in enumerate(q):
+            _arguments.value(e, f"{what}(): " + ("x" if a.ndim == 0 else f"x, item {i}"))
+        self._own(q)
+        d = _np.asarray(_core.expr_rates(self._m, [e if isinstance(e, Expr) else Expr(float(e)) for e in q])[1]).reshape(len(q), len(self._p))
+        for i, k in _np.argwhere(~_np.isfinite(d)):
+            if names is None or self.names[k] in names:
+                raise ValueError(f"{what}(): " + ("x" if a.ndim == 0 else f"x, item {i}") + f", {q[i]!r}, has no finite derivative with respect to {self.names[k]!r} at the current values of the parameters")
+        return d.reshape(*a.shape, len(self._p))
 
     # -- recipes
     def _new(self, op, *args, **kw):
@@ -5987,9 +6255,13 @@ class Model:
             catch_up(s._at)
             last = s._at
             op, args, kw = s._recipe
+            sizes = s._sizes and [(what, self._map.get(x)) for what, x in s._sizes]
+            for what, x in sizes or ():
+                _arguments.positive(x, what)
             args, kw = [self._tr(a) for a in args], {k: self._tr(v) for k, v in kw.items()}
             self._groups = s._groups                                    # the same order of faces as in the original
             r = self._new(op, *args, **kw)
+            r._sizes = sizes
             if src._marked:
                 self._retag(s, r, 0, last)
             self._cache[id(s)] = r
@@ -6649,6 +6921,7 @@ class Model:
         radius = _radius("helix", radius, diameter)
         if sum(q is not None for q in (pitch, turns, height)) != 2:
             raise ValueError("give two of pitch, turns and height")
+        sizes = [("helix(): turns", turns), ("helix(): end_radius", end_radius)]
         if turns is None:
             if _val(pitch) == 0:
                 raise ValueError("the pitch is zero: give the number of turns")
@@ -6656,7 +6929,7 @@ class Model:
         elif height is None:
             height = pitch * turns
         x, y, n = _frame(axis, xdir)
-        return self._new("_helix", tuple(origin), x, y, n, radius, radius if end_radius is None else end_radius, height, -turns if left else turns)
+        return _sized(self._new("_helix", tuple(origin), x, y, n, radius, radius if end_radius is None else end_radius, height, -turns if left else turns), *sizes)
 
     def approximate(self, points, tol=None, degree=3, n_control=None, params=None):
         """B-spline curve near given points (least squares), from the first point to the last.
@@ -6970,7 +7243,7 @@ class Model:
         x, y, _ = _frame(normal, xdir)
         o = _corner("rect", origin, center, ([a / 2 * q for q in x], [b / 2 * q for q in y]))
         P = [tuple(o[i] + s * a * x[i] + t * b * y[i] for i in range(3)) for s, t in ((0, 0), (1, 0), (1, 1), (0, 1))]
-        return self.polygon(P)
+        return _sized(self.polygon(P), ("rect(): a", a), ("rect(): b", b))
 
     def disk(self, radius=None, center=(0, 0, 0), normal=(0, 0, 1), xdir=None, *, diameter=None):
         """Make a circular disk.
@@ -7057,7 +7330,8 @@ class Model:
         x, y, _ = _frame(normal, xdir)
         a, r = (length - width) / 2, width / 2
         at = lambda p, q: tuple(c + p * u + q * v for c, u, v in zip(center, x, y))
-        return self.face(self.wire(self.line(at(-a, -r), at(a, -r)), self.arc3(at(a, -r), at(a + r, 0.0), at(a, r)), self.line(at(a, r), at(-a, r)), self.arc3(at(-a, r), at(-a - r, 0.0), at(-a, -r))))
+        s = self.face(self.wire(self.line(at(-a, -r), at(a, -r)), self.arc3(at(a, -r), at(a + r, 0.0), at(a, r)), self.line(at(a, r), at(-a, r)), self.arc3(at(-a, r), at(-a - r, 0.0), at(-a, -r))))
+        return _sized(s, ("slot(): width", width), ("slot(): the length less the width", 2 * a))
 
     def involute_spline(self, size=None, center=(0, 0, 0), normal=(0, 0, 1), xdir=None, *, teeth=None, module=None, diameter=None, internal=False, allowance=0.0):
         r"""Cross-section of an involute spline of DIN 5480 or ISO 4156, of a shaft or of the hole in its hub.
@@ -7858,7 +8132,7 @@ class Model:
         >>> round(b.volume, 9), b.measure()['d_measure'].round(9)
         (8.0, array([2.]))
         """
-        return self._new("_box", a, b, c, _corner("box", origin, center, ((a / 2, 0.0, 0.0), (0.0, b / 2, 0.0), (0.0, 0.0, c / 2))))
+        return _sized(self._new("_box", a, b, c, _corner("box", origin, center, ((a / 2, 0.0, 0.0), (0.0, b / 2, 0.0), (0.0, 0.0, c / 2)))), ("box(): a", a), ("box(): b", b), ("box(): c", c))
 
     def polyhedron(self, points, faces):
         """Solid with plane faces.
@@ -8145,7 +8419,7 @@ class Model:
         """
         if not 0 < _val(r) < _val(R):
             raise ValueError(f"the radius of the tube of a torus must be positive and smaller than the one of its centre line, here r = {_val(r):.6g} and R = {_val(R):.6g}")
-        return self._new("_torus", tuple(center), tuple(axis), xdir if xdir is None else tuple(xdir), R, r)
+        return _sized(self._new("_torus", tuple(center), tuple(axis), xdir if xdir is None else tuple(xdir), R, r), ("torus(): r", r), ("torus(): R less r", R - r))
 
     # -- features
     def extrude(self, shape, vector):
@@ -8776,9 +9050,9 @@ class Model:
     def _loop_(self, s, k):
         return _core.Body.of([], s._parts()[k], [])
 
-    def _offset_wire_(self, s, d, joint, n):
-        b, k = _core.offset_wire(self._m, s._b, d, joint, n)
-        return b, dict(loops=k)
+    def _offset_wire_(self, s, d, joint, n, whole=False):
+        b, k, error = _core.offset_wire(self._m, s._b, d, joint, n, whole)
+        return b, dict(loops=k, error=error)
 
     def _corners_(self, s, rule, a, b, chamfer):
         if rule is None or callable(rule):
@@ -9508,6 +9782,15 @@ class Model:
         if not s.dim:
             raise ValueError("there is no face or edge to tag")
         return self._m.tagged(s._b, name)
+
+    def _tag_edges_(self, s, name, edges=None):
+        if edges is None or callable(edges):                            # a rule is taken at its word: seams too
+            sel = [e.index for e in s.edges if edges is None or edges(e)]
+            if not sel:
+                raise ValueError("no edges selected: " + (self._nothing(s, edges, "edge") if edges else "the shape has none"))
+        else:
+            sel = self._edges(s, edges)
+        return self._m.tagged_edges(s._b, name, sel)
 
     def _box_(self, a, b, c, o): return self._m.box(a, b, c, o)
 

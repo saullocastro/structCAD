@@ -18,6 +18,15 @@ Body tagged(Model &m, const Body &b, const std::string &name, const std::vector<
   for (int &f : r.faces) f = face(f);
   if (done.empty() && !only) for (int &e : r.edges) { Edge q = m.E[e]; add(q.tags); m.E.push_back(q); e = (int)m.E.size() - 1; }
   return r; }
+// A tag belongs to an edge, and b and other shapes with this edge do not get it: so the edges are copied, and the faces whose outlines name them.
+Body tagged_edges(Model &m, const Body &b, const std::string &name, const std::vector<int> &edges) {
+  Body r = b; std::map<int, int> to, done; for (int e : edges) if (!to.count(e)) { Edge q = m.E.at(e); add_tag(q.tags, name); m.E.push_back(q); to[e] = (int)m.E.size() - 1; }
+  auto edge = [&](int &e) { const auto it = to.find(e); if (it == to.end()) return false; e = it->second; return true; };
+  auto face = [&](int f) { const auto it = done.find(f); if (it != done.end()) return it->second; Face q = m.F[f]; bool any = false; for (auto &l : q.loops) for (auto &h : l) any |= edge(h.e); if (any) { m.F.push_back(q); return done[f] = (int)m.F.size() - 1; } return done[f] = f; };
+  for (auto &s : r.solids) for (auto &sh : s.shells) for (auto &u : sh) u.f = face(u.f);
+  for (int &f : r.faces) f = face(f);
+  for (int &e : r.edges) edge(e);
+  return r; }
 
 // The sides of a box are named by where they lie on it. In a cut they bound a recess from the other side: its floor is not the lowest face of anything. Copies, as a tool that lies wholly inside gives its own faces.
 Body mk_cut_names(Model &m, const Body &r, const Body &a, const std::vector<Body> &tools) {

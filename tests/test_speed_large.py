@@ -52,22 +52,23 @@ def test_part_cut_off_after_other_operations():
 @pytest.mark.parametrize("name", list(VOLUME))
 def test_time_grows_slower_than_the_part(name):
     """16 times as many holes: far less than 16 times the time (measured: 3 to 4)."""
-    T = []
-    for k in (7, 28):
-        f = one_operation(name, *plate_with_holes(k))
+    parts, best = [one_operation(name, *plate_with_holes(k)) for k in (7, 28)], [1e9, 1e9]
+    for f in parts:
         f().volume
-        gc.collect()
-        gc.disable()
-        try:
-            best = 1e9
+    gc.collect()
+    gc.disable()
+    try:
+        for _ in range(3):                                  # a busy computer: more measurements can only make the best times better
             for _ in range(60):
-                t = time.perf_counter()
-                f()
-                best = min(best, time.perf_counter() - t)
-        finally:
-            gc.enable()
-        T.append(best)
-    assert T[1] < 12*T[0], T
+                for i, f in enumerate(parts):               # in turn, so that a slow moment meets both
+                    t = time.perf_counter()
+                    f()
+                    best[i] = min(best[i], time.perf_counter() - t)
+            if best[1] < 12*best[0]:
+                break
+    finally:
+        gc.enable()
+    assert best[1] < 12*best[0], best
 
 
 def test_offset_of_a_thin_part_is_refused_at_once():

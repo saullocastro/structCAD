@@ -17,6 +17,8 @@ Parameters
     Model.param
     Model.names
     Model.values
+    Model.gradient
+    Model.sensitivity
     Model.at
 
     Model.carry
@@ -24,6 +26,8 @@ Parameters
 .. automethod:: Model.param
 .. autoproperty:: Model.names
 .. autoproperty:: Model.values
+.. automethod:: Model.gradient
+.. automethod:: Model.sensitivity
 .. automethod:: Model.at
 
 .. automethod:: Model.carry

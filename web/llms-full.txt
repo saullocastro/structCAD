@@ -56,6 +56,57 @@ Returns:
   dict
       ``{name: value}``.
 
+### Model.gradient(x)
+Derivatives of expressions with respect to all parameters.
+
+See `/guide/02_parameters`.
+Parameters:
+  x : Expr, float, or nested list, tuple or array of them
+      Expressions of this model, e.g. a mass, a thickness or the coordinates of a point. The derivatives of a plain number are zero.
+Returns:
+  numpy.ndarray
+      Shape of `x` and one more axis at the end for the parameters, in the order of `names`.
+Raises:
+  TypeError
+      If something in `x` is neither a number nor an expression.
+  ValueError
+      If an expression belongs to another model, or has no derivative at the current values, such as ``sqrt(a)`` at ``a = 0``.
+Examples:
+  The mass of a tube, by its radius and its thickness:
+  >>> import math
+  >>> import structcad as sc
+  >>> m = sc.Model(r=100.0, t=2.0)
+  >>> mass = 2 * math.pi * m["r"] * m["t"] * 1500 * 2.7e-6
+  >>> print(mass, m.gradient(mass).round(6))
+  <Expr 5.089380099> [0.050894 2.54469 ]
+  >>> print(m.gradient([m["r"] / m["t"], m["r"] * 2]))
+  [[  0.5 -25. ]
+   [  2.    0. ]]
+
+### Model.sensitivity(x, name)
+Derivatives of expressions with respect to one parameter, or some of them.
+
+See `/guide/02_parameters`.
+Parameters:
+  x : Expr, float, or nested list, tuple or array of them
+      Expressions of this model, as for `gradient`.
+  name : str or list of str
+      Name of a parameter, or several.
+Returns:
+  float or numpy.ndarray
+      For one name an array with the shape of `x`, or a float for a single expression. For a list of names one more axis at the end, in the order of the list.
+Raises:
+  KeyError
+      If a name is unknown.
+  TypeError, ValueError
+      As for `gradient`.
+Examples:
+  >>> import structcad as sc
+  >>> m = sc.Model(a=3.0, b=4.0)
+  >>> d = sc.hypot(m["a"], m["b"])
+  >>> round(m.sensitivity(d, "a"), 9), m.sensitivity(d, ["b", "a"]).round(9)
+  (0.6, array([0.8, 0.6]))
+
 ### Model.at(**params)
 Make an empty model with the same parameters at other values.
 
@@ -1656,7 +1707,7 @@ Returns:
   list of Shape
       One wire for each part.
 
-### Shape.offset_wire(distance, joints='round', normal=None)
+### Shape.offset_wire(distance, joints='round', normal=None, whole=False)
 Parallel wire at a distance from a planar wire, without the parts that would be too close to it.
 
 See `/curves_fill`.
@@ -1670,9 +1721,12 @@ Parameters:
   normal : sequence of 3 float or Expr, optional
       Normal of the plane; needed for the side of an open wire and for a straight wire that is not in a plane z = const. Default: the
       normal with a positive largest component, as in `Model.face`.
+  whole : bool, optional
+      If True, a moved edge stays one edge wherever it is smooth, however far it turns. By default a curve other than a line or an arc is divided where it has turned by 1.6 rad.
 Returns:
   Shape
-      Wire in the direction of the original, on both sides of it. It can consist of several parts, ``info["loops"]`` tells how many and `loops` gives them.
+      Wire in the direction of the original, on both sides of it. It can consist of several parts, ``info["loops"]`` tells how many and `loops` gives them. ``info["error"]`` is the
+      largest distance found between an interpolated curve and the exact parallel, 0 for lines and arcs.
 Raises:
   ValueError
       If the wire is not planar, nothing is left at this distance, the topology of the result changes at exactly this distance, or
@@ -1682,6 +1736,11 @@ Examples:
   >>> m = sc.Model(t=0.1)
   >>> w = m.polyline([(0, 0, 0), (4, 0, 0), (0, 3, 0)], closed=True)
   >>> frame = m.face(w, w.offset_wire(-m["t"]))
+  A frame that follows an elliptic skin, as one edge:
+  >>> skin = m.ellipse_arc(1120, 1000, -0.75, 0.75)
+  >>> inner = skin.offset_wire(-1.4, whole=True)
+  >>> len(skin.offset_wire(-1.4).edges), len(inner.edges), inner.info["error"] < 1e-8
+  (2, 1, True)
 
 ### Shape.fillet_corners(radius, corners=None)
 Round the corners of a planar wire with arcs tangent to both edges.
@@ -2948,6 +3007,32 @@ Examples:
   >>> print(round(sum(f.area for f in bracket.faces_with("support")), 9))
   6.0
 
+### Shape.tag_edges(name, edges=None)
+Tag the edges that a rule selects, or all edges.
+
+See `/guide/02_parameters`.
+Parameters:
+  name : str
+      Tag.
+  edges : callable, str or list of Edge, optional
+      Rule ``edge -> bool``; or a tag, that of an edge or of the faces around which the edges are, as in `fillet`, or two as in ``"zmax & ymax"``; or edges of this shape. By
+      default all edges. A rule and a tag are looked at again by `rebuild`; a list cannot be rebuilt.
+Returns:
+  Shape
+      The same shape with the tag. This one does not get it.
+Raises:
+  ValueError
+      If no edge is selected.
+Examples:
+  The clamped edge of a plate with a hole, also for another length:
+  >>> import structcad as sc
+  >>> m = sc.Model(L=4.0)
+  >>> plate = m.rect(m["L"], 2).tag_edges("clamped", lambda e: e.midpoint[0] < 1e-9) - m.disk(0.3, (1, 0, 0))
+  >>> mesh = plate.rebuild(L=6.0).mesh(0.5)
+  >>> x = mesh.nodes[mesh.nodes_of("clamped")]
+  >>> bool((x[:, 0] == 0).all()), round(float(x[:, 1].max()), 9)
+  (True, 2.0)
+
 ### Shape.volume [attribute]
 Volume of the solids.
 
@@ -3540,7 +3625,7 @@ Raises:
   KeyError
       If a parameter is unknown.
   ValueError
-      If the shape has no recipe, or if edges or faces were selected by a list.
+      If the shape has no recipe, or if edges or faces were selected by a list. Also for values that the functions which made the shape would refuse, such as a negative length of a box.
 Examples:
   >>> import structcad as sc
   >>> m = sc.Model(h=1.0)
@@ -3648,6 +3733,22 @@ Returns:
   tuple of float
       ``(x, y, z)``. On a curved face it is in general not a point of the face.
 
+### Face.measure()
+Measure, centroid and second moments of this face or edge, with their derivatives.
+
+See `/guide/10_mass_properties`.
+Returns:
+  dict
+      As `Shape.measure`: ``measure`` is the area of a face or the length of an edge; with ``centroid``, ``moments``, and ``d_measure``,
+      ``d_centroid``, ``d_moments``, whose last axis stands for the parameters in the order of `Model.names`.
+Examples:
+  >>> import structcad as sc
+  >>> m = sc.Model(r=2.0)
+  >>> arc = m.arc(m["r"], 0, sc.rad(180)).edges[0]
+  >>> q = arc.measure()                                   # the centroid of a half circle is at 2 r / pi
+  >>> print(round(arc.centroid[1], 6), q["d_centroid"][1].round(6), q["d_measure"].round(6))
+  1.27324 [0.63662] [3.141593]
+
 ### Face.spline(tol=None, box=False)
 The face as one rational B-spline surface, with derivatives and trimming, for isogeometric analysis.
 Parameters:
@@ -3727,6 +3828,32 @@ Length of the edge.
 Returns:
   float
       Length in the unit of the model.
+
+### Edge.centroid [attribute]
+Centroid of the length.
+Returns:
+  tuple of float
+      ``(x, y, z)``. On a line it is `midpoint`; on a curved edge it is in general not a point of the edge.
+Examples:
+  >>> import structcad as sc
+  >>> tuple(sc.Model().line((0, 0, 0), (4, 2, 0)).edges[0].centroid)
+  (2.0, 1.0, 0.0)
+
+### Edge.measure()
+Measure, centroid and second moments of this face or edge, with their derivatives.
+
+See `/guide/10_mass_properties`.
+Returns:
+  dict
+      As `Shape.measure`: ``measure`` is the area of a face or the length of an edge; with ``centroid``, ``moments``, and ``d_measure``,
+      ``d_centroid``, ``d_moments``, whose last axis stands for the parameters in the order of `Model.names`.
+Examples:
+  >>> import structcad as sc
+  >>> m = sc.Model(r=2.0)
+  >>> arc = m.arc(m["r"], 0, sc.rad(180)).edges[0]
+  >>> q = arc.measure()                                   # the centroid of a half circle is at 2 r / pi
+  >>> print(round(arc.centroid[1], 6), q["d_centroid"][1].round(6), q["d_measure"].round(6))
+  1.27324 [0.63662] [3.141593]
 
 ### Edge.point_at(f)
 Point at a fraction of the parameter range.
@@ -5644,7 +5771,8 @@ Parameters:
 Returns:
   dict
       - ``"nodes"``: number of every node of ``mesh.nodes``, shape (n_nodes,); -1 for a node that is not written, as no element uses it;
-      - ``"elements"``: ``{type: numbers}``, the numbers of the elements in the order of ``mesh.cells``. In ``.msh`` files of solids the types of ``mesh.surface_cells`` too;
+      - ``"elements"``: ``{type: numbers}``, the numbers of the elements in the order of ``mesh.cells``. In ``.msh`` files of solids the types of ``mesh.surface_cells`` too, and
+        those of ``mesh.line_cells`` if an edge has a tag, with 0 for lines that are not written;
       - ``"node_sets"`` and ``"element_sets"``: ``{tag: numbers}``, ascending;
       - ``"node_set_names"`` and ``"element_set_names"``: ``{tag: name in the file}``. In ``.inp`` files a name that needs them has quotation marks;
       - ``"material_names"``: the same for `materials`, ``{}`` without them.
@@ -5743,7 +5871,8 @@ Raises:
 Write a mesh in the format 2.2 of Gmsh, as text.
 Parameters:
   mesh : FEMesh
-      Mesh. The elements of the faces are written also for solids.
+      Mesh. The elements of the faces are written also for solids, and line elements on the edges that have a tag, but not for
+      ``"blend"``, which fillets give to the edges at their ends.
   path : str or path-like
       File.
   sets : {"given", "all"}, optional

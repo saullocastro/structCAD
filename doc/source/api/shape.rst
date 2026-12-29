@@ -34,6 +34,7 @@ Content
 .. automethod:: Shape.edges_with
 .. automethod:: Shape.sheet
 .. automethod:: Shape.tag
+.. automethod:: Shape.tag_edges
 
 Booleans
 --------

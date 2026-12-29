@@ -301,7 +301,7 @@ blend = either(lambda x, what: _blend(x, what), positive)                       
 
 # argument: check. An argument whose default is None may be None. "*" stands for all the items of *args.
 MODEL = dict(
-    param=dict(name=tag, value=number), read_step=dict(path=path, units=tag), read_iges=dict(path=path, units=tag), read_stl=dict(path=path), read_obj=dict(path=path), read_gltf=dict(path=path, units=tag), point=dict(p=point), line=dict(a=point, b=point), polyline=dict(points=points(2), closed=flag), polygon=dict(points=points(3)),
+    param=dict(name=tag, value=number), gradient={}, sensitivity={}, read_step=dict(path=path, units=tag), read_iges=dict(path=path, units=tag), read_stl=dict(path=path), read_obj=dict(path=path), read_gltf=dict(path=path, units=tag), point=dict(p=point), line=dict(a=point, b=point), polyline=dict(points=points(2), closed=flag), polygon=dict(points=points(3)),
     circle=dict(center=point, radius=positive, diameter=positive, **frame), slot=dict(length=positive, width=positive, center=point, **frame), disk=dict(center=point, radius=positive, diameter=positive, **frame), ellipse=dict(center=point, a=positive, b=positive, **frame),
     arc=dict(center=point, radius=positive, start=number, end=number, **frame), ellipse_arc=dict(center=point, a=positive, b=positive, start=number, end=number, polar=flag, **frame),
     arc3=dict(a=point, b=point, c=point), spline=dict(points=points(2), tangents=several(lambda x, what: None, 0, "tangents"), closed=flag), bspline=dict(control=points(2), degree=whole(1), knots=numbers, weights=numbers),
@@ -323,7 +323,7 @@ SHAPE = dict(
     stations=dict(n=either(lambda x, what: None, whole(1)), start=length_or_point, end=length_or_point, spacing=positive, normal=direction, up=direction, face=lambda x, what: _on(x, what)),
     repeat=dict(n=whole(1), step=direction, name=lambda x, what: tag(x, what) if isinstance(x, str) or not hasattr(x, "__iter__") else None), orient=dict(direction=direction, away=point_or_axis, towards=point_or_axis, whole=flag),
     fill_hole=dict(continuity=whole(0), points=points()), free_form=dict(control=lambda x, what: _control(x, what), moves=lambda x, what: _moves(x, what)),
-    fuse={"*": some, "into": whole(0), "seams": flag}, cut={"*": some, "seams": flag}, common={"*": some}, fragment={"*": some}, offset_wire=dict(distance=number, normal=direction), fillet_corners=dict(radius=positive),
+    fuse={"*": some, "into": whole(0), "seams": flag}, cut={"*": some, "seams": flag}, common={"*": some}, fragment={"*": some}, offset_wire=dict(distance=number, normal=direction, whole=flag), fillet_corners=dict(radius=positive),
     chamfer_corners=dict(length=positive, length2=positive), fillet=dict(radius=blend, between=several(point, 2, "points"), chain_angle=angle), chamfer=dict(length=lengths, length2=positive, angle=positive, chain_angle=angle),
     between=dict(start=_station_or_place, end=_station_or_place),
     trim=dict(start=either(lambda x, what: None, lambda x, what: _end(x, what)), end=either(lambda x, what: None, lambda x, what: _end(x, what))),
@@ -342,7 +342,7 @@ SHAPE = dict(
     fillet_weld=dict(leg=positive, throat=positive, length=positive, pitch=positive, at=point), weld_line=dict(leg=positive, throat=positive, length=positive, pitch=positive, at=point),
     butt_weld=dict(angle=positive, gap=not_negative, root=not_negative, towards=direction),
     thread=dict(size=tag, length=positive, start=point, pitch=positive, profile=together(3, positive, "a depth, an angle and a width"), left=flag, runout=not_negative, chamfer=positive, real=flag),
-    groove=dict(profile=content, width=positive, depth=direction), tag=dict(name=tag), faces_with=dict(tag=name), edges_with=dict(tag=name), contains=dict(point=point), fit=dict(target=lambda x, what: _target(x, what), parameters=several(tag, 0, "names of parameters"), max_iterations=whole(1), size=plain(positive), partners=flag), distance=dict(other=place),
+    groove=dict(profile=content, width=positive, depth=direction), tag=dict(name=tag), tag_edges=dict(name=tag), faces_with=dict(tag=name), edges_with=dict(tag=name), contains=dict(point=point), fit=dict(target=lambda x, what: _target(x, what), parameters=several(tag, 0, "names of parameters"), max_iterations=whole(1), size=plain(positive), partners=flag), distance=dict(other=place),
     interferes=dict(other=place, touching=flag), distances=dict(points=array(3), signed=flag, gradient=flag), thickness=dict(points=array(3)), measure=dict(dim=whole(0)), min_thickness=dict(mesh=lambda x, what: (mesh if not hasattr(x, '__float__') else plain(positive))(x, what), facing=plain(number)), heal=dict(tol=plain(positive), small=plain(not_negative)), check=dict(tol=plain(positive)),
     defeature=dict(size=plain(positive)), dimension=dict(value=number), deformed=dict(scale=number, tol=plain(positive)), control_points=dict(counts=several(lambda x, what: None if isinstance(x, (int, float)) else whole(0)(x, what), 0, "numbers"), degree=either(several(whole(1), 3, "degrees"), whole(1)), size=together(3, positive, "three sizes"), origin=point, xdir=direction, normal=direction),
     tessellate=dict(deflection=plain(positive), angle=plain(positive)))
@@ -477,6 +477,19 @@ def _no_argument(function, name, have):
     import difflib  # for messages only
     near = [_WORDS[name]] if _WORDS.get(name) in have else difflib.get_close_matches(name, have, 1, 0.7)
     return f"{function}() has no argument {name!r}" + (f": use {near[0]!r}. It has " if near else "; it has ") + ", ".join(have)
+
+
+def no_attribute(self, name, words={}):
+    """The AttributeError for a name that an object does not have: `words` says what to use instead, else the nearest name that exists. Private names, which programs only try, cost nothing."""
+    what = type(self).__name__
+    if name[:1] != "_":
+        if name in words:
+            return AttributeError(f"{what} has no {name!r}: use {words[name]}")
+        import difflib  # for messages only
+        have = [k for k in dir(type(self)) if k[0] != "_"]
+        if near := difflib.get_close_matches(name.lower(), have, 1, 0.6):
+            return AttributeError(f"{what} has no {name!r}: the nearest name is {near[0]!r}")
+    return AttributeError(f"{what!r} object has no attribute {name!r}", name=name, obj=self)
 
 
 def _checked(f, table, method=True):

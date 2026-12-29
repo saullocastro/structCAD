@@ -1305,3 +1305,17 @@ It is worked out only where something was taken for the same, so other cuts cost
 one of them is tagged. So `add_tag` puts a second entry beside the name, the name after the character 1, if the user or a file gives it. It is copied with the tags, so Booleans, copies and rebuilds need nothing of their own; `unify` keeps
 faces apart that differ in it, as for every tag of the user. `shown` takes it out of what Python gets, and `automatic` lists the names without it, which `mesh_sets` and the files leave out.
 The writers of STEP and IGES use `shown` as well, so the mark is in no file, and the names that a file has count as given (`import.cpp`).
+
+## Small calls that structKBE asked for (`api.py`, `arguments.py`)
+
+- *`measure()` of a face or an edge* is that of a shape made of this part alone, so there is one way to integrate. `centroid` is a tuple, as `Face.centroid` was.
+- *Names that do not exist.* `no_attribute` makes the message for entities, shapes and models: first the words of other programs (`_ELSEWHERE`, `_PLACES`), then the nearest name of the class. Names with an underscore are what
+  programs try, with `hasattr`, so nothing is compared for them.
+- *Tags of edges* (`tagged_edges` in `tags.cpp`). The kernel has always copied them with the edges; what was missing was an operation of the recipe. An edge belongs to the faces beside it, so a copy with a tag needs copies of these faces;
+  the operand and all shapes that share the edge stay as they were. Nothing else is new: Booleans, transformations, `carry` and `rebuild` treat the operation as `_tag`. A rule is not narrowed to corners, as it is for blends, because a name
+  for a seam does no harm. In files of Gmsh the line elements come last, so the numbers of the other elements do not depend on them.
+- *Derivatives of expressions* are those of `expr_rates`, which assemblies and drawings used already: forward, eight parameters at a time. They are methods of the model and not of `Expr`, because a constant has no model and so no number of parameters.
+- *One edge of an offset* (`Plane2::whole`). The chain still consists of pieces that turn by less than 1.6 rad, since the search for crossings needs pieces that do not cross themselves. But the pieces between two tips lie on one interpolated
+  curve, and pieces of one curve that nothing divides are written as one edge. Its two ends are never the same vertex.
+- *Sizes that must stay positive* (`_sized`). `_replay` calls the recorded operations and not the public functions, so their checks did not run; and `rect` and `slot` are recorded as a polyline or a wire, which has no size any more. The
+  shape keeps the expressions of these sizes, and `_replay` looks at their values: 1 to 4 microseconds of 80 for a box. The kernel itself refuses negative radii.

@@ -94,6 +94,22 @@ Two identities make good checks. For a solid that is scaled by a parameter
 :math:`s`, :math:`s \, \partial V/\partial s = 3 V`. And if a face moves by
 :math:`\mathrm{d}h` along its normal, :math:`\partial V/\partial h` is its area.
 
+Single faces and edges
+----------------------
+
+A face and an edge have ``centroid`` and ``measure()`` as well, with the same integrals over that part alone. The centroid of a curved edge
+lies beside the edge, like that of a curved face; ``midpoint`` and ``point`` are places on them. For an arc with the
+radius :math:`r` and the angle :math:`w` the centroid is at :math:`2 r \sin(w/2)/w` from the centre:
+
+.. code-block:: python
+
+    >>> m = sc.Model(r=2.)
+    >>> arc = m.arc(m['r'], -np.pi/2, np.pi/2).edges[0]
+    >>> print('%.6f %.6f' % (arc.centroid[0], arc.midpoint[0]))      # 2 r/pi, and r
+    1.273240 2.000000
+    >>> print('%.6f' % arc.measure()['d_centroid'][0, 0])             # by r: 2/pi
+    0.636620
+
 Inertia
 -------
 
