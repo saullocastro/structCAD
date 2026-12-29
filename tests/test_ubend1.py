@@ -173,3 +173,52 @@ def test_damaged_iges_files_say_where(tmp_path):
             L[i] = L[i][:j] + str(rng.choice(list("x#,;9."))) + L[i][j + 1:]
         read(L)
     assert len(said) > 10
+
+
+def test_check_of_two_edges_with_a_tiny_one_between_them():
+    """Shell of a random part (1602743): the seam of a sphere passes 3.3e-5 beside a corner. The two edges on both sides of that piece were said to cross, as they are nearer than the tolerance."""
+    m = sc.Model()
+    s = m.cylinder(8.437774814188968, 17.774366489622423, origin=(11.884096784294886, 10.768520105423434, 0)) - m.cylinder(4.779016030988121, 90, origin=(15.705869151645494, 8.953639685881503, -22.225633510377577))
+    s = s + m.sphere(5.4695864101789216, (7.584499179905635, 13.208285263981209, 17.224151432567172)) - m.cylinder(6.11808736145182, 90, origin=(11.326545531062227, 11.513618659257729, -22.225633510377577))
+    r = s.shell(1.202812099374958, [next(f for f in s.faces if f.type == "plane" and f.normal[2] < -.9)])
+    assert min(e.length for e in r.edges) < 4e-5
+    assert {d.kind for d in r.check()} <= {"tiny edge"} and r.check(1e-7) == []
+    assert r.mesh(3.).measure() == pytest.approx(r.volume, rel=1e-2)
+    # an outline that does cross itself 5e-6 beside such an edge is still found
+    p = [(0, 0, 0), (10, 0, 0), (10, 5e-6, 0), (5, -5, 0)]
+    try:
+        q = m.polygon(p)
+    except ValueError as e:
+        assert "cross" in str(e)
+    else:
+        assert "outline crosses itself" in {d.kind for d in q.check()}
+
+
+@pytest.mark.parametrize("size, turn", [(1, 0), (1e-3, .7), (1e3, .7)])
+def test_holes_that_break_out_of_the_side(size, turn):
+    """An opening of less than 2 degrees of a counterbore, one of a countersink or of a plain hole gave no warning; holes that are meant to be open give none."""
+    m, u, half = sc.Model(), size, math.pi / 2
+    k = np.array([1, 2, 3]) / math.sqrt(14)
+    move = lambda p: tuple(np.array(p) * math.cos(turn) + np.cross(k, p) * math.sin(turn) + k * (k @ np.array(p)) * (1 - math.cos(turn)))
+    b = m.box(20 * u, 20 * u, 10 * u)
+
+    def drill(s, x, y, **kw):
+        with warnings.catch_warnings(record=True) as w:
+            warnings.simplefilter("always")
+            (s.rotate(turn, axis=(1, 2, 3)) if turn else s).hole(2 * u, move((x * u, y * u, 10 * u)), axis=move((0, 0, -1)), **kw)
+        return [str(q.message) for q in w if "breaks out" in str(q.message)]
+    sink, bore = dict(countersink=(3 * u, half)), dict(counterbore=(4 * u, 3 * u))
+    for R, kw, what, D in ((2, {}, "wall", (1.9999, 1.99, 1.9, 1.5)), (3, sink, "countersink", (2.999, 2.99, 2.5, 2.2)), (4, bore, "counterbore", (3.9999, 3.99, 3.5))):
+        for d in D:
+            w = drill(b, 20 - d, 10, **kw)
+            assert len(w) == 1 and f"the {what} of radius" in w[0], (what, d, w)
+            assert float(w[0].split("over ")[1].split()[0]) == pytest.approx(math.degrees(2 * math.acos(d / R)), rel=.06)
+    at = np.array([float(q) for q in drill(b, 18.1, 10)[0].split("near (")[1].split(")")[0].split(",")]) / u
+    assert np.allclose(at, np.array(move((20.1 * u, 10 * u, 5 * u))) / u, atol=.02)
+    cut = lambda x, y, z, dx, dy, dz: b - m.box(dx * u, dy * u, dz * u, origin=(x * u, y * u, z * u))
+    slit, groove = cut(10, 9.85, 0, 10, .3, 10), cut(12, 9.75, 9, 8, .5, 1)
+    quiet = [drill(b, 10, 10), drill(b, 18, 10), drill(b, 19, 10), drill(b, 20, 10), drill(b, 20, 20),                       # inside, touching, notches
+             drill(b, 10, 10, **sink), drill(b, 17, 10, **sink), drill(b, 16, 10, **bore),
+             drill(slit, 10, 10), drill(slit, 10, 10, **sink), drill(cut(10, 8, 0, 10, 4, 10), 10, 10), drill(cut(11.5, 9, 0, 9, 2, 10), 10, 10),      # slits, a slot as wide as the hole
+             drill(groove, 10, 10), drill(groove, 10, 10, **sink), drill(b - m.cylinder(2 * u, 10 * u, origin=(13.5 * u, 10 * u, 0)), 10, 10)]       # a groove, another hole
+    assert quiet == [[]] * len(quiet)
