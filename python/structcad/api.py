@@ -2942,7 +2942,8 @@ class Shape:
         Warns
         -----
         UserWarning
-            If the counterbore breaks out of the side of the body, with the place. A counterbore that opens into another hole or pocket gives no warning.
+            If the counterbore breaks out of the side of the body, with the place, or if the hole or its countersink do over less than a quarter of their circle: there a thin edge
+            is left. No warning is given for a wider opening of a plain hole, which is a notch, for one into another hole or pocket, and for a slit that leads into the hole.
 
         Notes
         -----
@@ -8780,6 +8781,37 @@ class Model:
         o, a, b = (at[i][0].expr_at(at[i][1]) for i in (0, j, k))
         return self.cylinder(size, size, origin=o, axis=_cross(_vsub(a, o), _vsub(b, o)))._b
 
+    def _along_(self, s, at, n):
+        """The shape with lines on its faces: from the end q of the edge k in the way in which the edge j runs from its end w, straight or on an arc (mesh.swept_parts)."""
+        if len(s.edges) != n:
+            raise ValueError(f"swept_parts: the shape has {len(s.edges)} edges for these parameters instead of {n}: divide it again")
+        E, tools = s.edges, []
+        for k, q, j, w in at:
+            p, (a, b, c) = E[k].expr_at(q), (E[j].expr_at(x) for x in (w, 0.5, 1.0 - w))
+            if E[j].type == "line":
+                tools.append(self.line(p, tuple(x + z - y for x, y, z in zip(p, a, c))))
+                continue
+            u, v = _vsub(b, a), _vsub(c, a)                               # the arc turns about the centre o of the circle through a, b and c
+            z = _cross(u, v)
+            uu, vv, zz = _dot(u, u), _dot(v, v), _dot(z, z)
+            o = tuple(x + y / (2 * zz) for x, y in zip(a, _cross(tuple(uu * g - vv * h for g, h in zip(v, u)), z)))
+            z = tuple(x / sqrt(zz) for x in z)
+            r, x = _vsub(a, o), _vsub(p, o)
+            up, side = tuple(_dot(x, z) * y for y in z), _cross(z, x)
+            turned = []
+            for g in (_vsub(b, o), _vsub(c, o)):
+                cs, sn = _dot(r, g) / _dot(r, r), _dot(z, _cross(r, g)) / _dot(r, r)
+                turned.append(tuple(i + h + (y - h) * cs + t * sn for i, h, y, t in zip(o, up, x, side)))
+            tools.append(self.arc3(p, *turned))
+        return s.fragment(*tools)._b
+
+    def _walls_(self, s, at, n):
+        """The solids divided by faces between the edges a and b, for each (a, b, do they run in the same direction), with straight sides (mesh.swept_parts)."""
+        if len(s.edges) != n:
+            raise ValueError(f"swept_parts: the shape has {len(s.edges)} edges for these parameters instead of {n}: divide it again")
+        E = [e.index for e in s.edges]
+        return _core.divide(self._m, s._b, [(E[a], E[b], int(same)) for a, b, same in at])
+
     def _halves_(self, s, a, b):
         """The two parts a and b of a divided shape s with their common faces (mesh.swept_parts).
 
@@ -9042,12 +9074,48 @@ class Model:
         if tag is not None:                                                       # a counterbore is a wider cylinder
             wide = {f.index: _math.hypot(*_np.cross(_np.subtract(f.point, [_val(c) for c in o]), [_val(c) for c in n])) for f in Shape(self, tool).faces if f.type == "cylinder"}
             tool = self._m.tagged(tool, tag, [i for i, w in wide.items() if w < 1.000001 * min(wide.values())])
-        if bore is not None:
-            self._warn_open_bore(s, *([_val(c) for c in q] for q in (o, n, x, y)), _val(r), *map(_val, bore))
-        return self._removed(s._b, tool, "hole")
+        frame = [tuple(_val(c) for c in q) for q in (o, n, x, y)]
+        said = bore is not None and self._warn_open_bore(s, *frame, _val(r), *map(_val, bore))
+        out = self._removed(s._b, tool, "hole")
+        radii, rim = [_val(r)] + ([_val(bore[0])] if bore else []), _val(sink[0]) if sink else 0.0
+        at = () if said else _core.hole_borders(self._m, out, *frame, radii, rim)
+        if at:
+            self._warn_open_wall(s, at, *frame, radii, rim)
+        return out
+
+    def _warn_open_wall(self, s, at, o, n, x, y, radii, rim):
+        """Say where a hole, however little, breaks out of the side of the part; `at` is what `hole_borders` found in the result.
+
+        An opening of a quarter of the circle or more is a notch and meant so, and so is one with material behind it. Beside a side that is cut from inside the material ends in a
+        thin edge; a slit or a groove that leads into the hole has a full wall on both sides.
+        """
+        o, n, x, y = map(_np.array, (o, n, x, y))
+        turn, gaps = 2 * _math.pi, []
+        for k, R in enumerate(radii):
+            q = sorted((a % turn, z) for i, z, a in (b for b in at if b[0] == k))
+            gaps += [(k, R, z, a, (b - a) % turn) for (a, z), (b, _) in zip(q, q[1:] + q[:1])]
+        arcs = sorted(((a, (c - a) % turn) if (b - a) % turn < (c - a) % turn else (c, (a - c) % turn) for i, a, b, c in (b for b in at if b[0] < 0)), key=lambda q: q[0] % turn)
+        for (a, w), (b, _) in zip(arcs, arcs[1:] + arcs[:1]):
+            gaps.append((-1, rim, 0.0, a + w, (b - a - w + 1e-9) % turn))
+
+        def solid(R, z, a):
+            return self._m.classify(s._b, tuple(map(float, o + z * n + R * (_math.cos(a) * x + _math.sin(a) * y)))) >= (0 if z == 0.0 else 1)      # the circle of a countersink lies on the surface
+        far, found = self._size(s._b), []
+        for k, R, z, a, w in gaps:
+            if not 1e-6 < w < .499 * _math.pi or any(solid(R * (1 + 1e-6) + far * (j / 40)**2, z, a + w / 2) for j in range(41)):
+                continue
+            b = min(w / 2, .2)
+            thin = 3 * R * (_math.cos(w / 2) / _math.cos(w / 2 + b) - 1)          # three times as thick as beside a flat side
+            if not all(solid(R + thin, z, c) for c in (a - b, a + w + b)):
+                found.append((w, k, R, z, a + w / 2))
+        if found:
+            w, k, R, z, a = max(found)
+            what = "countersink" if k < 0 else "counterbore" if k else "wall"
+            _warn(f"hole: the {what} of radius {(rim if k < 0 else R):.6g} breaks out of the side of the part near {_place(o + z * n + R * (_math.cos(a) * x + _math.sin(a) * y))}, over {_math.degrees(w):.2g} of 360 degrees: "
+                  "it leaves a thin edge there. If this is not meant, move the hole inwards or take a smaller one")
 
     def _warn_open_bore(self, s, o, n, x, y, r, R, h):
-        """Say where the wall of a counterbore leaves the side of the part; a wall that opens into another hole or pocket, with material behind it, is meant so."""
+        """Say where the wall of a counterbore leaves the side of the part, and return if it does; a wall that opens into another hole or pocket, with material behind it, is meant so."""
         o, n, x, y = map(_np.array, (o, n, x, y))
         k = 180
         ray = [_math.cos(a) * x + _math.sin(a) * y for a in (2 * _math.pi * (i + .5) / k for i in range(k))]
@@ -9055,7 +9123,7 @@ class Model:
         h *= 1 - 1e-6                                                   # just above the floor
         out = [i for i in range(k) if not solid(o + h * n + R * (1 + 1e-6) * ray[i])]
         if not out or not any(solid(o + h * n + (r + (R - r) * w) * ray[i]) for i in range(0, k, 5) for w in (.01, .5)):
-            return                                                      # closed, or no floor at all: the part is thinner than the counterbore is deep
+            return False                                                # closed, or no floor at all: the part is thinner than the counterbore is deep
         far = R + self._size(s._b)
         out = [i for i in out if not any(solid(o + h * n + (R + (far - R) * (j / 40)**2) * ray[i]) for j in range(1, 41))]
         if out:
@@ -9069,6 +9137,7 @@ class Model:
             p = o + h * n + R * ray[q[len(q) // 2]]
             _warn(f"hole: the counterbore of radius {R:.6g} breaks out of the side of the part near {_place(p)}" + (", all round" if len(out) == k else f", over {360 * len(out) / k:.0f} of 360 degrees")
                   + ": it has no wall there. If this is not meant, move the hole inwards or take a smaller counterbore")
+        return bool(out)
 
     def _flange_(self, s, *a):
         from .bending import flange

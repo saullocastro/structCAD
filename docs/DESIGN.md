@@ -127,7 +127,15 @@ volume of each is known.
   times, before the size is reduced. Tips are frozen in the repair of curved elements. Proof: patch tests in `tests/test_mesh_pyramids.py`, to 1e-10 for constant strain and for quadratic solutions.
 * **Parts to sweep** (`mesh.swept_parts`): cuts with whole planes and cylinders of faces, greedy by the number of faces on solids that cannot be swept. The tool is a recorded operation (`_behind_`)
   that measures its face, so derivatives and `rebuild` hold; if the number of faces changes, it refuses. Where these cuts gain nothing, planes through smooth edges that lie together across the solid are tried (`_across_`):
-  there one piece of a swept bar goes over into the next.
+  there one piece of a swept bar goes over into the next. A bent bar is recognised first (`bent`: every corner in a plane square to the path or on an end) and divided at all of these planes; the cylinder of
+  one leg helps that leg only and spoiled the rest. Pieces with their seams at different angles have a point of the other piece between two corners of a side: `_along_` draws a line or arc from it to the
+  other end, moved as an edge of the side is, and repeats this until all pieces have the same points. A thickened sheet whose ends cannot be joined to one face each (a deformed tube) gets walls between the
+  edges of its two sides (`_walls_`, `mk_divide`): Coons patches on the edges of the solid itself, so no surface is cut with a nearly equal one.
+* **Two sides of a wall** (`carried` in `src/sweep.inl`). The nodes of the target face follow in its chart from the outline. If a linear map takes the outline of the source into it within 5 %, only the remainder is
+  carried over this way; before, the nodes of a torus or spline slid sideways, by more than the thickness of a thin wall.
+* **No vertex that no part needs** (`GF::idle` in `src/boolean.cpp`). A cylinder and a torus that continue each other cross in a second curve, which meets their common circle at two points and leaves it on
+  each side into one of the faces only. A vertex found there is dropped if all edges through it run on together, and no common curve of any two faces leaves it into both. If the operation fails after that, it
+  starts again with all vertices.
 * **Quadratic elements next to curved surfaces** (`src/curved.cpp`). The linear mesh is good; bending its surface edges can flatten or invert elements. With straight inner edges and the bend
   `b_ij` of the mid-side node off the chord, the derivatives at the barycentric point L are the edges of the straight tetrahedron `x_i + 4 sum_j L_j b_ij`. The measure is the smallest sine of a
   dihedral angle in these tetrahedra at the ten nodes and the centre; elements below sin 18 degrees are treated by removal of edges and faces, motion of inner nodes and new inner nodes. The surface, sheets

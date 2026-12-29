@@ -795,6 +795,14 @@ C.update({k: (f, p) for k, f, p in (("lever-foot", lever_foot, dict(R=20., L=170
 STEP = {"fillet-wing-root": 1e-2}
 
 
+def bent_bar_with_two_seams(m):
+    """Straight bar and elbow made one by one, the seams of their round sides at different angles."""
+    L, R, h = m["L"], m["R"], .5**.5
+    a = m.sweep(m.disk(m["r"], (0, 0, 0), (1, 0, 0), (0, 1, 0)), m.line((0, 0, 0), (L, 0, 0)))
+    b = m.sweep(m.disk(m["r"], (L, 0, 0), (1, 0, 0), (0, .8, .6)), m.arc3((L, 0, 0), (L + R * h, R - R * h, 0), (L + R, R, 0)))
+    return a.fragment(b)
+
+
 def closed_ring(m, z, c, a):
     """Closed spline whose two parts have another share of its length in every section."""
     return m.face(m.spline([(c * (1 + .3 * cos(2 * k + z)) * cos(.7 * k) * (a if k == 2 else 1), c * sin(.7 * k), z) for k in range(9)], closed=True))
@@ -838,6 +846,8 @@ C.update({
     "mesh-pyramids": (lambda m: Elements(m.fragment([m.polygon([(0, 0, 0), (m["a"], 0, 0), (2, 1.5, 0), (0, 1, 0)]).extrude(z).translate(0, 0, o) for z, o in ((m["t"], 0), (1, m["t"]))]), lambda s: s.mesh(.4, element={0: "hex", 1: "tet"})), dict(a=2., t=.5)),
     "swept-parts-flange": (lambda m: swept_parts(m.cylinder(1, 1.5) + m.cylinder(m["R"], m["t"]) - m.cylinder(m["r"], 1.5)), dict(R=2., r=.6, t=.3)),
     "swept-parts-path": (lambda m: swept_parts(m.sweep(m.rect(2, 2, center=(0, 0, 0), normal=(1, 0, 0)) - m.disk(m["r"], (0, 0, 0), (1, 0, 0)), bent_path_in_two_pieces(m))), dict(r=.5, L=4., R=5.)),
+    "swept-parts-seams": (lambda m: swept_parts(bent_bar_with_two_seams(m)), dict(r=.5, L=4., R=5.)),
+    "swept-parts-walls": (lambda m: swept_parts(m.cylinder(m["r"], 4).sheet("side").deformed(lambda X: np.c_[.02 * X[:, 2]**2, 0 * X[:, 0], 0 * X[:, 0]]).thicken(m["t"])), dict(r=1., t=.2)),
     "swept-parts-tee": (lambda m: swept_parts(m.box(4, 2, m["t"]) + m.box(4, m["w"], 1.5, origin=(0, .85, 0))), dict(t=.3, w=.3)),
 })
 

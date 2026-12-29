@@ -166,8 +166,10 @@ def swept_parts(shape, cuts=None):
     -----
     Faces that continue each other are joined first (:meth:`structcad.api.Shape.unify`). Then the whole planes and cylinders of the faces are tried, and
     the one is taken that leaves the fewest faces on solids that cannot be swept, until there are none; at most three cuts one after the other may bring no gain. This finds the usual cuts of plates with bosses and pads, flanges on tubes, tees and brackets. Where they
-    do not help, the planes across a swept bar or tube are tried in which the pieces of its path meet. It does not
-    find other curved cuts, as for a tube that ends on another tube: give these as solids. A cut follows its face when the parameters change.
+    do not help, the planes across a swept bar or tube are tried in which the pieces of its path meet. A solid that clearly is a bent bar or tube, with all its corners in
+    such planes or on its ends, is divided there at once. Where the seams of two pieces of it are at different angles, each piece gets a line along its side from the seam of the other.
+    A sheet with a thickness whose ends consist of several faces, as a deformed tube, is divided between the edges of its inner and its outer faces.
+    It does not find other curved cuts, as for a tube that ends on another tube: give these as solids. A cut follows its face when the parameters change.
 
     Examples
     --------
@@ -198,7 +200,7 @@ def swept_parts(shape, cuts=None):
         return m._new("_behind", s, F.index(f.index), len(F), size)
 
     def stations(s, ids):
-        """Groups of edges in one plane across the solids, where two pieces of a swept bar or tube continue each other smoothly."""
+        """Groups (edges, normal, point) in one plane across the solids, where two pieces of a swept bar or tube continue each other smoothly."""
         out, solids, number = [], s.solids, {e.index: i for i, e in enumerate(s.edges)}
         for i in ids:
             planes = []
@@ -226,11 +228,179 @@ def swept_parts(shape, cuts=None):
                         break
                 else:
                     planes.append((n, x, [number[e.index]], [P]))
-            for _, _, k, P in planes:                                       # one straight edge gives no plane
+            for n, x, k, P in planes:                                       # one straight edge gives no plane
                 P = np.vstack(P)
                 if np.linalg.matrix_rank(P - P[0], tol=1e-6 * size) == 2:
-                    out.append(k)
+                    out.append((k, n, x))
         return out
+
+    def straight_through(s, at):
+        """Those of the planes that are square to the path: the surfaces and the other edges leave them at right angles. The seams along a bend can lie in one plane as well."""
+        if not at:
+            return []
+        E, out, one = [(e, *(np.array(e.point_at(q)) for q in (0.0, 1e-3, 0.999, 1.0))) for e in s.edges], [], []
+        for k, n, x in at:                                                  # solids beside each other have edges in the same plane
+            q = next((q for q in one if abs(abs(q[1] @ n) - 1) < 1e-9 and abs((x - q[2]) @ n) < 1e-7 * size), None)
+            if q:
+                q[0].extend(i for i in k if i not in q[0])
+            else:
+                one.append((list(k), n, x))
+        for k, n, x in one:
+            own, F = set(k), [f for i in k for f in E[i][0].faces]
+            X = np.array([p for i in k for p in (E[i][1], E[i][4])])
+            ways = [q - p for i, (_, a, b, c, d) in enumerate(E) if i not in own for p, q in ((a, b), (d, c)) if (np.linalg.norm(X - p, axis=1) < 1e-7 * size).any()]
+            if all(np.linalg.norm(np.cross(w, n)) < 1e-2 * np.linalg.norm(w) for w in ways) and not any(f.type == "plane" and abs(np.dot(f.normal, n)) > 1e-6 for f in F):
+                out.append((k, n, x))
+        return out
+
+    def bent(s, ids, at):
+        """Are the solids bars or tubes along a path? Every corner is in a plane where two pieces meet, or on a flat end."""
+        if not at:
+            return False
+        solids, planes = s.solids, [(n, x) for _, n, x in at]
+        for i in ids:
+            X = np.array([p for e in solids[i].edges for p in (e.point_at(0.0), e.point_at(1.0))])
+            on = [np.abs((X - x) @ n) < 1e-7 * size for n, x in planes]
+            for f in solids[i].faces if on else ():
+                if f.type == "plane":
+                    there = np.abs((X - np.array(f.centroid)) @ np.array(f.normal)) < 1e-7 * size
+                    if not any((there & q).any() for q in on[:len(planes)]):          # the flat sides have corners where the pieces meet, the ends have none
+                        on.append(there)
+            if not on or not np.any(on, axis=0).all():
+                return False
+        return True
+
+    def lines(s, ids):
+        """Lines still to be drawn along the sides of the solids: a side with four corners has a point of a neighbour between two of them, as where the seams of two pieces are at
+        different angles. Each entry: edge and its end at the point, edge along the piece and its end on the same side."""
+        out, solids, number, seen = [], s.solids, {e.index: i for i, e in enumerate(s.edges)}, set()
+        for f in {f.index: f for i in ids for f in solids[i].faces}.values():
+            edges = f.edges
+            if len(edges) < 5:
+                continue
+            left = [(number[e.index], *(np.array(e.point_at(q)) for q in (0.0, 1e-3, 0.999, 1.0))) for e in edges]
+            loop, near = [(*left.pop(0), 0)], 1e-7 * size
+            while left:                                                      # in the order of the outline: the last entry says if an edge runs backwards
+                end = loop[-1][1 if loop[-1][5] else 4]
+                k = next(((i, w) for i, e in enumerate(left) for w in (0, 1) if np.linalg.norm(e[4 if w else 1] - end) < near), None)
+                if k is None:
+                    break
+                loop.append((*left.pop(k[0]), k[1]))
+            if left:
+                continue
+            go = [((c - d), (a - b)) if w else (b - a, d - c) for _, a, b, c, d, w in loop]
+            turn = [np.linalg.norm(np.cross(go[i - 1][1], go[i][0])) > 1e-2 * np.linalg.norm(go[i - 1][1]) * np.linalg.norm(go[i][0]) or go[i - 1][1] @ go[i][0] < 0 for i in range(len(loop))]
+            if sum(turn) != 4:
+                continue
+            k = turn.index(True)
+            loop, turn, sides = loop[k:] + loop[:k], turn[k:] + turn[:k], []
+            for e, c in zip(loop, turn):
+                if c:
+                    sides.append([])
+                sides[-1].append(e)
+            for i in range(4):
+                along = sides[(i + 1) % 4]
+                if len(sides[i]) < 2 or len(along) != 1:
+                    continue
+                for e in sides[i][:-1]:
+                    key = (e[0], along[0][0])
+                    if key not in seen:
+                        seen.add(key)
+                        out.append((e[0], 0.0 if e[5] else 1.0, along[0][0], 1.0 if along[0][5] else 0.0))
+        return out
+
+    def aligned(s, now):
+        """The solids with lines along their sides from the points of their neighbours, until all have the same; None if this does not help."""
+        said = []
+        for _ in range(len(s.solids) + 1):
+            job = lines(s, now[2]) if now[2] else ()
+            if not job:
+                break
+            with warnings.catch_warnings(record=True) as w:
+                warnings.simplefilter("always")
+                try:
+                    s = m._new("_along", s, job, len(s.edges))
+                except (ValueError, RuntimeError):
+                    return None
+            said += w
+            now = rate(s)
+        return None if now[2] else (s, now, said)
+
+    def layers(s, i):
+        """Pairs of edges (inner, outer, do they run in the same direction) inside of the two sides of a thickened sheet, the solid i; empty if it is none."""
+        F, near = {f.index: f for f in s.solids[i].faces}, 1e-7 * size
+        number, smooth = {e.index: k for k, e in enumerate(s.edges)}, {e.index for e in s.edges if e.smooth}
+        E, at = {}, {}
+        for f in F.values():
+            for e in f.edges:
+                E[e.index] = (np.array(e.point_at(0.0)), np.array(e.point_at(1.0)))
+                at.setdefault(e.index, []).append(f.index)
+
+        def around(f, e, back):
+            """Edges of the face from e on, with the sense in which they are passed."""
+            left, out = [x.index for x in F[f].edges if x.index != e], [(e, back)]
+            while left:
+                end = E[out[-1][0]][0 if out[-1][1] else 1]
+                k = next(((x, w) for x in left for w in (False, True) if np.linalg.norm(E[x][1 if w else 0] - end) < near), None)
+                if k is None:
+                    break
+                left.remove(k[0])
+                out.append(k)
+            return out if np.linalg.norm(E[out[-1][0]][0 if out[-1][1] else 1] - E[e][1 if back else 0]) < near else []
+        above, below = ({f.index for f in F.values() if t in f.tags} for t in ("above", "below"))
+        if not above or not below:                                          # the two largest groups of faces that go over into each other smoothly
+            groups, left = [], set(F)
+            while left:
+                g = [left.pop()]
+                for f in g:
+                    for x in F[f].edges:
+                        for h in at[x.index] if x.index in smooth else ():
+                            if h in left:
+                                left.remove(h)
+                                g.append(h)
+                groups.append(set(g))
+            groups.sort(key=lambda g: -sum(F[f].area for f in g))
+            above, below = (groups + [set(), set()])[:2]
+        start = None                                                        # a face between the two sides, with one edge at each of them
+        for f in set(F) - above - below:
+            loop = around(f, F[f].edges[0].index, False)
+            for k, (e, w) in enumerate(loop if len(loop) == 4 else ()):
+                g, h = ([x for x in at[q] if x in t] for q, t in ((e, above), (loop[(k + 2) % 4][0], below)))
+                if g and h:
+                    start = (g[0], h[0], e, w, loop[(k + 2) % 4][0], not loop[(k + 2) % 4][1])
+        if start is None or len(above) != len(below):
+            return []
+        todo, done, pairs = [start], set(), {}
+        for f, g, e, w, x, v in todo:
+            if f in done:
+                continue
+            done.add(f)
+            a, b = around(f, e, w), around(g, x, v)
+            if not a or len(a) != len(b):
+                return []
+            for (e, w), (x, v) in zip(a, b):
+                f2, g2 = [h for h in at[e] if h in above and h != f], [h for h in at[x] if h in below and h != g]
+                if len(f2) != len(g2) or len(f2) > 1:
+                    return []
+                if f2:
+                    pairs[number[e]] = (number[x], w == v)
+                    todo.append((f2[0], g2[0], e, w, x, v))
+        return [(a, b, c) for a, (b, c) in sorted(pairs.items())] if done == above else []
+
+    def cells(s, now):
+        """The solids with those that are thickened sheets divided along the edges of their faces, and the warnings; None if solids are left that cannot be swept."""
+        said, job = [], [q for i in now[2] for q in layers(s, i)]
+        if not job:
+            return None
+        q = None
+        with warnings.catch_warnings(record=True) as said:
+            warnings.simplefilter("always")
+            try:
+                q = m._new("_walls", s, job, len(s.edges))
+            except (ValueError, RuntimeError):
+                return None
+        now = rate(q)
+        return None if now[2] or abs(q.volume / s.volume - 1) > 1e-6 else (q, now, said)
 
     s = shape.unify()
     if cuts is not None:
@@ -252,7 +422,7 @@ def swept_parts(shape, cuts=None):
         solids = s.solids
         return sum(len(solids[i].faces) for i in bad), len(solids), bad
 
-    def trial(best, make, what):
+    def trial(best, s, make, what):
         """The better one of the best cut and this one, with the warnings of the cut: those of cuts that are not taken would only confuse."""
         with warnings.catch_warnings(record=True) as w:
             warnings.simplefilter("always")
@@ -262,7 +432,40 @@ def swept_parts(shape, cuts=None):
             except (ValueError, RuntimeError):
                 return best
         return (q, r, w) if best is None or r[:2] < best[1][:2] else best
+
+    def across(s, k):
+        return m._new("_across", s, k, len(s.edges), size)
+
+    def pieces(s, now):
+        """A bent bar or tube, divided where the pieces of its path meet, and the warnings of the cuts; None if solids are left that cannot be swept."""
+        said, at = [], straight_through(s, stations(s, now[2]))
+        if not bent(s, now[2], at):
+            return None
+        while now[2]:
+            cuts = []
+            for k, _, _ in at:
+                q = trial(None, s, lambda: across(s, k), "between two pieces of a sweep")
+                if q and q[1][1] > now[1]:
+                    cuts.append(q)
+                    if q[1][0] < now[0]:
+                        break
+            if not cuts:                                                    # divided everywhere, and sides are left with points of their neighbours
+                q = aligned(s, now)
+                return q and (*q[:2], said + q[2])
+            q = cuts[-1] if cuts[-1][1][0] < now[0] else cuts[0]
+            s, now, said = q[0], q[1], said + q[2]
+            at = straight_through(s, stations(s, now[2]))
+        return s, now, said
+
     now, least, idle = rate(s), None, 0
+    first = s, now
+    if now[2]:
+        faces = (f.type for i in now[2] for f in s.solids[i].faces)         # among splines alone the search below finds nothing
+        whole = aligned(s, now) or pieces(s, now) or (None if any(t in ("plane", "cylinder") for t in faces) else cells(s, now))     # the cylinder of a face can help one piece and spoil the next
+        if whole:
+            for w in whole[2]:
+                _warn(str(w.message))
+            s, now = whole[:2]
     while now[2]:
         least = now[0] if least is None else min(least, now[0])
         best, seen = None, []
@@ -277,12 +480,18 @@ def swept_parts(shape, cuts=None):
                 if any(abs(abs(n @ q[0]) - 1) < 1e-9 and abs((c - q[1]) @ n) < 1e-7 * size for q in seen) or d.min() > -1e-7 * size or d.max() < 1e-7 * size:
                     continue
                 seen.append((n, c))
-            best = trial(best, lambda: behind(s, f), f"at face {f.index}")
-        for k in stations(s, now[2]) if best is None or best[1][0] >= least else ():
-            best = trial(best, lambda: m._new("_across", s, k, len(s.edges), size), "between two pieces of a sweep")
+            best = trial(best, s, lambda: behind(s, f), f"at face {f.index}")
+        for k, _, _ in stations(s, now[2]) if best is None or best[1][0] >= least else ():
+            best = trial(best, s, lambda: across(s, k), "between two pieces of a sweep")
         idle = 0 if best and best[1][0] < least else idle + 1              # a cut can help the next one only
         if best is None or idle > 3:
-            raise ValueError("swept_parts: no plane or cylinder of a face and no plane between two pieces of a sweep helps to divide " + "; ".join(f"solid {i}: {w}" for i, w in now[2].items()) + "; give the cuts")
+            whole = cells(*first)
+            if whole:
+                for w in whole[2]:
+                    _warn(str(w.message))
+                return whole[0]
+            raise ValueError("swept_parts: no plane or cylinder of a face and no plane between two pieces of a sweep helps to divide " + "; ".join(f"solid {i}: {w}" for i, w in now[2].items()) + "; give the cuts"
+                             + (", or divide the part before it is deformed: swept_parts(part).deformed(field)" if any(f.type == "nurbs" for i in now[2] for f in s.solids[i].faces) else ""))
         s, now, said = best
         for w in said:
             _warn(str(w.message))
