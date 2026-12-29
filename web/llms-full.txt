@@ -3648,6 +3648,22 @@ Returns:
   tuple of float
       ``(x, y, z)``. On a curved face it is in general not a point of the face.
 
+### Face.measure()
+Measure, centroid and second moments of this face or edge, with their derivatives.
+
+See `/guide/10_mass_properties`.
+Returns:
+  dict
+      As `Shape.measure`: ``measure`` is the area of a face or the length of an edge; with ``centroid``, ``moments``, and ``d_measure``,
+      ``d_centroid``, ``d_moments``, whose last axis stands for the parameters in the order of `Model.names`.
+Examples:
+  >>> import structcad as sc
+  >>> m = sc.Model(r=2.0)
+  >>> arc = m.arc(m["r"], 0, sc.rad(180)).edges[0]
+  >>> q = arc.measure()                                   # the centroid of a half circle is at 2 r / pi
+  >>> print(round(arc.centroid[1], 6), q["d_centroid"][1].round(6), q["d_measure"].round(6))
+  1.27324 [0.63662] [3.141593]
+
 ### Face.spline(tol=None, box=False)
 The face as one rational B-spline surface, with derivatives and trimming, for isogeometric analysis.
 Parameters:
@@ -3727,6 +3743,32 @@ Length of the edge.
 Returns:
   float
       Length in the unit of the model.
+
+### Edge.centroid [attribute]
+Centroid of the length.
+Returns:
+  tuple of float
+      ``(x, y, z)``. On a line it is `midpoint`; on a curved edge it is in general not a point of the edge.
+Examples:
+  >>> import structcad as sc
+  >>> tuple(sc.Model().line((0, 0, 0), (4, 2, 0)).edges[0].centroid)
+  (2.0, 1.0, 0.0)
+
+### Edge.measure()
+Measure, centroid and second moments of this face or edge, with their derivatives.
+
+See `/guide/10_mass_properties`.
+Returns:
+  dict
+      As `Shape.measure`: ``measure`` is the area of a face or the length of an edge; with ``centroid``, ``moments``, and ``d_measure``,
+      ``d_centroid``, ``d_moments``, whose last axis stands for the parameters in the order of `Model.names`.
+Examples:
+  >>> import structcad as sc
+  >>> m = sc.Model(r=2.0)
+  >>> arc = m.arc(m["r"], 0, sc.rad(180)).edges[0]
+  >>> q = arc.measure()                                   # the centroid of a half circle is at 2 r / pi
+  >>> print(round(arc.centroid[1], 6), q["d_centroid"][1].round(6), q["d_measure"].round(6))
+  1.27324 [0.63662] [3.141593]
 
 ### Edge.point_at(f)
 Point at a fraction of the parameter range.
@@ -4285,7 +4327,7 @@ Examples:
   >>> print(len(p.solids), list(p.mesh(0.2, element="hex").cells))
   2 ['hex8']
 
-### mesh_shape(shape, size, element='tri', order=1, angle=0.35, growth=1.35, min_size=None, sizes=None, counts=None, mapped=(), center=False, inner=1.25, thin='refine', verbose=0, periodic=(), straight=True, field=None, through=None, rows=None, layers=None)
+### mesh_shape(shape, size, element='tri', order=1, angle=0.35, growth=1.35, min_size=None, sizes=None, counts=None, mapped=(), center=False, inner=1.25, thin='refine', verbose=0, periodic=(), straight=True, field=None, through=None, rows=None, layers=None, rounding='up', effort=1)
 Mesh a shape with finite elements.
 Parameters:
   shape : Shape
@@ -4354,6 +4396,14 @@ Parameters:
       Layers of hexahedra or wedges between the two ends of swept solids. ``n`` gives equal layers, ``(n, ratio)`` layers whose heights grow by a constant factor, up to ``ratio`` times from the first
       to the last, and a list the heights, for instance of plies: they add up to the thickness, or to 1 if they are fractions of it. The first layer is at the lower end in z; in y, or then in x, if the solid
       lies level. For several solids ``{number: ...}`` with the place in ``shape.solids``; solids beside each other share the layers.
+  rounding : {"up", "nearest"}, optional
+      How the number of elements on an edge follows from its length over the size. ``"up"``, the default, takes the next larger number, except for 15 % that a side may be too long: an edge of 20 gets two elements
+      at the size 15, and thin-walled models get about 10 % more than `A/h^2` quadrilaterals. ``"nearest"`` gives this edge one element; sides are then up to 1.5 times as long as ``size``. Where the size on an edge
+      follows from ``angle`` or from a thin wall the number is not reduced. Neighbours have common nodes in both cases, so opposite sides of a regular grid take the larger number. The inside of
+      free meshes of triangles and tetrahedra follows ``size`` itself: their number changes little, and small solids can get more.
+  effort : {1, 2}, optional
+      2 tries more connections of quadrilaterals, for a larger smallest height (`FEMesh.heights`) and better corners, and keeps them on faces where the smallest height does not get less. It takes several
+      times as long. 1 is the default. It has no effect on other elements.
 Returns:
   FEMesh
       Mesh.
@@ -4797,6 +4847,30 @@ Examples:
   >>> s["line2"].round(9).tolist(), ds["line2"][:, 0].round(9).tolist()
   ([2.0, 2.0, 2.0], [0.333333333, 0.333333333, 0.333333333])
 
+### FEMesh.heights(X=None)
+Smallest height of every element, which sets the time step of an explicit analysis.
+
+See `/guide/08_meshing`.
+Parameters:
+  X : numpy.ndarray, optional
+      Node coordinates, e.g. from `morph`. By default the initial ones.
+Returns:
+  dict
+      ``{type: heights}`` in the order of `cells`.
+Raises:
+  ValueError
+      If ``X`` does not fit to ``nodes``.
+Examples:
+  The elements of a plate with a hole that are lower than two thirds of the size, and the middle of the lowest one:
+  >>> import structcad as sc
+  >>> m = sc.Model()
+  >>> M = (m.rect(150, 100) - m.disk(25, (75, 50, 0))).mesh(15., element="quad")
+  >>> h = M.heights()["quad4"]
+  >>> low = (h < 10).nonzero()[0]
+  >>> middle = M.nodes[M.cells["quad4"][h.argmin()]].mean(0)
+  >>> bool(len(low) > 0 and 25 < ((middle - (75, 50, 0))**2).sum()**.5 < 60)
+  True
+
 ### FEMesh.quality(X=None, **params)
 Quality of the elements.
 
@@ -5032,6 +5106,23 @@ Examples:
   >>> X = np.array([[0., 0, 0], [2, 0, 0], [2, 1, 0], [0, 1, 0], [3, 0, 0]])
   >>> sizes(X, {"tri3": np.array([[1, 4, 2]]), "quad4": np.array([[0, 1, 2, 3]])})["quad4"].round(9).tolist()
   [2.0]
+
+### heights(X, cells)
+Smallest height of every element.
+Parameters:
+  X : numpy.ndarray
+      Node coordinates, shape (n_nodes, 3).
+  cells : dict
+      Elements ``{type: connectivity}``.
+Returns:
+  dict
+      ``{type: heights}`` in the order of the connectivity, in the unit of the coordinates.
+Examples:
+  >>> import numpy as np
+  >>> from structcad.elements import heights
+  >>> X = np.array([(0, 0, 0), (3, 0, 0), (3, 4, 0), (0, 4, 0)], float)
+  >>> heights(X, {"quad4": np.array([(0, 1, 2, 3)]), "tri3": np.array([(0, 1, 2)])})
+  {'quad4': array([3.]), 'tri3': array([2.4])}
 
 ### quality(X, cells, normals=None)
 Shape quality of finite elements.
@@ -5577,7 +5668,7 @@ Examples:
   >>> m = sc.Model()
   >>> m.box(3, 2, 1).export("box.step", colors={"zmax": "#c03020"})      # doctest: +SKIP
 
-### numbering(mesh, format='.inp', materials=())
+### numbering(mesh, format='.inp', sets='given', materials=())
 Numbers and names that a mesh file gives to nodes, elements and sets.
 
 For programs that add to such a file, for example loads, sections or ties, or that read results.
@@ -5588,6 +5679,8 @@ Parameters:
       Mesh.
   format : {".inp", ".bdf", ".nas", ".vtk", ".msh"}, optional
       Kind of file, Abaqus by default.
+  sets : {"given", "all"}, optional
+      As in `write_inp` and `write_msh`: ``"all"`` for the file that was written with it.
   materials : sequence of str, optional
       Names of materials that you will write into the ``.inp`` file yourself, as a mesh has none. They come back in the form that Abaqus reads.
 Returns:
@@ -5638,8 +5731,9 @@ Parameters:
   types : dict, optional
       Element names that replace the default ones, e.g. ``{"quad4": "S4"}``. The defaults are B31, B32, S3, STRI65, S4R, S8R,
       S9R5, C3D4, C3D10, C3D8R, C3D20R, C3D6, C3D15 and C3D5; Abaqus has no pyramid with 13 nodes, so these are refused.
-  sets : bool, optional
-      If False, no sets of tags and solids are written. True by default.
+  sets : bool or {"given", "all"}, optional
+      True, the default, or ``"given"`` writes the sets of the tags that were given by the user or by an imported file. ``"all"`` writes also those of the names ``"side"``, ``"start"`` and ``"end"`` that
+      extrusions, revolutions, sweeps and lofts give to their faces; one such set can go through many parts. False writes no sets of tags and solids.
 Raises:
   ValueError
       If an element has no name in Abaqus, or a tag cannot be the name of a set there: longer than 80 characters, with a quotation mark, or equal to ``NALL`` or ``E_<TYPE>``.
@@ -5687,13 +5781,15 @@ Raises:
   ValueError
       If a field has another shape.
 
-### write_msh(mesh, path)
+### write_msh(mesh, path, sets='given')
 Write a mesh in the format 2.2 of Gmsh, as text.
 Parameters:
   mesh : FEMesh
       Mesh. The elements of the faces are written also for solids.
   path : str or path-like
       File.
+  sets : {"given", "all"}, optional
+      Which tags are physical groups. ``"all"`` includes the names ``"side"``, ``"start"`` and ``"end"`` that the operation gave to a face and not the user, see `write_inp`.
 Raises:
   ValueError
       If a tag has a quotation mark, a line break or more than 253 bytes, which Gmsh would cut.
@@ -6186,13 +6282,16 @@ Examples:
    [-1.  0.  0.]
    [ 0.  0.  1.]]
 
-### mesh_sets(mesh)
+### mesh_sets(mesh, sets='given')
 Sets of nodes and elements from the tags of faces and edges, and one for every solid.
 
 See `/structural`.
 Parameters:
   mesh : FEMesh
       Mesh.
+  sets : {"given", "all"}, optional
+      ``"given"``, the default: tags that were given by the user or by an imported file, and the names of the sides of a box. ``"all"``: also the names ``"side"``, ``"start"`` and ``"end"`` where an extrusion,
+      a revolution, a sweep or a loft gave them to its faces. Such a set can go through many parts.
 Returns:
   dict
       ``{name: {"dim": 1, 2 or 3, "nodes": indices, "elements": {type: indices}}}``. The indices of elements count within
@@ -6204,7 +6303,9 @@ Examples:
   >>> mesh = sc.Model().box(1, 1, 1).mesh(1.0, element="hex")
   >>> s = mesh_sets(mesh)
   >>> print(sorted(s)[:2], s["zmax"]["dim"], len(s["zmax"]["nodes"]) == len(mesh.nodes_of("zmax")))
-  ['end', 'part:0'] 2 True
+  ['part:0', 'xmax'] 2 True
+  >>> sorted(set(mesh_sets(mesh, sets="all")) - set(s))
+  ['end', 'side', 'start']
 
 ### mass_properties(shape, density=1.0, thickness=None)
 Mass, centre of mass and inertia of every part and of the whole, with their exact derivatives.

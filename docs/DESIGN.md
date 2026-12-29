@@ -1305,3 +1305,9 @@ It is worked out only where something was taken for the same, so other cuts cost
 one of them is tagged. So `add_tag` puts a second entry beside the name, the name after the character 1, if the user or a file gives it. It is copied with the tags, so Booleans, copies and rebuilds need nothing of their own; `unify` keeps
 faces apart that differ in it, as for every tag of the user. `shown` takes it out of what Python gets, and `automatic` lists the names without it, which `mesh_sets` and the files leave out.
 The writers of STEP and IGES use `shown` as well, so the mark is in no file, and the names that a file has count as given (`import.cpp`).
+
+## Small calls that structKBE asked for (`api.py`, `arguments.py`)
+
+- *`measure()` of a face or an edge* is that of a shape made of this part alone, so there is one way to integrate. `centroid` is a tuple, as `Face.centroid` was.
+- *Names that do not exist.* `no_attribute` makes the message for entities, shapes and models: first the words of other programs (`_ELSEWHERE`, `_PLACES`), then the nearest name of the class. Names with an underscore are what
+  programs try, with `hasattr`, so nothing is compared for them.

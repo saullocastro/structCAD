@@ -6,6 +6,10 @@ The versions follow [semantic versioning](https://semver.org). Before 1.0 a mino
 
 **Changed: sets of meshes.** Files for Abaqus and Gmsh, `numbering` and `mesh_sets` no longer have the sets `side`, `start` and `end` where an extrusion, a revolution, a sweep or a loft gave these names to its faces: they mixed the parts of a model. In a file of Gmsh a face without another tag now has no physical group, and one with a tag of the user after such a name has that group. The sets are there as before if the user gives the name with `tag`, or if an imported file has it, and with `sets="all"`: `mesh.export("part.inp", sets="all")`, `mesh_sets(mesh, sets="all")`. The shapes keep the tags, so `faces_with("side")`, `nodes_of("end")`, `sizes={"side": ...}`, colours and `pid={"side": 1}` for Nastran work as before.
 
+**New: small calls for packages on top.**
+
+- `Edge.centroid`, the centre of the length, like that of `Face`; `measure()` of a single edge or face gives it with its derivatives. An attribute that does not exist is answered with the nearest one that does.
+
 The first release. structCAD is a CAD kernel in C++ with a Python interface, and a mesher for finite elements, for parts whose dimensions change: by hand, in a study or with an optimiser.
 
 - **Parameters and derivatives.** Every dimension can be an expression of design parameters. Volumes, areas, inertia, distances and all mesh nodes have exact derivatives, forward and adjoint. `morph` moves a mesh, `rebuild` makes the shape again, `Model.carry` repeats several shapes and expressions in one new model.

@@ -18,6 +18,7 @@ Face
 .. autoproperty:: Face.edges
 .. autoproperty:: Face.area
 .. autoproperty:: Face.centroid
+.. automethod:: Face.measure
 .. automethod:: Face.spline
 .. automethod:: Face.tag
 
@@ -32,6 +33,8 @@ Edge
 .. autoproperty:: Edge.vertices
 .. autoproperty:: Edge.midpoint
 .. autoproperty:: Edge.length
+.. autoproperty:: Edge.centroid
+.. automethod:: Edge.measure
 .. autoproperty:: Edge.curvature
 .. autoproperty:: Edge.angle
 .. autoproperty:: Edge.smooth

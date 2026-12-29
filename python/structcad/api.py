@@ -17,7 +17,7 @@ import weakref as _weakref
 import warnings as _warnings
 import numpy as _np
 from . import _core
-from .arguments import warn as _warn
+from .arguments import no_attribute as _no_attribute, warn as _warn
 from .cliff import one_edge, wide
 from .reshape import _all_faces
 from .stations import Station, Stations
@@ -248,6 +248,9 @@ class _Entity:
     def __init__(self, model, index):
         self.model, self.index = model, index
 
+    def __getattr__(self, name):                                        # only reached for names that do not exist
+        raise _no_attribute(self, name, _PLACES.get(type(self).__name__, {}))
+
     def __eq__(self, o):
         return type(self) is type(o) and self.model is o.model and self.index == o.index
 
@@ -388,6 +391,10 @@ class Edge(_Entity):
         -------
         tuple of float
             ``(x, y, z)``, the same as ``point_at(0.5)``. Except on lines and circles it is in general not halfway along the length.
+
+        See Also
+        --------
+        Edge.centroid : Centre of the length, which on a curved edge is beside the curve.
         """)
     tags = property(lambda s: s._i["tags"], doc="""Tags of the edge.
 
@@ -423,6 +430,62 @@ class Edge(_Entity):
         and not on an approximation.
         """
         return self.model._m.measured(_core.Body.of([], [self.index], []), 1)[0]
+
+    @property
+    def centroid(self):
+        r"""Centroid of the length.
+
+        Returns
+        -------
+        tuple of float
+            ``(x, y, z)``. On a line it is :attr:`midpoint`; on a curved edge it is in general not a point of the edge.
+
+        See Also
+        --------
+        Edge.midpoint : A point on the edge.
+        Edge.measure : The centroid with its derivatives.
+
+        Notes
+        -----
+        The integral :math:`\frac{1}{L} \int x \, ds` over the edge, by the rules described in :meth:`Shape.measure`.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> tuple(sc.Model().line((0, 0, 0), (4, 2, 0)).edges[0].centroid)
+        (2.0, 1.0, 0.0)
+        """
+        return tuple(self.model._m.measured(_core.Body.of([], [self.index], []), 1)[1:4])
+
+    def measure(self):
+        """Measure, centroid and second moments of this face or edge, with their derivatives.
+
+        See :doc:`/guide/10_mass_properties`.
+
+        Returns
+        -------
+        dict
+            As :meth:`Shape.measure`: ``measure`` is the area of a face or the length of an edge; with ``centroid``, ``moments``, and ``d_measure``,
+            ``d_centroid``, ``d_moments``, whose last axis stands for the parameters in the order of :attr:`Model.names`.
+
+        See Also
+        --------
+        Shape.measure : Theory, and the same for a whole shape.
+
+        Notes
+        -----
+        The derivatives hold for the edge or face as it moves with its ends or its outline.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(r=2.0)
+        >>> arc = m.arc(m["r"], 0, sc.rad(180)).edges[0]
+        >>> q = arc.measure()                                   # the centroid of a half circle is at 2 r / pi
+        >>> print(round(arc.centroid[1], 6), q["d_centroid"][1].round(6), q["d_measure"].round(6))
+        1.27324 [0.63662] [3.141593]
+        """
+        return Shape(self.model, _core.Body.of(*(([], [self.index]) if isinstance(self, Edge) else ([self.index], [])), [])).measure()
 
     def point_at(self, f):
         """Point at a fraction of the parameter range.
@@ -993,8 +1056,15 @@ class Face(_Entity):
         -------
         tuple of float
             ``(x, y, z)``. On a curved face it is in general not a point of the face.
+
+        See Also
+        --------
+        Face.point : A point on the face.
+        Face.measure : The centroid with its derivatives.
         """
         return tuple(self.model._m.measured(_core.Body.of([self.index], [], []), 2)[1:4])
+
+    measure = Edge.measure
 
     def spline(self, tol=None, box=False):
         """The face as one rational B-spline surface, with derivatives and trimming, for isogeometric analysis.
@@ -1063,6 +1133,11 @@ class Face(_Entity):
 _ELSEWHERE = dict(union="fuse() or +", join="fuse() or +", subtract="cut() or -", difference="cut() or -", intersect="common() or &", intersection="common() or &", split="fragment() or |", move="translate()", moved="translate()",
                   rotated="rotate()", bounding_box="bbox", center_of_mass="centroid", center="centroid, or the middle of bbox", mass="volume and a density, or structcad.structural.mass_properties()", save="export()", to_step="export('part.step')",
                   round="fillet()", hollow="shell()", select="a tag or a rule as argument of the operation, faces_with(), or a comprehension over faces and edges", surface_area="area", is_valid="check(), a list that is empty for a sound shape")
+# the same for the entities; other words are compared with the names that exist
+_PLACES = dict(Edge=dict(center="centroid, or midpoint, which is on the edge", centre="centroid, or midpoint, which is on the edge", middle="midpoint", point="midpoint, or point_at(f)", start="vertices[0].point", end="vertices[1].point", direction="tangent", normal="tangent, or the normal of one of faces",
+                         radius="1 / curvature", expr="expr_at(f)", bbox="centroid and vertices"),
+               Face=dict(center="centroid, or point, which is on the face", centre="centroid, or point, which is on the face", midpoint="point, or centroid", vertices="edges, whose vertices they are", bbox="shape.sheet([face]).bbox"),
+               Vertex={k: "point" for k in ("x", "y", "z", "position", "location", "coordinates", "centroid", "midpoint", "center")})
 _MOVES = ("_translate", "_rotate", "_mirror", "_scale")
 
 
@@ -1359,9 +1434,7 @@ class Shape:
         return self.model._new("_sheet", self, faces)
 
     def __getattr__(self, name):                                        # only reached for names that do not exist
-        if name in _ELSEWHERE:
-            raise AttributeError(f"Shape has no {name!r}: use {_ELSEWHERE[name]}")
-        raise AttributeError(f"{type(self).__name__!r} object has no attribute {name!r}", name=name, obj=self)
+        raise _no_attribute(self, name, _ELSEWHERE)
 
     def __repr__(self):
         f, e, v = self._ent()
@@ -5821,6 +5894,9 @@ class Model:
         if name not in self._p:
             raise KeyError(f"unknown parameter {name!r}: the model has " + (", ".join(self._p) or "no parameters"))
         return self._p[name]
+
+    def __getattr__(self, name):                                        # only reached for names that do not exist
+        raise _no_attribute(self, name)
 
     def __repr__(self):
         v = self.values

@@ -479,6 +479,19 @@ def _no_argument(function, name, have):
     return f"{function}() has no argument {name!r}" + (f": use {near[0]!r}. It has " if near else "; it has ") + ", ".join(have)
 
 
+def no_attribute(self, name, words={}):
+    """The AttributeError for a name that an object does not have: `words` says what to use instead, else the nearest name that exists. Private names, which programs only try, cost nothing."""
+    what = type(self).__name__
+    if name[:1] != "_":
+        if name in words:
+            return AttributeError(f"{what} has no {name!r}: use {words[name]}")
+        import difflib  # for messages only
+        have = [k for k in dir(type(self)) if k[0] != "_"]
+        if near := difflib.get_close_matches(name.lower(), have, 1, 0.6):
+            return AttributeError(f"{what} has no {name!r}: the nearest name is {near[0]!r}")
+    return AttributeError(f"{what!r} object has no attribute {name!r}", name=name, obj=self)
+
+
 def _checked(f, table, method=True):
     sig = inspect.signature(f)
     names = list(sig.parameters)[method:]
