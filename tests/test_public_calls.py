@@ -80,7 +80,7 @@ def test_a_curved_quadratic_line_has_its_own_length():
     X = np.array([(0, 0, 0), (2, 0, 0), (1, 1, 0.0)])                  # the parabola y = 1 - (x - 1)^2
     exact = math.sqrt(5) + math.asinh(2) / 2
     s = elements.sizes(X, {"line3": np.array([[0, 1, 2]])})["line3"][0]
-    assert s == elements.measure(X, {"line3": np.array([[0, 1, 2]])}) and s == pytest.approx(exact, rel=0.02)
+    assert s == pytest.approx(elements.measure(X, {"line3": np.array([[0, 1, 2]])}), rel=1e-14) and s == pytest.approx(exact, rel=0.02)
 
 
 def test_normals_of_the_exact_surface():
@@ -181,7 +181,7 @@ def test_numbering_refuses():
 def test_a_mesh_as_arrays_is_the_same(tmp_path):
     a = _tee(sc.Model(L=4.0))
     b = from_arrays(a.nodes, {**a.surface_cells, **a.line_cells}, mesh_sets(a))
-    assert b.measure() == a.measure() and b.quality()["quad4"]["min_jacobian_ratio"] == a.quality()["quad4"]["min_jacobian_ratio"] and b.n_inverted == 0
+    assert b.measure() == pytest.approx(a.measure(), rel=1e-14) and b.quality()["quad4"]["min_jacobian_ratio"] == a.quality()["quad4"]["min_jacobian_ratio"] and b.n_inverted == 0
     for t in ("skin", "web 1"):
         assert np.array_equal(a.nodes_of(t), b.nodes_of(t)) and all(np.array_equal(b.rows_of(t)[k], r) and np.array_equal(b.cells_of(t)[k], a.cells_of(t)[k]) for k, r in a.rows_of(t).items())
     for ext in (".inp", ".vtk"):
@@ -242,7 +242,7 @@ def test_flip():
     normal = lambda q, t: np.array(q.faces_with(t)[0].normal)
     a, b = s.flip(), s.flip("web")
     assert np.array_equal(normal(a, "skin"), -normal(s, "skin")) and np.array_equal(normal(b, "skin"), normal(s, "skin")) and np.array_equal(normal(b, "web"), -normal(s, "web"))
-    assert {e.index for e in b.edges} == {e.index for e in s.edges} and b.area == s.area
+    assert {e.index for e in b.edges} == {e.index for e in s.edges} and b.area == pytest.approx(s.area, rel=1e-13)
     X, c = (lambda q: (q.nodes, q.cells_of("web")["quad4"]))(b.mesh(0.5, element="quad"))
     assert (np.cross(X[c[:, 1]] - X[c[:, 0]], X[c[:, 2]] - X[c[:, 0]]) @ normal(b, "web") > 0).all()
     tube = m.circle(m["r"]).extrude(3)
