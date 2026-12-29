@@ -76,3 +76,34 @@ def test_closed_grids_are_refused_when_they_are_given():
                 make(grid)
     s = m.surface_through(tube[:13]).fuse(m.surface_through(tube[12:]))      # as the message says
     assert s.area == pytest.approx(6 * pi, rel=1e-4) and not s.check() and len(s.outline().edges) == 4
+
+
+def test_sign_of_a_distance_in_solids_that_touch():
+    """A place in the upper of two plates, nearer to their common side than to any other, was "outside": the sign came from the normal of the lower plate."""
+    m = sc.Model(t=.05)
+    t = m["t"]
+    lap = m.collect([m.box(3, 2, t), m.box(3, 2, t * 1.5, origin=(2, 0, t))])
+    X = np.array([(x, 1, z) for x in (.5, 2.5, 4) for z in (-.01, .01, .04, .06, .08, .11, .14)])
+    q = lap.distances(X, gradient=True)
+    assert [v < 0 for v in q.value] == [lap.contains(tuple(x)) > 0 for x in X]
+    assert np.abs(q.value) == pytest.approx(np.abs(lap.distances(X, signed=False).value))
+    d = (lap.rebuild(t=.05 + 1e-6).distances(X).value - lap.rebuild(t=.05 - 1e-6).distances(X).value) / 2e-6
+    assert np.allclose(np.asarray(q.gradient)[:, 0], d, atol=1e-6)
+
+
+@pytest.mark.parametrize("element,order", [("tri", 1), ("quad", 1), ("tri", 2), ("quad", 2)])
+def test_corner_thicknesses_in_a_nastran_file(tmp_path, element, order):
+    """CTRIA3 had its thicknesses one field too far to the right: T1 blank, T2 = that of the first corner. Fields: T1 is number 11 of the cards CTRIA3, CTRIA6, CQUAD4 and CQUAD8, counted from the name as 0."""
+    from structcad.shellmodel import shell_model
+    m = sc.Model(t=.05)
+    wedge = m.polygon([(0, 0, 0), (4, 0, 0), (4, 0, 3 * m["t"]), (0, 0, m["t"])]).extrude((0, 2, 0))
+    M = shell_model(wedge).mesh(1., element=element, order=order)
+    L = open(M.export(tmp_path / "a.bdf")).read().split("\n")
+    kind, = M.cells
+    n = 3 if element == "tri" else 4
+    rows = [L[i].ljust(72) + L[i + 1][8:].ljust(64) for i in range(len(L)) if L[i].startswith(("CTRIA", "CQUAD"))]
+    f = [[r[8 * j:8 * j + 8].strip() for j in range(17)] for r in rows]
+    T = np.array([[float(v) for v in r[11:11 + n]] for r in f])
+    assert np.allclose(T, M.thickness[kind][:, :n], rtol=1e-5) and np.ptp(T, axis=1).max() > .01
+    used = {"tri3": 14, "quad4": 15, "tri6": 14, "quad8": 17}[kind]
+    assert all(r[used:] == [""] * (17 - used) for r in f)

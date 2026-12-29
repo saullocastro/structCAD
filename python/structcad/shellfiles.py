@@ -92,7 +92,7 @@ def _nastran(mesh, material):
         z, n = _real(e.mean()) if abs(e.mean()) > 1e-9 * t.mean() else "0.", 3 if k.startswith("tri") else 4
         T = [_real(v) for v in t[:n]]
         head = [i + 1, int(s) + 1, *c]
-        head += {"tri3": ["", z, "", "", "", "", *T], "quad4": ["", z, "", "", *T], "tri6": ["", z, *T], "quad8": [*T, "", z]}[k]
+        head += {"tri3": ["", z, "", "", "", *T], "quad4": ["", z, "", "", *T], "tri6": ["", z, *T], "quad8": [*T, "", z]}[k]
         L.append(_cards(_BDF[k], head))
     for q in eq:                                                       # MPC in the large field format: grid, component, coefficient; two terms for each pair of lines
         t = [(n + 1, d + 1, v) for n, d, v in q]
