@@ -1,7 +1,7 @@
 // Tests of the readers and of the arithmetic of the viewer, without a browser:   node --test web/tests/unit.test.mjs
 import test from "node:test"; import assert from "node:assert/strict"; import {gzipSync} from "node:zlib";
 await import("../../python/structcad/viewer.js"); await import("../files.js");
-const {decode, refine, measure, spread} = globalThis.StructCADView, Files = globalThis.StructCADFiles;
+const {decode, refine, measure, spread, spot, ticks} = globalThis.StructCADView, Files = globalThis.StructCADFiles;
 const near = (a, b, tol = 1e-12) => assert.ok(Math.abs(a - b) <= tol * Math.max(1, Math.abs(b)), `${a} is not ${b}`), bytes = s => new TextEncoder().encode(s);
 
 // ---- files made here
@@ -95,3 +95,6 @@ test("STL: capital letters, texts longer than a piece, bytes after the end, and 
   assert.equal((await Files.open(bytes(ascii(cube).toUpperCase()), "a.stl")).scene.faces, 6); const many = []; for (let i = 0; i < 40000; i++) many.push(i, 0.123456, 0, i + 0.5, 0, 0, i, 1, 0.654321); const s = (await Files.open(bytes(ascii(many)), "a.stl")).scene, x = s.layers[0].x; assert.equal(s.layers[0].t.length, 120000); assert.equal(s.faces, 40000); let bad = 0; for (let i = 0; i < 40000; i++) for (let k = 0; k < 9; k++) if (Math.abs(x[9 * i + k] * s.radius + s.mid[k % 3] - many[9 * i + k]) > 0.01) bad++; assert.equal(bad, 0);
   const b = stl(cube), more = new Uint8Array(b.length + 3); more.set(b); assert.equal((await Files.open(more, "a.stl")).scene.faces, 6); await assert.rejects(Files.open(b.subarray(0, 300), "a.stl"), /cut: it announces 12 triangles and holds 4/); const named = more.slice(); named.set(bytes("solid of another program")); assert.equal((await Files.open(named, "a.stl")).scene.faces, 6); });
 test("a script stays a script, whatever its first word", async () => { for (const t of ["solid = 3\n", "{1: 2}\n", "ISO = 1\n"]) assert.deepEqual(Object.keys(await Files.open(bytes(t), "a.py")), ["script"]); });
+test("texts of numbers: enough digits far from the origin and in a narrow range, no rounding noise", () => {
+  assert.equal(spot(1000015.25, 20), "1000015.25"); assert.equal(spot(15.25, 20), "15.25"); assert.equal(spot(6e-17, 1), "0"); assert.equal(spot(0, 1), "0"); assert.equal(spot(1.5e-5, 1e-5), "1.5e-5"); assert.equal(spot(-2e6, 1e9), "-2000000");
+  assert.deepEqual(ticks(0, 1, 4), ["1", "0.75", "0.5", "0.25", "0"]); assert.deepEqual(ticks(-1, 1, 4), ["1", "0.5", "0", "-0.5", "-1"]); assert.deepEqual(ticks(3.5, 3.5, 4), ["3.5"]); assert.deepEqual(ticks(100000, 100001, 4), ["100001", "100000.75", "100000.5", "100000.25", "100000"]); assert.equal(new Set(ticks(1e-9, 1.0001e-9, 8)).size, 9); });
