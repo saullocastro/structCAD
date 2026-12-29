@@ -16,12 +16,15 @@ def ribs(m, places, away, h=10.):
     return [m.line((*p, 0), (p[0] + d[0], p[1] + d[1], 0)).extrude((0, 0, h)) for p, d in zip(places, away)]
 
 
-def quickest(s, h, n=5):
+def quickest(s, h, n=3):
+    """Processor time of one mesh and its number of elements. Each of the n measurements takes .2 s at least, as the clock of Windows goes in steps of .016 s."""
     t = []
     for _ in range(n):
-        t0 = time.process_time()
-        M = s.mesh(h, element="quad")
-        t.append(time.process_time() - t0)
+        t0, k = time.process_time(), 0
+        while k == 0 or time.process_time() - t0 < .2:
+            M = s.mesh(h, element="quad")
+            k += 1
+        t.append((time.process_time() - t0) / k)
     return min(t), sum(len(c) for k, c in M.cells.items() if k in ("quad4", "tri3"))
 
 
