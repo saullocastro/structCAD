@@ -1280,6 +1280,13 @@ It is worked out only where something was taken for the same, so other cuts cost
   the tests read the written files with a reader of their own.
 - *Meshes without a shape.* `ArrayMesh` is an `FEMesh` whose links to the kernel (`_m`, `_t`, `_q`, `_e`, `_v`, `shape`, `model`) are properties that raise. So no function can give a silent wrong answer: whatever needs the shape is refused, with the name of the
   function that the user called, which is the outermost frame inside of the package. `_sets` is None for all other meshes.
+- *Their pictures* (`patches.py`). Elements with the same sets take the place of a face. The outside of solid elements are the sides that occur once, by sorted corners. An element of a surface on such a side is not drawn twice: the side gets its sets and
+  keeps its own direction, outwards. A node has one normal for each part of a patch without a bend of 40 degrees or more, so a box in one set has sharp edges.
+- *Look-ups* do not list the model. What a shape consists of never changes, so `Shape._numbers` keeps the numbers of its entities. Tags can come later: the table by tag (`_with_tag`) belongs to one state of the clock of the model, `Model._time`, which moves
+  with every tag and every new shape. Nodes are never kept: `normals_at` reads them, and the parameters, in each call.
+- *`normals_at` returns the feet only when asked.* They cost nothing, but a third result would break every `n, d = ...`. They are not superfluous: beyond the end of a spline surface x - n d is not the foot. The normal zero beyond the tip of a cone is the one that a
+  pointed cone has always given; the chart of a cut cone goes on with the mirrored cone there.
+- *`Model.carry`* (`carrying.py`) knows containers and dataclasses and searches all other objects for something of a model. If there is something, the object is refused: it would keep the old values without a word. The recipes of shapes do not take this way (`_tr`).
 - *Part of a wire* (`Plane2::part`). `parting` decides whether a place stays in a joint for other parameters. If so, the vertex of the joint is taken; if not, the place is refused with the parameter.
 - *Which side of the chain of an offset is inside* is read off at the places farthest out in eight directions. These were points of the polygons that stand for the curves. The polygon of an ellipse with the half axis 1640 is farther off the curve than a distance of 0.25, so the wire itself
   seemed to be outside of its parallel. Now the extremes are found on the curves. The chords to the points before and after the place decide the turn; tangents do not, as they have no reliable direction beside a cusp.

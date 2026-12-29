@@ -1139,6 +1139,8 @@ class Shape:
         self._angles = None                                             # angles at the edges, see Edge.angle
         self._sides = None                                              # convex or concave, see Edge.concave
         self._around = None                                             # faces at every edge, see Edge.faces
+        self._sets = None                                               # numbers of the faces, edges and vertices, see _numbers()
+        self._named = [None, None]                                      # faces and edges by tag, see _with_tag()
 
     # -- content
     @property
@@ -1157,6 +1159,29 @@ class Shape:
 
     def _ent(self):
         return self.model._m.entities(self._b)
+
+    def _numbers(self):
+        """Numbers of the faces, edges and vertices as sets, listed once: what a shape consists of does not change."""
+        if self._sets is None:
+            self._sets = tuple(map(frozenset, self._ent()))
+        return self._sets
+
+    def _with_tag(self, kind, tag):
+        """Faces or edges with this tag of their own. The table is made again after a new tag or shape in the model: both move its clock."""
+        k = kind is Edge
+        if self._named[k] is None or self._named[k][0] != self.model._time:
+            table = {}
+            for q in self.edges if k else self.faces:
+                for t in q.tags:
+                    table.setdefault(t, []).append((q.index, None if k else q._side))
+            self._named[k] = self.model._time, table
+        r = [(kind(self.model, i), side) for i, side in self._named[k][1].get(tag, ())]
+        for q, side in r:
+            if k:
+                q._shape = self
+            elif side < 0:
+                q._side = -1
+        return [q for q, _ in r]
 
     @property
     def faces(self):
@@ -1251,8 +1276,11 @@ class Shape:
         >>> len(lid.faces_with("lid")), len(lid.faces_with("lid & zmax"))
         (6, 1)
         """
-        two = _both(tag)
-        return [f for f in self.faces if tag in f.tags or two and two <= set(f.tags)]
+        r = self._with_tag(Face, tag)
+        if not (two := _both(tag)):
+            return r
+        have = set.intersection(*({f.index for f in self._with_tag(Face, t)} for t in two)) | {f.index for f in r}
+        return [f for f in self.faces if f.index in have] if have else []
 
     def edges_with(self, tag):
         """Edges that have a tag of their own; the tag of a face is not one of its edges.
@@ -1284,7 +1312,7 @@ class Shape:
         >>> [round(e.length, 9) for e in b.edges_with("zmax & ymax")]
         [3.0]
         """
-        own = [e for e in self.edges if tag in e.tags]
+        own = self._with_tag(Edge, tag)
         if own or not (two := _both(tag)):
             return own
         of = {t: {e for f in self.faces if t in f.tags for loop in f._i["loops"] for e, _ in loop} for t in two}
@@ -1885,6 +1913,9 @@ class Shape:
         """
         if self._b.free_edges and start is None and end is None:
             raise ValueError("between(): give a start, an end or both")
+        for q, what in ((start, "start"), (end, "end")):
+            if isinstance(q, Station) and q._root.model is not self.model:
+                raise ValueError(f"between(): the {what} is a station of another model: build both in one model, or carry() them")
         return self.model._new("_between", self, *(tuple(q) if q is not None and hasattr(q, "__len__") else q for q in (start, end)))
 
     def extend(self, start=None, end=None, natural=False):
@@ -5974,18 +6005,21 @@ class Model:
 
         Parameters
         ----------
-        x : Expr, Shape, Station, Stations, or a tuple, list or dict of them
-            Of the model on which :meth:`at` was called. Numbers, texts and None stay as they are; a rule, such as ``lambda e: ...``, sees the new values of the parameters.
+        x : Expr, Shape, Station, Stations, Model, or a container or dataclass with them
+            Of the model on which :meth:`at` was called. Containers are tuples, named tuples, lists, sets, dicts and arrays of objects, also inside each other. Numbers, texts, None and
+            objects that hold nothing of a model stay as they are; a rule, such as ``lambda e: ...``, sees the new values of the parameters. The model itself becomes this one.
 
         Returns
         -------
-        Expr, Shape, Station, Stations, tuple, list or dict
-            The same for this model, with the values of its parameters.
+        object
+            The same for this model, with the values of its parameters. Containers and dataclasses are new ones of the same class.
 
         Raises
         ------
         ValueError
             If this model was not made by :meth:`at`, if `x` belongs to a third model, or for a shape without a recipe and for single faces, edges and vertices, which cannot be repeated.
+            Also for other objects that hold something of the old model, such as a mesh or an assembly, for iterators, and for a dataclass that cannot be made again. The message
+            says where in `x` it is.
 
         See Also
         --------
@@ -5996,6 +6030,9 @@ class Model:
         -----
         :meth:`Shape.rebuild` is ``shape.model.at(...).carry(shape)``. With one model for many shapes and expressions, they can be combined afterwards, and what they have in common is made
         once: a shape that is carried twice, or that is a part of two others, is the same object.
+
+        A dataclass is made again from its fields, with its ``__post_init__``, so that numbers which it computes there follow the new values. Numbers that were given stay: a ``float(m["a"])``
+        in a field is the old value. A ``functools.cached_property`` is computed again when it is asked for.
 
         Examples
         --------
@@ -6010,14 +6047,11 @@ class Model:
         (12.0, 1.5, 3)
         >>> hole = n.circle(new["pitch"] / 4)                    # new shapes with them
         """
+        from .carrying import Carrier
         src = getattr(self, "_src", None)
         if src is None:
             raise ValueError("carry(): this model was not made by Model.at(): there is no model from which something could be repeated")
-        try:
-            src._own((x,))
-        except ValueError:
-            raise ValueError("carry(): something belongs to another model than the one on which at() was called") from None
-        return self._tr(x)
+        return Carrier(src, self)(x)[0]
 
     def _tr(self, a):
         if isinstance(a, Shape):

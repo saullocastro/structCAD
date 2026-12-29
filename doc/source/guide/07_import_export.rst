@@ -198,4 +198,12 @@ A program that adds something to the file, such as sections, loads or ties, or t
     >>> k['elements']['quad4'][first] in k['element_sets']['web']
     True
 
+Abaqus drops blanks and the case of letters in a name, and a comma ends it, unless the name stands in quotation marks. The names of the sets are written so that they are read as they were given.
+A mesh has no materials; ``numbering`` gives the names of yours in the right form, and refuses those that Abaqus does not take:
+
+.. code-block:: python
+
+    >>> numbering(mesh, materials=['AL', 'Steel, S355'])['material_names']
+    {'AL': 'AL', 'Steel, S355': '"Steel, S355"'}
+
 A complete example is :doc:`../notebooks/ex_import_export`.

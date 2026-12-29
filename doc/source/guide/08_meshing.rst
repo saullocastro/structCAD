@@ -210,11 +210,25 @@ A shell element with a normal at each node needs them, and a search for contact 
     >>> print(abs(n[:, 1]).round(9), d.round(9))
     [1. 1.] [0.5 0. ]
 
+The surface is asked without the borders of the face. A plane or a cylinder has no end, but a spline surface ends with its splines. For a point beyond the end the distance is that to the
+nearest point on the end, and the normal is the one there, which does not point to the given point. ``feet=True`` returns the nearest points too, and so tells both cases apart. Here one point
+lies above a curved sheet, and one 0.3 beyond its end:
+
+.. code-block:: python
+
+    >>> sheet = m.spline([(0, 0, 0), (1, 0, .2), (2, 0, 0)]).extrude((0, 1, 0)).mesh(.2)
+    >>> x = [(1, .5, .7), (1, 1.3, .2)]
+    >>> n, d, foot = sheet.normals_at(sheet.shape.faces[0], x, feet=True)
+    >>> print(d.round(9), abs(((x - foot) * n).sum(1)).round(9))      # the distance, and its part along the normal
+    [0.5 0.3] [0.5 0. ]
+
+A look-up by a face or a name, or of the normals at a point, takes the same time in a large model as in a small one.
+
 A mesh without a shape
 ----------------------
 
 :func:`structcad.mesh.from_arrays` makes a mesh of nodes, elements and named sets that come from somewhere else. Everything that needs only these works as usual, with the names of the sets in the place of the tags:
-sizes, quality, rows, files. What needs the shape is refused with the name of the function; :class:`structcad.mesh.ArrayMesh` has both lists.
+sizes, quality, rows, files, pictures. What needs the shape is refused with the name of the function; :class:`structcad.mesh.ArrayMesh` has both lists.
 
 .. code-block:: python
 
@@ -227,6 +241,9 @@ sizes, quality, rows, files. What needs the shape is refused with the name of th
     Traceback (most recent call last):
     ...
     ValueError: morph: this mesh was made by from_arrays() and has no shape, which is needed here
+
+``plain.show()`` gives a view with a colour for each set of elements, and takes ``field``, ``displacements`` and ``vectors`` as for every mesh. Of solid elements the outside is shown.
+:meth:`structcad.render.Scene.add` draws the same as a picture.
 
 Quadratic elements
 ------------------

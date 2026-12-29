@@ -197,7 +197,7 @@ def test_a_mesh_as_arrays_is_the_same(tmp_path):
 def test_what_needs_a_shape_is_refused_by_name():
     b = from_arrays([(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1)], {"tet4": [(0, 1, 2, 3)]}, {"all": {"tet4": [0]}})
     assert b.measure() == pytest.approx(1 / 6) and b.n_inverted == 0
-    calls = dict(morph=lambda: b.morph(), jacobian=lambda: b.jacobian(), vjp=lambda: b.vjp(b.nodes), report=lambda: b.report, periodic=lambda: b.periodic, show=lambda: b.show(), field=lambda: b.field(b.nodes),
+    calls = dict(morph=lambda: b.morph(), jacobian=lambda: b.jacobian(), vjp=lambda: b.vjp(b.nodes), report=lambda: b.report, periodic=lambda: b.periodic, field=lambda: b.field(b.nodes),
                  deformed=lambda: b.deformed(b.nodes), nodal_loads=lambda: nodal_loads(b, pressure=1.0, on="all"), shape=lambda: b.shape)
     for name, f in calls.items():
         with pytest.raises(ValueError, match=f"{name}.*no shape"):

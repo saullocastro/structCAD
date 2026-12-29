@@ -109,7 +109,8 @@ get the tag. :meth:`.Shape.faces_with` and :meth:`.Shape.edges_with` give the pa
     4.0
 
 ``rebuild`` makes one shape in a model of its own. For several shapes and expressions that belong together, make the model with :meth:`structcad.api.Model.at` and
-repeat them there with :meth:`structcad.api.Model.carry`. It takes them alone or in lists and dictionaries, and new shapes can be built with the results:
+repeat them there with :meth:`structcad.api.Model.carry`. It takes them alone or in lists, dictionaries, named tuples and dataclasses, and new shapes can be built with the results. Other
+objects that hold something of the old model are refused, so that nothing keeps the old values in silence:
 
 .. code-block:: python
 

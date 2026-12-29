@@ -23,7 +23,7 @@ def _on(shape, kind, k):
     if isinstance(k, kind) and k.model is not shape.model:
         raise ValueError(f"{k!r} belongs to another model")
     i = k.index if isinstance(k, kind) else operator.index(k)
-    if i not in shape._ent()[("Face", "Edge", "Vertex").index(kind.__name__)]:
+    if i not in shape._numbers()[("Face", "Edge", "Vertex").index(kind.__name__)]:
         raise ValueError(f"the shape has no {kind.__name__.lower()} {i}")
     return i
 
@@ -1301,18 +1301,25 @@ class FEMesh:
             out.append(own)
         return out
 
+    @functools.cached_property
+    def _solid_numbers(self):
+        """Numbers of the solids by the sorted numbers of their faces."""
+        b = self.shape._b
+        return {tuple(sorted(f for shell in b.shells(i) for f, _ in shell)): i for i in range(b.n_solids)}
+
     def _solids_of(self, entity):
         """Numbers of the solids of a shape among those of the mesh."""
-        faces = lambda b, i: sorted(f for shell in b.shells(i) for f, _ in shell)
+        faces = lambda b, i: tuple(sorted(f for shell in b.shells(i) for f, _ in shell))
         if entity.model is not self.model:
             raise ValueError(f"{entity!r} belongs to another model")
-        mine, b = [faces(self.shape._b, i) for i in range(self.shape._b.n_solids)], entity._b
+        mine, b = self._solid_numbers, entity._b
         if not b.n_solids:
             raise ValueError(f"a solid is needed, not {entity!r}: for sheets and wires give a face, an edge or a tag")
-        for i in range(b.n_solids):
-            if faces(b, i) not in mine:
+        own = [faces(b, i) for i in range(b.n_solids)]
+        for k in own:
+            if k not in mine:
                 raise ValueError(f"{entity!r} is no solid of the meshed shape, which has {len(mine)}: take it from mesh.shape.solids")
-        return [mine.index(faces(b, i)) for i in range(b.n_solids)]
+        return sorted({mine[k] for k in own})
 
     def rows_of(self, entity):
         """Which elements belong to a part of the shape, as rows of the arrays of elements.
@@ -1365,27 +1372,27 @@ class FEMesh:
         """
         from .api import Edge, Face, Shape
         if isinstance(entity, str):
-            solids = {f"part:{i}": i for i in range(self.shape._b.n_solids)}
-            if entity in solids:
-                dim, own = 3, [solids[entity]]
+            solids, k = self.shape._b.n_solids, entity[5:]
+            if entity.startswith("part:") and k.isdecimal() and k == str(int(k)) and int(k) < solids:
+                dim, own = 3, [int(k)]
             else:
                 E = self.shape.faces_with(entity)
                 dim, own = 2 if E else 1, [e.index for e in E or self.shape.edges_with(entity)]
                 if not own:
-                    raise KeyError(f"no face or edge has the tag {entity!r}" + (f"; the solids are 'part:0' to 'part:{len(solids) - 1}'" if solids else ""))
+                    raise KeyError(f"no face or edge has the tag {entity!r}" + (f"; the solids are 'part:0' to 'part:{solids - 1}'" if solids else ""))
         elif isinstance(entity, Shape):
             dim, own = 3, self._solids_of(entity)
         elif isinstance(entity, (Edge, Face)):
             dim, own = 1 if isinstance(entity, Edge) else 2, [_on(self.shape, type(entity), entity)]
         else:
-            raise TypeError(f"rows_of(): a Face, an Edge, a solid or a tag is needed, not {type(entity).__name__}")
+            raise TypeError(f"{_asked('rows_of')}(): a Face, an Edge, a solid or a tag is needed, not {type(entity).__name__}")
         out = {}
         for i in own:
             for k, a, b in self._places[dim - 1].get(i, ()):
                 out.setdefault(k, []).append(np.arange(a, b))
         return {k: np.sort(np.concatenate(r)) for k, r in out.items()}
 
-    def normals_at(self, face, X=None, **params):
+    def normals_at(self, face, X=None, *, feet=False, **params):
         r"""Unit normals of the exact surface of a face next to points, and the distances of the points from it.
 
         See :doc:`/guide/08_meshing`.
@@ -1396,6 +1403,8 @@ class FEMesh:
             Face of the meshed shape.
         X : array_like, optional
             Points, shape (n, 3). By default the nodes on the face, in the order of ``nodes_of(face)``.
+        feet : bool, optional
+            Return the nearest points of the surface as well. False by default.
         **params
             Parameter values of the surface, as in :meth:`morph`. By default those of the mesh.
 
@@ -1406,13 +1415,15 @@ class FEMesh:
             which is also the direction in which the nodes of its elements run around. Zero where the surface has no normal, as at the tip of a cone.
         distances : numpy.ndarray
             Distance of every point from the surface, not negative, shape (n,).
+        feet : numpy.ndarray
+            Only with `feet`: the points of the surface to which the distances belong, shape (n, 3). Beyond the end of a spline surface they do not follow from the other results.
 
         Raises
         ------
         KeyError
             If a parameter is unknown.
         ValueError
-            If the face does not belong to the meshed shape.
+            If the face does not belong to the meshed shape, or has no surface for these parameters.
         TypeError
             If `face` is not a face.
 
@@ -1424,7 +1435,15 @@ class FEMesh:
         Notes
         -----
         The point :math:`S(u, v)` of the surface with :math:`(x - S) \cdot S_u = (x - S) \cdot S_v = 0` is found by Newton's method, and the normal is that of
-        :math:`S_u \times S_v` there. The surface is asked without its borders: a plane has no end, so a point beside the face can have the distance zero.
+        :math:`S_u \times S_v` there. The surface is asked without the borders of the face. What lies beyond them depends on :attr:`structcad.api.Face.type`:
+
+        - planes, cylinders, spheres and tori have no end, so a point beside the face can have the distance zero;
+        - a cone ends at its tip. For a point beyond it the tip is the nearest point, with the normal zero;
+        - a spline surface (``"nurbs"``) ends where its splines end, which is at the border of the face or farther out. For a point beyond the end the nearest point on this end counts. The distance
+          is measured to it and the normal is that of the surface there, so the way from the surface to the point does not follow the normal. `feet` shows this: beyond the end, and only there,
+          ``x - feet`` is not parallel to the normal.
+
+        The surface is that of the shape for the parameters: in a mesh from :meth:`deformed` that before the deformation, so the distances of its nodes are not zero.
         A list of points that follow each other closely is the fastest, as each search begins at the last result.
 
         Examples
@@ -1446,14 +1465,19 @@ class FEMesh:
         from .api import Face
         if not isinstance(face, Face):
             raise TypeError(f"normals_at(): face: a Face is needed, not {type(face).__name__}; those with a tag are mesh.shape.faces_with(tag)")
+        if not isinstance(feet, (bool, np.bool_)):
+            raise TypeError(f"normals_at(): feet: True or False is needed, not {feet!r}; a parameter with this name cannot be given here")
         i, p = _on(self.shape, Face, face), self._pv(params)
         if X is None:
             X = (self._m.morph(p) if params else self.nodes)[self.nodes_of(face)]
         X = np.asarray(X, float)
         if X.ndim != 2:
             raise ValueError(f"normals_at(): X: points of the shape (n, 3) are needed, not {X.shape}")
-        n, d = self._m.normals(i, X, p)
-        return (n if face._side > 0 else 0.0 - n), d
+        n, d, S = self._m.normals(i, X, p)
+        if not np.isfinite(d).all():
+            raise ValueError(f"normals_at(): {face!r} has no surface for the parameters {', '.join(f'{k}={v:g}' for k, v in zip(self.names, p))}: it has collapsed")
+        n = n if face._side > 0 else 0.0 - n
+        return (n, d, S) if feet else (n, d)
 
     @property
     def periodic(self):
@@ -2108,7 +2132,7 @@ class FEMesh:
         size, ids = np.linalg.norm(np.ptp(X, axis=0)), {}
 
         def normals(f, Y, given=False):
-            n, away = self._m.normals(f, Y, p)
+            n, away, _ = self._m.normals(f, Y, p)
             if given and away.max() > 1e-6 * size:
                 raise ValueError("the nodes do not lie on the faces for the parameters of the mesh: give the values that belong to them, quality(X, name=value)")
             return n
@@ -2227,11 +2251,11 @@ class ArrayMesh(FEMesh):
     Notes
     -----
     What works, with the names of the sets in the place of tags: :attr:`cells` and its parts by dimension, :meth:`nodes_of`, :meth:`cells_of`, :meth:`rows_of`, :meth:`sizes`, :meth:`measure`,
-    :meth:`quality`, :attr:`numbers`, :meth:`reorder`, :meth:`imperfection`, :meth:`export` to ``.inp``, ``.bdf``, ``.vtk`` and ``.msh``, :func:`structcad.io.numbering` and
-    :func:`structcad.structural.mesh_sets`. As for every mesh, a file holds the elements of the highest dimension (``.msh``: all) and their nodes; sets keep what is left of them there.
+    :meth:`quality`, :attr:`numbers`, :meth:`reorder`, :meth:`imperfection`, :meth:`export` to ``.inp``, ``.bdf``, ``.vtk`` and ``.msh``, :func:`structcad.io.numbering`,
+    :func:`structcad.structural.mesh_sets`, and pictures with a colour for each set: :meth:`show` and :meth:`structcad.render.Scene.add`. As for every mesh, a file holds the elements of the highest dimension (``.msh``: all) and their nodes; sets keep what is left of them there.
 
     All else needs the shape, its surfaces or its parameters, and is refused with a ValueError that names the function: :meth:`morph`, :meth:`jacobian` and the other derivatives,
-    :meth:`normals_at`, :attr:`report`, :attr:`periodic`, :meth:`field`, :meth:`deformed`, :meth:`show`, and functions of other modules such as :func:`structcad.structural.nodal_loads`.
+    :meth:`normals_at`, :attr:`report`, :attr:`periodic`, :meth:`field`, :meth:`deformed`, and functions of other modules such as :func:`structcad.structural.nodal_loads`.
     """
 
     def __init__(self, nodes, cells, sets=None):
@@ -2255,6 +2279,8 @@ class ArrayMesh(FEMesh):
         for name, s in (sets or {}).items():
             if not isinstance(name, str) or not name:
                 raise TypeError(f"from_arrays(): sets: the name of a set is a text that is not empty, not {name!r}")
+            if s is None:
+                raise TypeError(f"from_arrays(): the set {name!r} is None: numbers of nodes or a dict of elements are needed; an empty list makes an empty set")
             if not isinstance(s, dict):
                 s = {"nodes": s}
             elif not set(s) & {"nodes", "elements"}:
@@ -2274,15 +2300,15 @@ class ArrayMesh(FEMesh):
             self._sets[name] = {"dim": dims.pop() if dims else 0, "nodes": n, "elements": rows}
 
     _m, _e, _t, _q, _v, _places, shape, model = (_needs_shape(k) for k in ("_m", "_e", "_t", "_q", "_v", "_places", "shape", "model"))
-    solid_cells = property(lambda self: dict(self._cells[2]), doc=FEMesh.solid_cells.__doc__)
-    surface_cells = property(lambda self: dict(self._cells[1]), doc="""Elements of surfaces that were given; see :attr:`FEMesh.surface_cells`.
+    solid_cells = property(lambda self: _copied(self._cells[2]), doc=FEMesh.solid_cells.__doc__)
+    surface_cells = property(lambda self: _copied(self._cells[1]), doc="""Elements of surfaces that were given; see :attr:`FEMesh.surface_cells`.
 
         Returns
         -------
         dict
             ``{type: connectivity}``.
         """)
-    line_cells = property(lambda self: dict(self._cells[0]), doc="""Elements of lines that were given; see :attr:`FEMesh.line_cells`.
+    line_cells = property(lambda self: _copied(self._cells[0]), doc="""Elements of lines that were given; see :attr:`FEMesh.line_cells`.
 
         Returns
         -------
@@ -2384,6 +2410,11 @@ class ArrayMesh(FEMesh):
         raise ValueError("deformed: this mesh was made by from_arrays() and has no shape, which is needed here; for moved nodes use from_arrays(mesh.nodes + U, mesh.cells, sets)")
 
 
+def _copied(cells):
+    """New arrays, as every other mesh gives them: who changes them does not change the mesh."""
+    return {k: c.copy() for k, c in cells.items()}
+
+
 def _numbers(x, n, what):
     """Sorted numbers from 0 to n - 1, each once."""
     x = np.ravel(np.asarray(x))
@@ -2420,7 +2451,7 @@ def from_arrays(nodes, cells, sets=None):
     ValueError
         If an array has the wrong shape, a type of element is unknown, or a number does not exist.
     TypeError
-        If the name of a set is not a text.
+        If the name of a set is not a text, or a set is None.
 
     See Also
     --------
