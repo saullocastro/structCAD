@@ -1707,7 +1707,7 @@ Returns:
   list of Shape
       One wire for each part.
 
-### Shape.offset_wire(distance, joints='round', normal=None)
+### Shape.offset_wire(distance, joints='round', normal=None, whole=False)
 Parallel wire at a distance from a planar wire, without the parts that would be too close to it.
 
 See `/curves_fill`.
@@ -1721,9 +1721,12 @@ Parameters:
   normal : sequence of 3 float or Expr, optional
       Normal of the plane; needed for the side of an open wire and for a straight wire that is not in a plane z = const. Default: the
       normal with a positive largest component, as in `Model.face`.
+  whole : bool, optional
+      If True, a moved edge stays one edge wherever it is smooth, however far it turns. By default a curve other than a line or an arc is divided where it has turned by 1.6 rad.
 Returns:
   Shape
-      Wire in the direction of the original, on both sides of it. It can consist of several parts, ``info["loops"]`` tells how many and `loops` gives them.
+      Wire in the direction of the original, on both sides of it. It can consist of several parts, ``info["loops"]`` tells how many and `loops` gives them. ``info["error"]`` is the
+      largest distance found between an interpolated curve and the exact parallel, 0 for lines and arcs.
 Raises:
   ValueError
       If the wire is not planar, nothing is left at this distance, the topology of the result changes at exactly this distance, or
@@ -1733,6 +1736,11 @@ Examples:
   >>> m = sc.Model(t=0.1)
   >>> w = m.polyline([(0, 0, 0), (4, 0, 0), (0, 3, 0)], closed=True)
   >>> frame = m.face(w, w.offset_wire(-m["t"]))
+  A frame that follows an elliptic skin, as one edge:
+  >>> skin = m.ellipse_arc(1120, 1000, -0.75, 0.75)
+  >>> inner = skin.offset_wire(-1.4, whole=True)
+  >>> len(skin.offset_wire(-1.4).edges), len(inner.edges), inner.info["error"] < 1e-8
+  (2, 1, True)
 
 ### Shape.fillet_corners(radius, corners=None)
 Round the corners of a planar wire with arcs tangent to both edges.

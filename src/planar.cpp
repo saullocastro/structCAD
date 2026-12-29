@@ -16,7 +16,8 @@ struct Hit { int a, b; double s, t; int v = -1; };
 struct Degenerate2 : std::invalid_argument { using std::invalid_argument::invalid_argument; };
 
 struct Plane2 {
-  Model &m; std::vector<HE> he; bool closed = false, turned = false; std::vector<Arclen> arc; E3 n; V3 N, e1, e2; double size = 0;
+  Model &m; std::vector<HE> he; bool closed = false, turned = false; std::vector<Arclen> arc; E3 n; V3 N, e1, e2; double size = 0, error = 0;      // error: the largest one of the interpolated curves
+  bool whole = false;                                       // a smooth part of a moved edge stays one edge
   explicit Plane2(Model &m_) : m(m_) {}
   std::string where(const V3 &x) const { char t[96]; std::snprintf(t, sizeof t, "(%.6g, %.6g, %.6g)", x.x, x.y, x.z); return t; }
   double cr(const V3 &a, const V3 &b) const { return dot(cross(a, b), N); }
@@ -45,7 +46,7 @@ struct Plane2 {
   // edge i between two fractions, moved by d to the right
   int fitted(int i, double s0, double s1, const Expr &d) {
     auto X = [&](double w) { const double s = s0 + (s1 - s0) * w; E3 T; const E3 x = arc[i].at(s <= 0 ? Expr(0.0) : s >= 1 ? Expr(1.0) : Expr(s), &T); return is(d, 0) ? x : x + cross(T, n) * d; }; std::vector<double> z{0}; for (double b : arc[i].breaks) { const double w = (b - s0) / (s1 - s0); if (w > z.back() + 1e-4 && w < 1 - 1e-4) z.push_back(w); } z.push_back(1);
-    double e = 0; const std::vector<double> b = refined(z, 9, 1e-11 * size, 14, [&](double w) { V3 T; const V3 x = arc[i].now(s0 + (s1 - s0) * w, &T); return std::vector<V3>{x + cross(T, N) * d.c}; }, e); if (e > 1e-8 * size) throw std::invalid_argument("edge " + std::to_string(i) + " of the wire bends too sharply to be moved");
+    double e = 0; const std::vector<double> b = refined(z, 9, 1e-11 * size, 14, [&](double w) { V3 T; const V3 x = arc[i].now(s0 + (s1 - s0) * w, &T); return std::vector<V3>{x + cross(T, N) * d.c}; }, e); if (e > 1e-8 * size) throw std::invalid_argument("edge " + std::to_string(i) + " of the wire bends too sharply to be moved"); error = std::max(error, e);
     const Pieces p(b, 9); std::vector<E3> y; for (double w : p.t) y.push_back(X(w)); Curve<Expr> c; c.type = CT::Nurbs; c.p = 9; c.k = std::make_shared<std::vector<double>>(p.K); c.cp = p(y); return m.add_curve(c); }
 
   int on_two(const V3 &x, int a, int b) {                   // vertex at the crossing of two curves
@@ -107,7 +108,8 @@ struct Plane2 {
       for (double b : arc[i].breaks) { double jump = 0; for (int k = 1; k <= 2; k++) { V3 x, y; arc[i].now(b - 1e-9 * k, &x); arc[i].now(b + 1e-9 * k, &y); const double z = norm(x - y); jump = k == 1 ? 2 * z : jump - z; } if (jump > 1e-5) throw std::invalid_argument("edge " + std::to_string(i) + " of the wire has a corner at " + where(arc[i].now(b)) + "; divide it there"); }
       for (int k = 1; k <= M; k++) { const double s = double(k) / M; V3 t; const double g1 = reg(s, &t); turn += std::fabs(std::atan2(cr(last, t), dot(last, t))); last = t; if ((g0 > 0) != (g1 > 0)) { double lo = s - 1.0 / M, hi = s; for (int it = 0; it < 45; it++) { const double z = 0.5 * (lo + hi); ((reg(z) > 0) == (g0 > 0) ? lo : hi) = z; } cut.push_back(0.5 * (lo + hi)); ok.push_back(g1 > 0); turn = 0; } else if (turn > 1.6 && k < M) { cut.push_back(s); ok.push_back(g1 > 0); turn = 0; } g0 = g1; } cut.push_back(1); }
     std::vector<E3> X; for (size_t k = 0; k < cut.size(); k++) { if (k == 0) X.push_back(r.P0); else if (k + 1 == cut.size()) X.push_back(r.P1); else { E3 T; const E3 x = arc[i].at(Expr(cut[k]), &T); X.push_back(x + cross(T, n) * d); } }
-    int v = -1; for (size_t k = 0; k + 1 < cut.size(); k++) { if (!ok[k] || cut[k + 1] - cut[k] < 1e-7) { if (norm(val(X[k + 1]) - val(X[k])) > 1e-12 * size) r.p.push_back(ghost(val(X[k]), val(X[k + 1]))); v = -1; continue; } const int v0 = v >= 0 ? v : vtx(X[k]); v = vtx(X[k + 1]); r.p.push_back(real(fitted(i, cut[k], cut[k + 1], d), 0, 1, v0, v, i)); }
+    auto none = [&](size_t k) { return !ok[k] || cut[k + 1] - cut[k] < 1e-7; }; int one = -1; double s0 = 0, s1 = 1;      // whole: one curve from s0 to s1 for all parts in a row
+    int v = -1; for (size_t k = 0; k + 1 < cut.size(); k++) { if (none(k)) { if (norm(val(X[k + 1]) - val(X[k])) > 1e-12 * size) r.p.push_back(ghost(val(X[k]), val(X[k + 1]))); v = -1; continue; } const int v0 = v >= 0 ? v : vtx(X[k]); if (whole && v < 0) { size_t z = k + 1; while (z + 1 < cut.size() && !none(z)) z++; s0 = cut[k]; s1 = cut[z]; one = fitted(i, s0, s1, d); } v = vtx(X[k + 1]); if (whole) r.p.push_back(real(one, (cut[k] - s0) / (s1 - s0), (cut[k + 1] - s0) / (s1 - s0), v0, v, i)); else r.p.push_back(real(fitted(i, cut[k], cut[k + 1], d), 0, 1, v0, v, i)); }
     return r; }
 
   // crossing of two curves continued past the joint: closest to it. Parameters t of both are changed.
@@ -176,7 +178,12 @@ struct Plane2 {
     std::vector<Part> keep; for (auto &p : part) if (p.w + base == 1) { if (C[p.p].curve >= 0) keep.push_back(p); else if (closed) throw std::invalid_argument("the offset could not be closed near " + where(C[p.p].at(0.5 * (p.a + p.b)))); }
     if (keep.empty()) throw std::invalid_argument("nothing is left of the wire at this distance");
     std::map<int, int> hv; std::map<int, std::vector<int>> from; std::vector<std::array<int, 2>> ends; for (auto &p : keep) { auto vert = [&](int h, int v) { if (h < 0) return v; auto it = hv.find(h); if (it != hv.end()) return it->second; const Hit &x = H[h]; const Pc &a = C[x.a], &b = C[x.b]; if (a.curve < 0 || b.curve < 0) { throw std::invalid_argument("the moved wire runs into the wire itself or its ends at " + where(a.at(x.s)) + "; divide the wire"); } return hv[h] = on_two(a.at(x.s), a.curve, b.curve); }; const int a = vert(p.va, C[p.p].v0), b = vert(p.vb, C[p.p].v1); from[a].push_back((int)ends.size()); ends.push_back({a, b}); }
-    std::vector<std::vector<int>> out; std::vector<char> used(keep.size(), 0); std::set<int> into; for (auto &e : ends) into.insert(e[1]); for (int pass = 0; pass < 2; pass++) for (size_t i = 0; i < keep.size(); i++) { if (used[i] || (pass == 0 && into.count(ends[i][0]))) continue; std::vector<int> l; int k = (int)i; while (k >= 0 && !used[k]) { used[k] = 1; const Part &p = keep[k]; const Pc &c = C[p.p]; const double w = c.t1 - c.t0; const double ta = c.t0 + w * p.a, tb = c.t0 + w * p.b; l.push_back(turned ? m.add_edge(c.curve, ends[k][1], ends[k][0], tb, ta) : m.add_edge(c.curve, ends[k][0], ends[k][1], ta, tb)); auto it = from.find(ends[k][1]); k = -1; if (it != from.end()) { if (it->second.size() > 1) throw std::invalid_argument("parts of the offset touch at " + where(m.V[it->first].x)); if (!used[it->second[0]]) k = it->second[0]; } } const int stop = turned ? m.E[l.back()].v0 : m.E[l.back()].v1; if (closed && ends[i][0] != stop) throw std::invalid_argument("the offset could not be closed near " + where(m.V[stop].x)); if (turned) std::reverse(l.begin(), l.end());      // the result runs like the wire
+    std::vector<std::vector<int>> out; std::vector<char> used(keep.size(), 0); std::set<int> into; for (auto &e : ends) into.insert(e[1]); for (int pass = 0; pass < 2; pass++) for (size_t i = 0; i < keep.size(); i++) { if (used[i] || (pass == 0 && into.count(ends[i][0]))) continue; std::vector<int> l, row; int k = (int)i; while (k >= 0 && !used[k]) { used[k] = 1; row.push_back(k); auto it = from.find(ends[k][1]); k = -1; if (it != from.end()) { if (it->second.size() > 1) throw std::invalid_argument("parts of the offset touch at " + where(m.V[it->first].x)); if (!used[it->second[0]]) k = it->second[0]; } } 
+      // whole: parts that only a cut divides are one edge, unless its ends would be the same vertex. A closed row starts where two edges meet
+      auto on = [&](int a, int b) { const Part &p = keep[a], &q = keep[b]; return whole && p.b == 1 && q.a == 0 && C[p.p].curve == C[q.p].curve && C[p.p].t1 == C[q.p].t0; }; const int stop = ends[row.back()][1];
+      if (stop == ends[i][0]) for (size_t z = 0; z < row.size(); z++) if (!on(row[(z + row.size() - 1) % row.size()], row[z])) { std::rotate(row.begin(), row.begin() + z, row.end()); break; }
+      for (size_t a = 0; a < row.size();) { size_t b = a; while (b + 1 < row.size() && on(row[b], row[b + 1]) && ends[row[b + 1]][1] != ends[row[a]][0]) b++; const Part &p = keep[row[a]], &q = keep[row[b]]; const Pc &c = C[p.p], &g = C[q.p]; const double ta = c.t0 + (c.t1 - c.t0) * p.a, tb = g.t0 + (g.t1 - g.t0) * q.b; const int va = ends[row[a]][0], vb = ends[row[b]][1]; l.push_back(turned ? m.add_edge(c.curve, vb, va, tb, ta) : m.add_edge(c.curve, va, vb, ta, tb)); a = b + 1; }
+      if (closed && ends[i][0] != stop) throw std::invalid_argument("the offset could not be closed near " + where(m.V[stop].x)); if (turned) std::reverse(l.begin(), l.end());      // the result runs like the wire
       out.push_back(l); }
     return out; }
 
@@ -233,7 +240,7 @@ struct Plane2 {
     r.insert(r.begin(), front.begin(), front.end()); r.insert(r.end(), back.begin(), back.end()); return r; } };
 }  // namespace
 
-Body mk_offset_wire(Model &m, const Body &w, const Expr &d, int joint, const E3 *normal, int &loops) { Plane2 p(m); p.read(w, normal); Body b; const auto r = p.offset(d, joint); loops = (int)r.size(); for (auto &l : r) b.edges.insert(b.edges.end(), l.begin(), l.end()); return b; }
+Body mk_offset_wire(Model &m, const Body &w, const Expr &d, int joint, const E3 *normal, int &loops, bool whole, double &error) { Plane2 p(m); p.whole = whole; p.read(w, normal); Body b; const auto r = p.offset(d, joint); loops = (int)r.size(); error = p.error; for (auto &l : r) b.edges.insert(b.edges.end(), l.begin(), l.end()); return b; }
 Body mk_corners(Model &m, const Body &w, const std::vector<int> &verts, const Expr &a, const Expr &b, bool chamfer) { Plane2 p(m); p.read(w, nullptr); Body r; r.edges = p.corners(verts, a, b, chamfer); return r; }
 Body mk_trim(Model &m, const Body &w, const Expr *a, const Expr *b, const Body *wa, const Body *wb) { Plane2 p(m); p.read(w, nullptr, wa ? wa : wb, true); Body r; r.edges = p.cut_ends(a, b, wa, wb); return r; }
 Body mk_part(Model &m, const Body &w, const Expr &a, const Expr &b) { Plane2 p(m); p.read(w, nullptr, nullptr, true, true); Body r; r.edges = p.part(a, b); return r; }

@@ -323,7 +323,7 @@ SHAPE = dict(
     stations=dict(n=either(lambda x, what: None, whole(1)), start=length_or_point, end=length_or_point, spacing=positive, normal=direction, up=direction, face=lambda x, what: _on(x, what)),
     repeat=dict(n=whole(1), step=direction, name=lambda x, what: tag(x, what) if isinstance(x, str) or not hasattr(x, "__iter__") else None), orient=dict(direction=direction, away=point_or_axis, towards=point_or_axis, whole=flag),
     fill_hole=dict(continuity=whole(0), points=points()), free_form=dict(control=lambda x, what: _control(x, what), moves=lambda x, what: _moves(x, what)),
-    fuse={"*": some, "into": whole(0), "seams": flag}, cut={"*": some, "seams": flag}, common={"*": some}, fragment={"*": some}, offset_wire=dict(distance=number, normal=direction), fillet_corners=dict(radius=positive),
+    fuse={"*": some, "into": whole(0), "seams": flag}, cut={"*": some, "seams": flag}, common={"*": some}, fragment={"*": some}, offset_wire=dict(distance=number, normal=direction, whole=flag), fillet_corners=dict(radius=positive),
     chamfer_corners=dict(length=positive, length2=positive), fillet=dict(radius=blend, between=several(point, 2, "points"), chain_angle=angle), chamfer=dict(length=lengths, length2=positive, angle=positive, chain_angle=angle),
     between=dict(start=_station_or_place, end=_station_or_place),
     trim=dict(start=either(lambda x, what: None, lambda x, what: _end(x, what)), end=either(lambda x, what: None, lambda x, what: _end(x, what))),

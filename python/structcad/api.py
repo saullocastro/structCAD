@@ -1756,7 +1756,7 @@ class Shape:
             r.append(part)
         return r
 
-    def offset_wire(self, distance, joints="round", normal=None):
+    def offset_wire(self, distance, joints="round", normal=None, *, whole=False):
         r"""Parallel wire at a distance from a planar wire, without the parts that would be too close to it.
 
         See :doc:`/curves_fill`.
@@ -1772,11 +1772,14 @@ class Shape:
         normal : sequence of 3 float or Expr, optional
             Normal of the plane; needed for the side of an open wire and for a straight wire that is not in a plane z = const. Default: the
             normal with a positive largest component, as in `Model.face`.
+        whole : bool, optional
+            If True, a moved edge stays one edge wherever it is smooth, however far it turns. By default a curve other than a line or an arc is divided where it has turned by 1.6 rad.
 
         Returns
         -------
         Shape
-            Wire in the direction of the original, on both sides of it. It can consist of several parts, ``info["loops"]`` tells how many and `loops` gives them.
+            Wire in the direction of the original, on both sides of it. It can consist of several parts, ``info["loops"]`` tells how many and `loops` gives them. ``info["error"]`` is the
+            largest distance found between an interpolated curve and the exact parallel, 0 for lines and arcs.
 
         Raises
         ------
@@ -1790,7 +1793,8 @@ class Shape:
 
         Notes
         -----
-        Lines and circles stay exact, other curves are interpolated to 1e-11 of the size. The moved edges and joints form a closed chain.
+        Lines and circles stay exact, other curves are interpolated with degree 9 to 1e-11 of the size, by halving the intervals between the knots; `whole` changes the number of edges and not this limit.
+        The moved edges and joints form a closed chain.
         The number of its turns around the points next to it changes by one at each crossing; the border between one and zero is
         the result. For round joints this is the set of points at the given distance from a closed wire, which has the perimeter
         :math:`P + 2 \pi d` outside a convex wire of perimeter :math:`P` [1]_. Parts of edges with a smaller radius of curvature than the distance disappear.
@@ -1805,10 +1809,17 @@ class Shape:
         >>> m = sc.Model(t=0.1)
         >>> w = m.polyline([(0, 0, 0), (4, 0, 0), (0, 3, 0)], closed=True)
         >>> frame = m.face(w, w.offset_wire(-m["t"]))
+
+        A frame that follows an elliptic skin, as one edge:
+
+        >>> skin = m.ellipse_arc(1120, 1000, -0.75, 0.75)
+        >>> inner = skin.offset_wire(-1.4, whole=True)
+        >>> len(skin.offset_wire(-1.4).edges), len(inner.edges), inner.info["error"] < 1e-8
+        (2, 1, True)
         """
         if joints not in ("round", "sharp", "natural"):
             raise ValueError("joints must be 'round', 'sharp' or 'natural'")
-        return self.model._new("_offset_wire", self, distance, ("round", "sharp", "natural").index(joints), None if normal is None else tuple(normal))
+        return self.model._new("_offset_wire", self, distance, ("round", "sharp", "natural").index(joints), None if normal is None else tuple(normal), *([True] if whole else []))
 
     def fillet_corners(self, radius, corners=None):
         """Round the corners of a planar wire with arcs tangent to both edges.
@@ -9026,9 +9037,9 @@ class Model:
     def _loop_(self, s, k):
         return _core.Body.of([], s._parts()[k], [])
 
-    def _offset_wire_(self, s, d, joint, n):
-        b, k = _core.offset_wire(self._m, s._b, d, joint, n)
-        return b, dict(loops=k)
+    def _offset_wire_(self, s, d, joint, n, whole=False):
+        b, k, error = _core.offset_wire(self._m, s._b, d, joint, n, whole)
+        return b, dict(loops=k, error=error)
 
     def _corners_(self, s, rule, a, b, chamfer):
         if rule is None or callable(rule):

@@ -146,6 +146,19 @@ Where the radius of curvature of an edge is smaller than :math:`d`, the moved cu
 at these tips, whose place :math:`1 + d \kappa = 0` for the curvature :math:`\kappa` depends on the design. The crossing that replaces them is
 a vertex on two curves and has exact derivatives.
 
+A moved edge that turns by more than 1.6 rad comes as several edges, so that no piece can cross itself. ``whole=True`` keeps it as one edge from tip to tip or from crossing to
+crossing, with the same limit for the interpolation. ``info['error']`` is the largest distance that was found between the curve and the exact parallel. A frame 1.4 inside of an elliptic skin:
+
+.. code-block:: python
+
+    >>> m = sc.Model()
+    >>> skin = m.ellipse_arc(1120, 1000, -.75, .75)
+    >>> frame = skin.offset_wire(-1.4, whole=True)
+    >>> len(skin.offset_wire(-1.4).edges), len(frame.edges)
+    (2, 1)
+    >>> frame.info['error'] < 1e-8
+    True
+
 Limits
 ------
 

@@ -1315,3 +1315,5 @@ The writers of STEP and IGES use `shown` as well, so the mark is in no file, and
   the operand and all shapes that share the edge stay as they were. Nothing else is new: Booleans, transformations, `carry` and `rebuild` treat the operation as `_tag`. A rule is not narrowed to corners, as it is for blends, because a name
   for a seam does no harm. In files of Gmsh the line elements come last, so the numbers of the other elements do not depend on them.
 - *Derivatives of expressions* are those of `expr_rates`, which assemblies and drawings used already: forward, eight parameters at a time. They are methods of the model and not of `Expr`, because a constant has no model and so no number of parameters.
+- *One edge of an offset* (`Plane2::whole`). The chain still consists of pieces that turn by less than 1.6 rad, since the search for crossings needs pieces that do not cross themselves. But the pieces between two tips lie on one interpolated
+  curve, and pieces of one curve that nothing divides are written as one edge. Its two ends are never the same vertex.

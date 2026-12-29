@@ -194,3 +194,56 @@ def test_gradient_refuses():
         m.sensitivity(m["a"], 3)
 
 
+# ---- one edge where an offset is smooth
+def exact(o, a, b, d, n=400):
+    """Largest distance of the edges of an offset from the exact parallel of an ellipse with the half axes a and b, whose parameter is found by Newton's method."""
+    e, big = 0., 0
+    for q in o.edges:
+        for f in np.linspace(0, 1, n):
+            x, y, _ = q.point_at(f)
+            t = np.arctan2(y / b, x / a)
+            for _ in range(50):                                          # foot of the point on the ellipse
+                g = (a * np.cos(t) - x) * -a * np.sin(t) + (b * np.sin(t) - y) * b * np.cos(t)
+                h = (a * np.sin(t))**2 - (a * np.cos(t) - x) * a * np.cos(t) + (b * np.cos(t))**2 - (b * np.sin(t) - y) * b * np.sin(t)
+                t -= g / h
+            e = max(e, abs(np.hypot(a * np.cos(t) - x, b * np.sin(t) - y) - d))
+            big += 1
+    return e
+
+
+@pytest.mark.parametrize("k", [1e-3, 1., 1e3])
+@pytest.mark.parametrize("d", [-1.4, 1.4, -300.])
+def test_offset_of_an_elliptic_arc_is_one_edge(k, d):
+    m = sc.Model(a=1120. * k, d=d * k)
+    w = m.ellipse_arc(m["a"], 1000 * k, -.75, .75)
+    two, one = w.offset_wire(m["d"]), w.offset_wire(m["d"], whole=True)
+    assert len(two.edges) == 2 and len(one.edges) == 1 and one.info["loops"] == 1
+    assert max(exact(q, 1120 * k, 1000 * k, abs(d) * k) for q in (one, two)) < 2e-11 * 1500 * k and one.info["error"] < 1e-11 * 1500 * k
+    assert one.length == pytest.approx(two.length, rel=1e-13)
+    assert np.allclose(one.measure()["d_measure"], two.measure()["d_measure"], rtol=1e-9)
+    v = np.subtract(one.edges[0].point_at(0), w.edges[0].point_at(0))     # it begins beside the start of the wire and runs the same way
+    assert np.linalg.norm(v) == pytest.approx(abs(d) * k, rel=1e-9) and np.dot(one.edges[0].tangent, w.edges[0].tangent) > .99
+    r = one.rebuild(a=1200. * k)
+    assert len(r.edges) == 1 and exact(r, 1200 * k, 1000 * k, abs(d) * k) < 2e-11 * 1500 * k
+
+
+def test_offset_whole_with_corners_crossings_and_closed_wires():
+    m = sc.Model(a=2., d=.2)
+    ring = m.ellipse(m["a"], 1)                                          # two edges, each turns by pi
+    for d in (m["d"], -m["d"]):
+        p, q = ring.offset_wire(d), ring.offset_wire(d, whole=True)
+        assert len(q.edges) == 2 < len(p.edges) and m.face(q).area == pytest.approx(m.face(p).area, rel=1e-12) and not m.face(q).check()
+        assert np.allclose(m.face(q).measure()["d_measure"], m.face(p).measure()["d_measure"], rtol=1e-9)
+    blob = m.spline([(0, 0, 0), (2, -.5, 0), (3, 1, 0), (1, 2, 0), (0, 1, 0)], closed=True)
+    deep = m.spline([(0, 1, 0), (-2, .8, 0), (-2.5, 0, 0), (-2, -.8, 0), (0, -.3, 0), (2, -.8, 0), (2.5, 0, 0), (2, .8, 0)], closed=True)      # its offset inwards loses parts and crosses itself
+    drop = m.wire(m.spline([(0, 0, 0), (2, 1, 0), (3, 0, 0), (2, -1, 0), (0, 0, 0)]))
+    for w, d in ((blob, .3), (blob, -.3), (deep, -.3), (deep, -.5), (deep, .5), (drop, -.3), (drop, .3), (m.polyline([(0, 0, 0), (4, 0, 0), (4, 1, 0)]), .3)):
+        p, q = w.offset_wire(d), w.offset_wire(d, whole=True)
+        assert p.info["loops"] == q.info["loops"] and len(q.edges) <= len(p.edges) and q.length == pytest.approx(p.length, rel=1e-10)
+        assert all(e.vertices[0] != e.vertices[1] for e in q.edges)
+        x = np.array([e.point_at(f) for e in q.edges for f in np.linspace(0, 1, 40)])
+        assert abs(w.distances(x).value - abs(d)).max() < 1e-9
+        if d < 0 or w is not drop and len(w.vertices) == len(w.edges):
+            assert abs(p.loops[0].edges[0].length) > 0 and sum(m.face(l).area for l in q.loops) == pytest.approx(sum(m.face(l).area for l in p.loops), rel=1e-10)
+
+
