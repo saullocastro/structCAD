@@ -1,5 +1,6 @@
 """Bent round tubes and bores into hexahedra, lengths far from the origin, damaged IGES files, outlines that cross themselves in a shell, holes that break out."""
 import math
+import re
 import warnings
 
 import numpy as np
@@ -184,14 +185,19 @@ def test_check_of_two_edges_with_a_tiny_one_between_them():
     assert min(e.length for e in r.edges) < 4e-5
     assert {d.kind for d in r.check()} <= {"tiny edge"} and r.check(1e-7) == []
     assert r.mesh(3.).measure() == pytest.approx(r.volume, rel=1e-2)
-    # an outline that does cross itself 5e-6 beside such an edge is still found
-    p = [(0, 0, 0), (10, 0, 0), (10, 5e-6, 0), (5, -5, 0)]
-    try:
-        q = m.polygon(p)
-    except ValueError as e:
-        assert "cross" in str(e)
-    else:
-        assert "outline crosses itself" in {d.kind for d in q.check()}
+
+
+@pytest.mark.parametrize("h, crosses", [(.7654321, False), (-3., True)])
+def test_a_real_crossing_beside_a_tiny_edge_is_found(tmp_path, h, crosses):
+    """Line, edge of 8e-6 (less than the tolerance) and spline; a control point in the file is moved across the line."""
+    m = sc.Model()
+    w = m.wire(m.line((0, 0, 0), (10, 0, 0)), m.line((10, 0, 0), (10, 8e-6, 0)), m.bspline([(10, 8e-6, 0), (8, .7654321, 0), (4, 3, 0), (0, 3, 0)], 3), m.line((0, 3, 0), (0, 0, 0)))
+    f = tmp_path / "a.step"
+    m.face(w).export(f)
+    t = f.read_text()
+    assert t.count(".7654321") == 1
+    f.write_text(re.sub(r"0?\.7654321\d*", repr(h), t))
+    assert ("outline crosses itself" in {d.kind for d in sc.read_step(f).check()}) == crosses
 
 
 @pytest.mark.parametrize("size, turn", [(1, 0), (1e-3, .7), (1e3, .7)])

@@ -166,8 +166,10 @@ def swept_parts(shape, cuts=None):
     -----
     Faces that continue each other are joined first (:meth:`structcad.api.Shape.unify`). Then the whole planes and cylinders of the faces are tried, and
     the one is taken that leaves the fewest faces on solids that cannot be swept, until there are none; at most three cuts one after the other may bring no gain. This finds the usual cuts of plates with bosses and pads, flanges on tubes, tees and brackets. Where they
-    do not help, the planes across a swept bar or tube are tried in which the pieces of its path meet. It does not
-    find other curved cuts, as for a tube that ends on another tube: give these as solids. A cut follows its face when the parameters change.
+    do not help, the planes across a swept bar or tube are tried in which the pieces of its path meet. A solid that clearly is a bent bar or tube, with all its corners in
+    such planes or on its ends, is divided there at once. Where the seams of two pieces of it are at different angles, each piece gets a line along its side from the seam of the other.
+    A sheet with a thickness whose ends consist of several faces, as a deformed tube, is divided between the edges of its inner and its outer faces.
+    It does not find other curved cuts, as for a tube that ends on another tube: give these as solids. A cut follows its face when the parameters change.
 
     Examples
     --------
@@ -481,7 +483,8 @@ def swept_parts(shape, cuts=None):
                 for w in whole[2]:
                     _warn(str(w.message))
                 return whole[0]
-            raise ValueError("swept_parts: no plane or cylinder of a face and no plane between two pieces of a sweep helps to divide " + "; ".join(f"solid {i}: {w}" for i, w in now[2].items()) + "; give the cuts")
+            raise ValueError("swept_parts: no plane or cylinder of a face and no plane between two pieces of a sweep helps to divide " + "; ".join(f"solid {i}: {w}" for i, w in now[2].items()) + "; give the cuts"
+                             + (", or divide the part before it is deformed: swept_parts(part).deformed(field)" if any(f.type == "nurbs" for i in now[2] for f in s.solids[i].faces) else ""))
         s, now, said = best
         for w in said:
             _warn(str(w.message))

@@ -69,7 +69,8 @@ tetrahedra.
     0.0 0.1 0.25 0.5
 
 ``swept_parts`` divides a solid with bosses, flanges or ribs into parts that can be swept, along the planes and cylinders of its own faces. It
-returns a shape with the same parameters. A bar or tube swept along a path of several pieces, such as a line and an arc, is divided where the pieces meet. Other cuts are given as planes, faces or solids:
+returns a shape with the same parameters. A bar or tube swept along a path of several pieces, such as a line and an arc, is divided where the pieces meet;
+its seams may be anywhere. A deformed tube with a thickness is divided along its seams. If a deformed part cannot be divided, divide it first and deform the parts: ``swept_parts(part).deformed(field)``. Other cuts are given as planes, faces or solids:
 
 .. code-block:: python
 

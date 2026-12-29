@@ -401,6 +401,11 @@ class Iges:
         -------
         int
             Value; 0 if it is missing.
+
+        Raises
+        ------
+        _Damaged
+            If it is no number, or too large.
         """
         x = _num(a[k]) if k < len(a) else 0.0
         if not abs(x) < 1e15:
