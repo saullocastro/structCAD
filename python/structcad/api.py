@@ -6792,7 +6792,7 @@ class Model:
         Parameters
         ----------
         boundary : Shape
-            Closed wire, planar or not. It may have corners, but none that turns inwards, and at most 128 of them, or 8 with
+            Closed wire, planar or not. It may have corners, but none that turns inwards, and at most 128 of them, or 7 with
             `continuity` 2.
         support : Shape, optional
             Sheet or solid whose faces the patch continues. Its edges must be those of the wire: take the wire from `Shape.outline`.

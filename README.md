@@ -103,7 +103,7 @@ How it is organised: `doc/source/documentation_levels.rst`.
 | closed formulas, series, published tables, OpenCASCADE 8.0 | section properties: torsion, warping, shear centre, shear correction factors; 7 cuts through solids; mid-surfaces of thin-walled parts | `tests/test_structural.py`, `verification/structural` |
 | Gmsh 4.15 | mesh files read back; element quality at the same size | `verification/exchange`, `verification/gmsh` |
 | finite differences | nodal gradients, adjoint products | `tests/test_mesh.py` |
-| complete rebuilds | derivatives of volume, centroid and second moments for the recipes there, which together use every operation, and of 10 distances: better than 1e-6 | `verification/gradients/audit.py` |
+| complete rebuilds | derivatives of volume, centroid and second moments for the recipes there and of 10 distances: better than 1e-6 | `verification/gradients/audit.py` |
 | theory | optimal elliptical hole under 2:1 tension | `examples/optimal_hole.py` |
 | Engineering Sketch Pad 1.30 | configuration sensitivities of 10 models: 1e-15 where ESP is analytic on exact points, up to 5e-5 (torus edges) where ESP's own points are off the surface; smooth lofts are not comparable (another spline) and are checked by finite differences | `verification/esp` |
 

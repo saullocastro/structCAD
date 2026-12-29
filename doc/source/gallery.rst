@@ -14,7 +14,7 @@ Wing box of a transport aircraft
     :class: dark-light
     :target: notebooks/show_wing_box.html
 
-One sheet model of skins, spars, ribs and stringers gives the mesh, the loads and the exact derivatives for 13 thicknesses and 3 shape parameters; 16 evaluations replace about 500, and the result is checked by an independent buckling analysis. :doc:`Read the notebook <notebooks/show_wing_box>`. `Turn the model in the browser <app/index.html?example=wing_box>`__.
+One sheet model of skins, spars, ribs and stringers gives the mesh, the loads and the exact derivatives for 13 thicknesses and 3 shape parameters; about 20 evaluations are enough where central differences would need several hundred analyses, and a buckling analysis on a new mesh checks the result. :doc:`Read the notebook <notebooks/show_wing_box>`. `Turn the model in the browser <app/index.html?example=wing_box>`__.
 
 
 Leaned fan blade
@@ -38,7 +38,7 @@ Cast bracket for loads from every direction
     :class: dark-light
     :target: notebooks/show_bracket.html
 
-Drafted ribs and one rolling-ball fillet over 50 edges stay parameters, and an eigenvalue at every point covers all load directions at once: 14 % lighter, and the largest stress falls from about 200 MPa to the allowed 180 MPa, within the few percent that depend on the mesh. :doc:`Read the notebook <notebooks/show_bracket>`. `Turn the model in the browser <app/index.html?example=cast_bracket>`__.
+Drafted ribs and one rolling-ball fillet over 50 edges stay parameters, and an eigenvalue at every point covers all load directions at once: about 12 % lighter, and the largest stress falls from about 200 MPa to the allowed 180 MPa, within the few percent that depend on the mesh. :doc:`Read the notebook <notebooks/show_bracket>`. `Turn the model in the browser <app/index.html?example=cast_bracket>`__.
 
 
 Launcher tank
@@ -86,7 +86,7 @@ A part without history
     :class: dark-light
     :target: notebooks/show_import.html
 
-An IGES file of loose surfaces is sewn, simplified from 224 000 to 16 000 nodes, given parameters, and made 32 % lighter. :doc:`Read the notebook <notebooks/show_import>`. `Turn the model in the browser <app/index.html?example=rocker>`__.
+An IGES file of loose surfaces is sewn, simplified, which leaves a ninth of the nodes, given parameters, and made about 30 % lighter. :doc:`Read the notebook <notebooks/show_import>`. `Turn the model in the browser <app/index.html?example=rocker>`__.
 
 
 Folded avionics tray
@@ -134,7 +134,7 @@ The lightest lug
     :class: dark-light
     :target: notebooks/show_design_loop.html
 
-A standard optimiser with exact derivatives takes a lug from 209 to 172 g, a tenth of a second for each step. A grid of 125 lugs built anew confirms the case of two parameters. :doc:`Read the notebook <notebooks/show_design_loop>`.
+A standard optimiser with exact derivatives takes a lug from 209 to 172 g. A grid of 125 lugs built anew confirms the case of two parameters. :doc:`Read the notebook <notebooks/show_design_loop>`.
 
 
 Welded bracket

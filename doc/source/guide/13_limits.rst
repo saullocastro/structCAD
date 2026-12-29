@@ -23,7 +23,7 @@ Geometry
       - Limit
       - Page
     * - Rebuild
-      - a shape made with coordinates measured on another one (``vertex.expr``) can be meshed and differentiated, but not rebuilt
+      - a shape made with coordinates that were computed on another one, as ``vertex.expr`` where a cut made the vertex, can be meshed and differentiated, but not rebuilt. The corners of a box and other points with coordinates of their own do not count
       - :doc:`02_parameters`
     * - Counts
       - a number of holes or ribs is not a parameter with a derivative: change it in the Python function that makes the part
@@ -35,7 +35,7 @@ Geometry
       - some corners of more than three edges, a radius with no room, features beside the edge that cannot be continued through the blend
       - :doc:`../blends`
     * - Offsets, shells
-      - round joints at faces curved more than the distance, spline faces and mixed directions where faces vanish. ``shell`` has sharp joints only
+      - where faces vanish: some round joints at edges and faces that bend as sharply as the distance, some spline faces, and mixed directions. ``shell`` has sharp joints only
       - :doc:`../offset`
     * - Draft
       - walls that are normal to the pull direction somewhere, upright steps in the parting line, angles at which an edge vanishes
@@ -44,13 +44,13 @@ Geometry
       - Frenet frames at an inflection; sections with corners at a kink that leaves its plane
       - :doc:`../sweeps_lofts_features`
     * - Threads
-      - :meth:`.Shape.thread` marks them or cuts them; a cut thread of many turns takes long (200 turns: most of a minute)
+      - :meth:`.Shape.thread` marks them or cuts them; a cut thread of many turns takes long
       - :doc:`../sheet_metal_and_details`
     * - Sheet metal
       - flanges at straight edges only; ``unfold`` refuses rings, sharp folds, varying thickness and blanks that overlap
       - :doc:`../sheet_metal_and_details`
     * - Filling
-      - corners that turn inwards, more than 128 corners (8 with ``continuity=2``)
+      - corners that turn inwards, more than 128 corners (7 with ``continuity=2``)
       - :doc:`../curves_fill`
     * - Scaling
       - different factors along the axes only for planes, lines and splines
@@ -90,7 +90,7 @@ Meshes and gradients
       - Limit
       - Page
     * - Hexahedra
-      - only in solids that can be swept, or are divided into such parts; there is no mesher for hexahedra in any solid. A closed tube of spline faces is refused, as its two ends have two faces each
+      - only in solids that can be swept, or are divided into such parts; there is no mesher for hexahedra in any solid. A tube with a U-bend is refused, and so is a solid with a sheet across the direction of the sweep
       - :doc:`08_special_meshes`
     * - Pyramids
       - no nodal fields, no deformed meshes, no Abaqus file with quadratic ones
@@ -111,7 +111,7 @@ Meshes and gradients
       - no mixed models of solids and shells; walls that are not thin are left out with a warning
       - :doc:`../structural`
     * - Stiffened panels
-      - ready-made panels are flat; ribs, spars and stringers of a wing are sheets, without cut-outs
+      - ready-made panels are flat; ribs, spars and stringers of a wing are sheets, ribs with round holes but without cut-outs for the stringers
       - :doc:`../structural`
     * - Assemblies
       - rigid parts: no contact forces, no joints with limits, no motion over time
