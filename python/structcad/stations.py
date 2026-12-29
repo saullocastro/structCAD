@@ -409,6 +409,8 @@ class _Wire:
             if s._b.n_solids or s._b.free_faces or not s._b.free_edges:
                 raise ValueError(f"stations: a wire is needed, not {'a solid' if s._b.n_solids else 'a sheet' if s._b.free_faces else 'a shape without edges'}: choose edges of the shape with edges=, a tag or a rule")
             return list(s._b.free_edges), False
+        if not isinstance(self.rule, str) and not callable(self.rule):
+            raise TypeError(f"stations(): edges: a tag or a rule, lambda e: ..., is needed, not {type(self.rule).__name__}")
         e = s.edges_with(self.rule) if isinstance(self.rule, str) else [q for q in s.edges if self.rule(q)]
         if not e:
             raise ValueError("stations: no edges selected: " + self.model._nothing(s, self.rule, "edge"))

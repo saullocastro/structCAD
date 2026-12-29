@@ -137,6 +137,7 @@ def test_start_and_end():
     (lambda m, w, l: m.box(1, 1, 1).stations(3), "a wire is needed, not a solid"),
     (lambda m, w, l: m.box(1, 1, 1).stations(3, edges=lambda e: abs(e.tangent[2]) > .5), "do not form one connected wire"),
     (lambda m, w, l: m.box(1, 1, 1).stations(3, edges="nothing"), "nothing"),
+    (lambda m, w, l: m.box(1, 1, 1).stations(3, edges=[1]), "a tag or a rule"),
     (lambda m, w, l: m.line((0, 0, 0), (0, 0, 1)).stations(3)[1].normal, "straight wire does not define a plane"),
     (lambda m, w, l: m.line((0, 0, 0), (0, 0, 1)).stations(3, up=Z)[1].normal, "runs along the direction up at the station 1"),
     (lambda m, w, l: m.helix(1, 1, 1).stations(3)[1].normal, "not planar"),
@@ -147,7 +148,7 @@ def test_start_and_end():
 ])
 def test_refused(call, words):
     m = sc.Model(a=3.0)
-    with pytest.raises((ValueError, IndexError), match=words):
+    with pytest.raises((ValueError, IndexError, TypeError), match=words):
         call(m, m.ellipse(m["a"], 2), m.line((0, 0, 0), (8, 0, 0)))
 
 
@@ -182,6 +183,17 @@ def test_several_edges_and_corners():
     back = m.wire(m.line((0, 0, 0), (2, 0, 0)), m.arc(1, -pi / 2, pi / 2, center=(2, 1, 0)))
     row = back.stations(9)
     assert all(q.turn == 0 for q in row) and np.ptp(np.diff([float(q.distance) for q in row])) < 1e-12
+
+
+def test_places_carried_over_to_a_parallel_wire():
+    """Equal lengths on a parallel curve between two places of the first one; the lengths of both differ by the distance times the turn (Steiner)."""
+    m = sc.Model(a=3.0, b=2.0, d=0.1)
+    w = m.ellipse(m["a"], m["b"])
+    p, q = (tuple(x + m["d"] * n for x, n in zip(s.point, s.normal)) for s in w.stations([0.1, 0.4]))
+    row = w.offset_wire(m["d"]).stations(5, start=p, end=q)
+    turn = np.subtract.outer(*[[atan2(float(s.normal[1]), float(s.normal[0])) for s in w.stations([0.1, 0.4])]] * 2)[1, 0]
+    assert float(row[-1].distance) - float(row[0].distance) == pytest.approx(0.3 * w.length + 0.1 * turn, abs=1e-9)
+    assert slopes(built(m, row)) < 1e-7
 
 
 def test_edges_of_intersections_and_splines():
