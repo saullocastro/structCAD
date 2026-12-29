@@ -30,6 +30,16 @@ part.show(); mesh.show(param="r")                       # interactive views in a
 part.export("part.scview")                              # for the viewer on the web
 ```
 
+## What it does
+- **Solids and sheets**: primitives, extrusions, sweeps, lofts, Booleans, fillets, chamfers, offsets, shells, draft; sheet metal, threads, standard machine details, welds
+- **Meshes**: beams, shells and solids, linear and quadratic, with common nodes where parts touch; files for Abaqus, Nastran, Gmsh and VTK
+- **Structures**: section properties, mid-surfaces, shell models, stiffened panels, masses and loads, spline patches for isogeometric analysis
+- **Assemblies** with constraints, clearances and interference; **drawings** in SVG, PDF and DXF; interactive and still pictures
+- **Exchange**: STEP, IGES, glTF, OBJ and STL in both directions; repair, simplification and new parameters for imported parts
+- **From results to geometry**: solids from deformed meshes, parameters fitted to a target, free-form deformation
+
+It has no finite element solver, and some operations are refused: see the [page of limits](https://saullocastro.github.io/structCAD/main/guide/13_limits.html). The [gallery](https://saullocastro.github.io/structCAD/main/gallery.html) shows complete designs.
+
 ## Install
 Not on PyPI yet: the first release is planned for January 2027. Until then the commands with `pip install structcad` do not work; install the development version, which needs a compiler (below): `pip install git+https://github.com/saullocastro/structCAD`.
 
@@ -51,23 +61,21 @@ The kernel takes about ten minutes of processor time to compile, and `pip` shows
 last versions that have them, instead of compiling the newest NumPy.
 
 Development build in place: `CXX=g++ PYTHON=python jobs/dev_build.sh` (needs pybind11); all checks: `PYTHON=python jobs/run_tests.sh`, whose comparison with
-OpenCASCADE also needs the environments named in `jobs/check_occ.sh`. The files `jobs/*.sub` belong to the queue of the author's cluster. How a release is made: `docs/RELEASE.md`.
+OpenCASCADE also needs the environments named in `jobs/check_occ.sh`. The files `jobs/*.sub` belong to the queue of the author's cluster. How a release is made: [`docs/RELEASE.md`](https://github.com/saullocastro/structCAD/blob/master/docs/RELEASE.md).
 
 ## In the browser
 https://saullocastro.github.io/structCAD/main/app/ opens structCAD, STEP, IGES, glTF and STL files and runs scripts, with their parameters as sliders. Nothing is
-installed and nothing is sent. `web/` holds the application, `doc/source/web_viewer.rst` its description, `web/llms.txt` a guide for language models.
+installed and nothing is sent. The [description](https://saullocastro.github.io/structCAD/main/web_viewer.html) is in the documentation, the source in [`web/`](https://github.com/saullocastro/structCAD/tree/master/web), and [`web/llms.txt`](https://github.com/saullocastro/structCAD/blob/master/web/llms.txt) is a guide for language models.
 
 ## How the gradients work
 The mesh connectivity is frozen and each node is a differentiable function of the parameters: vertices solve the
 constraints of the geometry meeting there, edge nodes keep their fraction along the edge, face nodes follow a harmonic
 map in the chart of the face, interior nodes a harmonic map of the volume. `jacobian()` is the exact derivative of
-`morph()`. See `docs/DESIGN.md`.
+`morph()`. See [`docs/DESIGN.md`](https://github.com/saullocastro/structCAD/blob/master/docs/DESIGN.md).
 
 Where the topology itself changes no derivative exists: structCAD detects this (for example two faces that are coplanar only
 at the current values) and issues a `DegenerateTopologyWarning` with the parameters concerned. `morph` is meant for steps
 within one topology, `rebuild` for larger ones.
-
-It has no finite element solver; the [page of limits](https://saullocastro.github.io/structCAD/main/guide/13_limits.html) lists what it does not do.
 
 ## Documentation
 https://saullocastro.github.io/structCAD/ leads to the latest release. Every release keeps its own pages, and the development version has
@@ -82,9 +90,11 @@ python notebooks/run_all.py --jobs=3    # runs the notebooks and stores their ou
 python doc/figures.py                   # figures of the pages
 python doc/gallery.py                   # pictures of the gallery, from the showcase notebooks
 ```
-How it is organised: `doc/source/documentation_levels.rst`.
+How it is organised: [levels of the documentation](https://saullocastro.github.io/structCAD/main/documentation_levels.html).
 
 ## Verification
+The files are in the [repository](https://github.com/saullocastro/structCAD), not in the installed package.
+
 | against | what | where |
 |---|---|---|
 | formulas, tables of standards, OpenCASCADE 8.0 | 30 parts (brackets, flanges, castings, ribs, vessels, lattices), each with other parameter values: volume, derivatives, mesh, files | `verification/parts` |
@@ -118,7 +128,7 @@ structCAD contains no code from OpenCASCADE, Gmsh or ESP; they are used only to 
 | Claude (Anthropic) | methodology, implementation |
 | Saullo G. P. Castro (Delft University of Technology) | conceptualisation, requirements definition |
 
-To cite structCAD, use `CITATION.cff`.
+To cite structCAD, use [`CITATION.cff`](https://github.com/saullocastro/structCAD/blob/master/CITATION.cff).
 
 ## Licence
-BSD-3-Clause, see `LICENSE`; `licenses/` has the texts for pybind11 and the C++ runtime inside the wheels.
+BSD-3-Clause, see [`LICENSE`](https://github.com/saullocastro/structCAD/blob/master/LICENSE); [`licenses/`](https://github.com/saullocastro/structCAD/tree/master/licenses) has the texts for pybind11 and the C++ runtime inside the wheels.
