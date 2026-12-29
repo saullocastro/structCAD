@@ -38,7 +38,7 @@ Cast bracket for loads from every direction
     :class: dark-light
     :target: notebooks/show_bracket.html
 
-Drafted ribs and one rolling-ball fillet over 50 edges stay parameters, and an eigenvalue at every point covers all load directions at once: about 12 % lighter, and the largest stress falls from about 200 MPa to the allowed 180 MPa, within the few percent that depend on the mesh. :doc:`Read the notebook <notebooks/show_bracket>`. `Turn the model in the browser <app/index.html?example=cast_bracket>`__.
+Drafted ribs and one rolling-ball fillet over 50 edges stay parameters, and an eigenvalue at every point covers all load directions at once: about 13 % lighter, and the largest stress falls from about 200 MPa to 170 MPa, below the allowed 180 MPa; a few percent of it depend on the mesh. :doc:`Read the notebook <notebooks/show_bracket>`. `Turn the model in the browser <app/index.html?example=cast_bracket>`__.
 
 
 Launcher tank
