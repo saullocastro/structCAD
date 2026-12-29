@@ -578,6 +578,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="offsets_and_draft.html">
+    Offsets, joints and drafted curved walls
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="several_solids.html">
     Assemblies of several solids
   </a>
@@ -1275,6 +1282,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="offsets_and_draft.html">
+    Offsets, joints and drafted curved walls
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="several_solids.html">
     Assemblies of several solids
   </a>
@@ -1590,7 +1604,7 @@
 <span class="w">    </span><span class="sd">"""Print a result next to its known value; an error if they differ."""</span>
     <span class="n">value</span><span class="p">,</span> <span class="n">reference</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">value</span><span class="p">),</span> <span class="nb">float</span><span class="p">(</span><span class="n">reference</span><span class="p">)</span>
     <span class="n">error</span> <span class="o">=</span> <span class="nb">abs</span><span class="p">(</span><span class="n">value</span> <span class="o">-</span> <span class="n">reference</span><span class="p">)</span><span class="o">/</span><span class="nb">max</span><span class="p">(</span><span class="nb">abs</span><span class="p">(</span><span class="n">reference</span><span class="p">),</span> <span class="mf">1e-300</span><span class="p">)</span>
-    <span class="nb">print</span><span class="p">(</span><span class="s1">'</span><span class="si">%-34s</span><span class="s1"> </span><span class="si">%16.9g</span><span class="s1"> </span><span class="si">%16.9g</span><span class="s1"> </span><span class="si">%9.1e</span><span class="s1">'</span> <span class="o">%</span> <span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">reference</span><span class="p">,</span> <span class="n">error</span><span class="p">))</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s1">'</span><span class="si">%-34s</span><span class="s1"> </span><span class="si">%16.4g</span><span class="s1"> </span><span class="si">%16.4g</span><span class="s1"> </span><span class="si">%9.1e</span><span class="s1">'</span> <span class="o">%</span> <span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">reference</span><span class="p">,</span> <span class="n">error</span><span class="p">))</span>
     <span class="k">assert</span> <span class="n">error</span> <span class="o">&lt;=</span> <span class="n">rtol</span><span class="p">,</span> <span class="s1">'</span><span class="si">%s</span><span class="s1">: </span><span class="si">%g</span><span class="s1"> instead of </span><span class="si">%g</span><span class="s1">'</span> <span class="o">%</span> <span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">reference</span><span class="p">)</span>
 </pre></div>
 </div>
@@ -1713,7 +1727,7 @@
 <div class="output_area docutils container">
 <div class="highlight"><pre>
 &lt;FEMesh 257 nodes, 222 quad4&gt;
-dC/dratio                              -0.402202628      -0.40220263   3.7e-09
+dC/dratio                                   -0.4022          -0.4022   3.7e-09
 </pre></div></div>
 </div>
 </section>
@@ -1738,7 +1752,7 @@ dC/dratio                              -0.402202628      -0.40220263   3.7e-09
     <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">history</span><span class="p">)</span>
 
 <span class="k">for</span> <span class="n">r</span><span class="p">,</span> <span class="n">dC</span> <span class="ow">in</span> <span class="n">optimise</span><span class="p">(</span><span class="mf">24.</span><span class="p">):</span>
-    <span class="nb">print</span><span class="p">(</span><span class="s1">'ratio </span><span class="si">%.5f</span><span class="s1">   dC/dratio </span><span class="si">%+.3e</span><span class="s1">'</span> <span class="o">%</span> <span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">dC</span><span class="p">))</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s1">'ratio </span><span class="si">%.3f</span><span class="s1">   dC/dratio </span><span class="si">%+.1e</span><span class="s1">'</span> <span class="o">%</span> <span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">dC</span><span class="p">))</span>
 </pre></div>
 </div>
 </div>
@@ -1747,15 +1761,15 @@ dC/dratio                              -0.402202628      -0.40220263   3.7e-09
 </div>
 <div class="output_area docutils container">
 <div class="highlight"><pre>
-ratio 1.20000   dC/dratio -4.022e-01
-ratio 1.50000   dC/dratio -1.751e-01
-ratio 1.73120   dC/dratio -7.467e-02
-ratio 1.90319   dC/dratio -2.239e-02
-ratio 1.97684   dC/dratio -4.023e-03
-ratio 1.99298   dC/dratio -3.041e-04
-ratio 1.99430   dC/dratio -2.300e-05
-ratio 1.99440   dC/dratio +1.831e-06
-ratio 1.99440   dC/dratio +1.372e-10
+ratio 1.200   dC/dratio -4.0e-01
+ratio 1.500   dC/dratio -1.8e-01
+ratio 1.731   dC/dratio -7.5e-02
+ratio 1.903   dC/dratio -2.2e-02
+ratio 1.977   dC/dratio -4.0e-03
+ratio 1.993   dC/dratio -3.0e-04
+ratio 1.994   dC/dratio -2.3e-05
+ratio 1.994   dC/dratio +1.8e-06
+ratio 1.994   dC/dratio +1.4e-10
 </pre></div></div>
 </div>
 <p>The plate is 12 times wider than a round hole of the same area. With plates of other sizes the influence of the outer edge becomes visible, and the optimum approaches the theoretical value:</p>
@@ -1766,7 +1780,7 @@ ratio 1.99440   dC/dratio +1.372e-10
 <div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">sizes</span> <span class="o">=</span> <span class="p">[</span><span class="mf">6.</span><span class="p">,</span> <span class="mf">12.</span><span class="p">,</span> <span class="mf">24.</span><span class="p">,</span> <span class="mf">48.</span><span class="p">]</span>
 <span class="n">best</span> <span class="o">=</span> <span class="p">[</span><span class="n">optimise</span><span class="p">(</span><span class="n">L</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">L</span> <span class="ow">in</span> <span class="n">sizes</span><span class="p">]</span>
 <span class="k">for</span> <span class="n">L</span><span class="p">,</span> <span class="n">r</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">sizes</span><span class="p">,</span> <span class="n">best</span><span class="p">):</span>
-    <span class="nb">print</span><span class="p">(</span><span class="s1">'plate of </span><span class="si">%2.0f</span><span class="s1"> mm: optimal ratio </span><span class="si">%.4f</span><span class="s1">'</span> <span class="o">%</span> <span class="p">(</span><span class="n">L</span><span class="p">,</span> <span class="n">r</span><span class="p">))</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s1">'plate of </span><span class="si">%2.0f</span><span class="s1"> mm: optimal ratio </span><span class="si">%.3f</span><span class="s1">'</span> <span class="o">%</span> <span class="p">(</span><span class="n">L</span><span class="p">,</span> <span class="n">r</span><span class="p">))</span>
 <span class="n">compare</span><span class="p">(</span><span class="s1">'optimal ratio, largest plate'</span><span class="p">,</span> <span class="n">best</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">sx</span><span class="o">/</span><span class="n">sy</span><span class="p">,</span> <span class="mf">1e-2</span><span class="p">)</span>
 </pre></div>
 </div>
@@ -1776,11 +1790,11 @@ ratio 1.99440   dC/dratio +1.372e-10
 </div>
 <div class="output_area docutils container">
 <div class="highlight"><pre>
-plate of  6 mm: optimal ratio 1.9019
-plate of 12 mm: optimal ratio 1.9683
-plate of 24 mm: optimal ratio 1.9944
-plate of 48 mm: optimal ratio 2.0010
-optimal ratio, largest plate             2.00104663                2   5.2e-04
+plate of  6 mm: optimal ratio 1.902
+plate of 12 mm: optimal ratio 1.968
+plate of 24 mm: optimal ratio 1.994
+plate of 48 mm: optimal ratio 2.001
+optimal ratio, largest plate                  2.001                2   5.2e-04
 </pre></div></div>
 </div>
 </section>
@@ -1806,7 +1820,7 @@ optimal ratio, largest plate             2.00104663                2   5.2e-04
 
 <span class="k">for</span> <span class="n">size</span> <span class="ow">in</span> <span class="p">(</span><span class="mf">0.12</span><span class="p">,</span> <span class="mf">0.06</span><span class="p">,</span> <span class="mf">0.03</span><span class="p">):</span>
     <span class="n">stress</span> <span class="o">=</span> <span class="n">hoop</span><span class="p">(</span><span class="n">quarter_plate</span><span class="p">(</span><span class="n">best</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="mf">48.</span><span class="p">,</span> <span class="n">size</span><span class="p">))[</span><span class="mi">1</span><span class="p">]</span>
-    <span class="nb">print</span><span class="p">(</span><span class="s1">'elements of </span><span class="si">%.2f</span><span class="s1"> mm at the optimal hole: </span><span class="si">%.1f</span><span class="s1"> to </span><span class="si">%.1f</span><span class="s1"> MPa'</span> <span class="o">%</span> <span class="p">(</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s1">'elements of </span><span class="si">%.2f</span><span class="s1"> mm at the optimal hole: </span><span class="si">%.0f</span><span class="s1"> to </span><span class="si">%.0f</span><span class="s1"> MPa'</span> <span class="o">%</span> <span class="p">(</span>
         <span class="n">size</span><span class="p">,</span> <span class="n">stress</span><span class="o">.</span><span class="n">min</span><span class="p">(),</span> <span class="n">stress</span><span class="o">.</span><span class="n">max</span><span class="p">()))</span>
 <span class="n">round_hole</span> <span class="o">=</span> <span class="n">quarter_plate</span><span class="p">(</span><span class="mf">1.</span><span class="p">,</span> <span class="mf">48.</span><span class="p">,</span> <span class="mf">0.03</span><span class="p">)</span>
 <span class="n">optimal</span> <span class="o">=</span> <span class="n">quarter_plate</span><span class="p">(</span><span class="n">best</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="mf">48.</span><span class="p">,</span> <span class="mf">0.03</span><span class="p">)</span>
@@ -1824,13 +1838,13 @@ optimal ratio, largest plate             2.00104663                2   5.2e-04
 </div>
 <div class="output_area docutils container">
 <div class="highlight"><pre>
-elements of 0.12 mm at the optimal hole: 296.0 to 300.2 MPa
-elements of 0.06 mm at the optimal hole: 299.4 to 300.2 MPa
-elements of 0.03 mm at the optimal hole: 299.6 to 300.4 MPa
-round hole, largest hoop stress          500.404342              500   8.1e-04
-round hole, smallest hoop stress         99.0931462              100   9.1e-03
-optimal hole, largest hoop stress        300.442825              300   1.5e-03
-optimal hole, smallest hoop stress       299.614961              300   1.3e-03
+elements of 0.12 mm at the optimal hole: 296 to 300 MPa
+elements of 0.06 mm at the optimal hole: 299 to 300 MPa
+elements of 0.03 mm at the optimal hole: 299 to 300 MPa
+round hole, largest hoop stress               500.9              500   1.8e-03
+round hole, smallest hoop stress              99.01              100   9.9e-03
+optimal hole, largest hoop stress             300.5              300   1.6e-03
+optimal hole, smallest hoop stress            299.5              300   1.7e-03
 </pre></div></div>
 </div>
 <div class="nbinput docutils container">

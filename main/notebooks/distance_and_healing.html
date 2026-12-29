@@ -578,6 +578,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="offsets_and_draft.html">
+    Offsets, joints and drafted curved walls
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="several_solids.html">
     Assemblies of several solids
   </a>
@@ -1275,6 +1282,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="offsets_and_draft.html">
+    Offsets, joints and drafted curved walls
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="several_solids.html">
     Assemblies of several solids
   </a>
@@ -1736,7 +1750,7 @@ distance at x = 0.6                       0.4000000000000    0.4000000000000  1.
 largest error of 1000 points              0.0000000000000    0.0000000000000  8.9e-16
 </pre></div></div>
 </div>
-<p>The signed distance is a smooth function on both sides of the surface. Here it is on the plane <span class="math notranslate nohighlight">\(y = 0\)</span>, computed from the shape:</p>
+<p>The signed distance has no kink at the surface; it has one where two places of the surface are equally near, here on the axis. Here it is on the plane <span class="math notranslate nohighlight">\(y = 0\)</span>, computed from the shape:</p>
 <div class="nbinput docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[8]:
 </pre></div>
@@ -1798,7 +1812,7 @@ smallest clearance                        0.1000000000000    0.1000000000000  3.
     <span class="n">compare</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">k</span><span class="si">}</span><span class="s2"> at the thinnest line"</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">thickness</span><span class="p">([(</span><span class="mi">0</span><span class="p">,</span> <span class="mf">1.5</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">)],</span> <span class="n">k</span><span class="p">)</span><span class="o">.</span><span class="n">value</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="mf">0.2</span><span class="p">,</span> <span class="mf">1e-10</span><span class="p">)</span>
 <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="p">(</span><span class="mf">0.4</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">,</span> <span class="mf">0.1</span><span class="p">):</span>
     <span class="n">t</span> <span class="o">=</span> <span class="n">s</span><span class="o">.</span><span class="n">min_thickness</span><span class="p">(</span><span class="n">h</span><span class="p">)</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"mesh size </span><span class="si">{</span><span class="n">h</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">t</span><span class="o">.</span><span class="n">value</span><span class="si">:</span><span class="s2">.6f</span><span class="si">}</span><span class="s2"> at"</span><span class="p">,</span> <span class="n">t</span><span class="o">.</span><span class="n">foot</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">))</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"mesh size </span><span class="si">{</span><span class="n">h</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">t</span><span class="o">.</span><span class="n">value</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2"> at"</span><span class="p">,</span> <span class="n">t</span><span class="o">.</span><span class="n">foot</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span>
     <span class="k">assert</span> <span class="mf">0.2</span> <span class="o">&lt;=</span> <span class="n">t</span><span class="o">.</span><span class="n">value</span> <span class="o">&lt;</span> <span class="mf">0.22</span>
 </pre></div>
 </div>
@@ -1810,9 +1824,9 @@ smallest clearance                        0.1000000000000    0.1000000000000  3.
 <div class="highlight"><pre>
 ray at the thinnest line                  0.2000000000000    0.2000000000000  5.6e-17
 ball at the thinnest line                 0.2000000000000    0.2000000000000  5.6e-17
-mesh size 0.4: 0.200169 at [0.    1.518 0.211]
-mesh size 0.2: 0.200000 at [0.    1.501 0.948]
-mesh size 0.1: 0.200001 at [0.    1.501 0.724]
+mesh size 0.4: 0.2002 at [0.  1.5 0.2]
+mesh size 0.2: 0.2000 at [0.  1.5 0.9]
+mesh size 0.1: 0.2000 at [0.  1.5 0.9]
 </pre></div></div>
 </div>
 </section>

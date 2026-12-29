@@ -578,6 +578,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="offsets_and_draft.html">
+    Offsets, joints and drafted curved walls
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="several_solids.html">
     Assemblies of several solids
   </a>
@@ -1275,6 +1282,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="offsets_and_draft.html">
+    Offsets, joints and drafted curved walls
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="several_solids.html">
     Assemblies of several solids
   </a>
@@ -1718,7 +1732,7 @@ volume, d = 20, q = 10                   33545.1332       33545.1332   6.5e-16
         <span class="n">f</span><span class="o">.</span><span class="n">tag</span><span class="p">(</span><span class="s1">'hole'</span><span class="p">)</span>
 <span class="n">M</span> <span class="o">=</span> <span class="n">part</span><span class="o">.</span><span class="n">mesh</span><span class="p">(</span><span class="mf">4.</span><span class="p">,</span> <span class="n">order</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
 <span class="n">quality</span> <span class="o">=</span> <span class="n">M</span><span class="o">.</span><span class="n">quality</span><span class="p">()[</span><span class="s1">'tet10'</span><span class="p">]</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">M</span><span class="p">,</span> <span class="n">quality</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">M</span><span class="p">,</span> <span class="s1">'smallest Jacobian ratio </span><span class="si">%.1f</span><span class="s1">'</span> <span class="o">%</span> <span class="n">quality</span><span class="p">[</span><span class="s1">'min_jacobian_ratio'</span><span class="p">])</span>
 <span class="k">assert</span> <span class="n">quality</span><span class="p">[</span><span class="s1">'inverted'</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span>
 <span class="n">compare</span><span class="p">(</span><span class="s1">'volume of the mesh'</span><span class="p">,</span> <span class="n">M</span><span class="o">.</span><span class="n">measure</span><span class="p">(),</span> <span class="n">part</span><span class="o">.</span><span class="n">volume</span><span class="p">,</span> <span class="mf">1e-4</span><span class="p">)</span>
 <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">M</span><span class="o">.</span><span class="n">export</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">folder</span><span class="p">,</span> <span class="s1">'part.inp'</span><span class="p">)))</span> <span class="k">as</span> <span class="n">file</span><span class="p">:</span>
@@ -1735,9 +1749,9 @@ volume, d = 20, q = 10                   33545.1332       33545.1332   6.5e-16
 <div class="highlight"><pre>
 volume read back                          34604.248        34604.248   0.0e+00
 area read back                           11187.8407       11187.8407   0.0e+00
-&lt;FEMesh 7955 nodes, 4390 tet10&gt; {&#39;n&#39;: 4390, &#39;min_jacobian_ratio&#39;: 0.6104690171542595, &#39;inverted&#39;: 0, &#39;min_dihedral&#39;: 24.934357038026512, &#39;max_dihedral&#39;: 145.3890077206458}
+&lt;FEMesh 8000 nodes, 4421 tet10&gt; smallest Jacobian ratio 0.6
 volume of the mesh                       34604.3063        34604.248   1.7e-06
-[&#39;*HEADING&#39;, &#39;*NODE, NSET=NALL&#39;, &#39;*ELEMENT, TYPE=C3D10, ELSET=E_TET10&#39;, &#39;*NSET, NSET=side&#39;, &#39;*NSET, NSET=xmin&#39;, &#39;*NSET, NSET=structCAD part&#39;, &#39;*NSET, NSET=end&#39;, &#39;*NSET, NSET=zmax&#39;, &#39;*NSET, NSET=xmax&#39;, &#39;*NSET, NSET=fillet&#39;, &#39;*NSET, NSET=ymax&#39;, &#39;*NSET, NSET=ymin&#39;, &#39;*NSET, NSET=hole&#39;, &#39;*NSET, NSET=start&#39;, &#39;*NSET, NSET=zmin&#39;, &#39;*NSET, NSET=blend&#39;]
+[&#39;*HEADING&#39;, &#39;*NODE, NSET=NALL&#39;, &#39;*ELEMENT, TYPE=C3D10, ELSET=E_TET10&#39;, &#39;*NSET, NSET=side&#39;, &#39;*NSET, NSET=xmin&#39;, &#39;*NSET, NSET=&#34;structCAD part&#34;&#39;, &#39;*NSET, NSET=end&#39;, &#39;*NSET, NSET=zmax&#39;, &#39;*NSET, NSET=xmax&#39;, &#39;*NSET, NSET=fillet&#39;, &#39;*NSET, NSET=ymax&#39;, &#39;*NSET, NSET=ymin&#39;, &#39;*NSET, NSET=hole&#39;, &#39;*NSET, NSET=start&#39;, &#39;*NSET, NSET=zmin&#39;, &#39;*NSET, NSET=blend&#39;]
 </pre></div></div>
 </div>
 </section>

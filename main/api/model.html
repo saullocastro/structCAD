@@ -577,6 +577,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/offsets_and_draft.html">
+    Offsets, joints and drafted curved walls
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/several_solids.html">
     Assemblies of several solids
   </a>
@@ -1269,6 +1276,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/nearly_touching.html">
     Booleans of parts that nearly touch
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/offsets_and_draft.html">
+    Offsets, joints and drafted curved walls
   </a>
 </li>
 
@@ -2975,7 +2989,7 @@ ISO 4156: roymech.co.uk, and the open samples at iteh.ai: ISO 4156-1:2021 for th
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
 <dt>ValueError</dt><dd><p>If the numbers of points, knots and weights do not fit, if a weight is not positive, if the knots are not sorted and
-clamped, or if a number is not finite.</p>
+clamped, if a number is not finite, or if the grid closes or ends in a single point.</p>
 </dd>
 </dl>
 </dd>
@@ -3023,7 +3037,7 @@ clamped, or if a number is not finite.</p>
 </dd>
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt>ValueError</dt><dd><p>If the points do not form a grid or neighbouring rows coincide.</p>
+<dt>ValueError</dt><dd><p>If the points do not form a grid, neighbouring rows coincide, or the grid closes or ends in a single point.</p>
 </dd>
 </dl>
 </dd>
@@ -3083,7 +3097,7 @@ knots are expressions of the points.</p>
 </dd>
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt>ValueError</dt><dd><p>If not exactly one of <span class="math notranslate nohighlight">\(tol\)</span> and <span class="math notranslate nohighlight">\(n_control\)</span> is given or the points do not form a grid.</p>
+<dt>ValueError</dt><dd><p>If not exactly one of <span class="math notranslate nohighlight">\(tol\)</span> and <span class="math notranslate nohighlight">\(n_control\)</span> is given, the points do not form a grid, or the grid closes or ends in a single point.</p>
 </dd>
 </dl>
 </dd>
@@ -3237,14 +3251,15 @@ a family: each curve is run through by arc length with a smooth map that brings 
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>boundary</strong><span class="classifier">Shape</span></dt><dd><p>Closed wire, planar or not. It may have corners, but none that turns inwards, and at most 16 of them with <span class="math notranslate nohighlight">\(continuity\)</span> 0,
-10 with 1 and 8 with 2.</p>
+<dt><strong>boundary</strong><span class="classifier">Shape</span></dt><dd><p>Closed wire, planar or not. It may have corners, but none that turns inwards, and at most 128 of them, or 8 with
+<span class="math notranslate nohighlight">\(continuity\)</span> 2.</p>
 </dd>
 <dt><strong>support</strong><span class="classifier">Shape, optional</span></dt><dd><p>Sheet or solid whose faces the patch continues. Its edges must be those of the wire: take the wire from <span class="math notranslate nohighlight">\(Shape.outline\)</span>.</p>
 </dd>
 <dt><strong>continuity</strong><span class="classifier">int, optional</span></dt><dd><p>0: the edges only; 1: tangent to the faces of <span class="math notranslate nohighlight">\(support\)</span>; 2: with their curvature too. Default: 1 with <span class="math notranslate nohighlight">\(support\)</span>, else 0.</p>
 </dd>
-<dt><strong>points</strong><span class="classifier">sequence of points, optional</span></dt><dd><p>Up to 20 points inside the boundary that the surface has to pass through (length).</p>
+<dt><strong>points</strong><span class="classifier">sequence of points, optional</span></dt><dd><p>Up to 20 points inside the boundary that the surface has to pass through (length); for at most 11 corners, or 10 with
+<span class="math notranslate nohighlight">\(continuity\)</span> 1.</p>
 </dd>
 </dl>
 </dd>
@@ -3286,7 +3301,8 @@ the neighbour, <span class="math notranslate nohighlight">\(E\)</span> the secon
 derivative one and the others zero at the boundary <a class="reference internal" href="#r72733a1fa893-2" id="id22">[2]</a> and vanishes with <span class="math notranslate nohighlight">\(r^3\)</span> at the centre, so the faces join there and
 along their common edges as smoothly as <span class="math notranslate nohighlight">\(F\)</span>.</p>
 <p>The curves along the edges are interpolated with degree 9 to about 1e-11 of the size. The conditions are met along the
-whole boundary, up to that error, if the data at the corners agree. They cannot at a corner where the neighbours have
+whole boundary, up to that error, if the data at the corners agree. With more than 11 corners (10 with <span class="math notranslate nohighlight">\(continuity\)</span> 1)
+<span class="math notranslate nohighlight">\(F\)</span> only comes close to them, and terms along the lines between the faces keep the patch tangent there; its curvature then jumps a little. They cannot at a corner where the neighbours have
 different normals or a different twist; the achieved errors tell. <span class="math notranslate nohighlight">\(continuity\)</span> 2 is approximate near corners.</p>
 <p>Edges enter by their arc length and the matrices depend on the number of edges and corners only. The control points are
 therefore expressions of the boundary, with exact derivatives.</p>
@@ -3942,9 +3958,8 @@ differ, every section is divided at the fractions of its length where the others
 corner nearest in direction to the first corner of the section before. A section that runs the other way round is reversed.
 A full circle has no first point of its own and starts opposite to its neighbour.</p>
 <p>Closed splines consist of two edges, so the loft through them has two joints. There its faces have common tangent planes: the second
-edge of every section starts at the same share of the length of its chords as in the first section, which can lie between two points. A
-loft between a circle and a spline has a corner along these joints, because the weights of a circle are not constant; a closed spline
-through points of the circle avoids it.</p>
+edge of every section starts at the same share of the length of its chords as in the first section, which can lie between two points. The
+same holds for lofts between closed splines and circles or ellipses.</p>
 <p>Across the sections the surface is a cubic spline <a class="reference internal" href="#r280690a99874-1" id="id27">[1]</a>, C2 at the sections. Its parameters follow the mean distance of
 corresponding points and are part of the derivatives. The end slopes are free, given, or periodic for a closed loft.
 Tangency to a face means that the slope lies in its tangent plane, perpendicular to the edge; at a corner of two faces it
@@ -4740,7 +4755,8 @@ description <a class="reference internal" href="#r8b832f06d15f-4" id="id31">[4]<
 <div class="math notranslate nohighlight">
 \[\frac{1}{2\sigma^2} \sum_{k=1}^{n} d_k^2 + p\,(6 + \ln n)\]</div>
 <p>over the surfaces, each with <span class="math notranslate nohighlight">\(p\)</span> parameters and <span class="math notranslate nohighlight">\(n\)</span> points at the distances <span class="math notranslate nohighlight">\(d_k\)</span>, where <span class="math notranslate nohighlight">\(\sigma\)</span> is estimated from the points. Regions are joined, exchanged for simpler
-ones or given up while the sum falls. A cone instead of a cylinder needs evidence of about 4.6 standard deviations.</p>
+ones or given up while the sum falls. A cone instead of a cylinder needs evidence of about 4.6 standard deviations.
+The two rings of points of a single band of facets on a cylinder or cone lie on a sphere as well: such a region is a cylinder or a cone.</p>
 <p><em>Conditions.</em> Separate fits are not exactly tangent. The surfaces are changed as little as possible, measured with the inverse covariances <span class="math notranslate nohighlight">\(C_i^{-1}\)</span> of the fits,</p>
 <div class="math notranslate nohighlight">
 \[\min_q \tfrac12 \sum_i (q_i - \hat q_i)^T C_i^{-1} (q_i - \hat q_i) \quad\text{with}\quad \sum_i \lambda_i d_i(x, q_i) = 0,\]</div>

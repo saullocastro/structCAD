@@ -578,6 +578,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="offsets_and_draft.html">
+    Offsets, joints and drafted curved walls
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="several_solids.html">
     Assemblies of several solids
   </a>
@@ -1275,6 +1282,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="offsets_and_draft.html">
+    Offsets, joints and drafted curved walls
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="several_solids.html">
     Assemblies of several solids
   </a>
@@ -1561,7 +1575,7 @@
                   
   <section id="A-clamp:-constraints,-parts-list-and-assembly-drawing">
 <h1>A clamp: constraints, parts list and assembly drawing<a class="headerlink" href="#A-clamp:-constraints,-parts-list-and-assembly-drawing" title="Link to this heading">#</a></h1>
-<p>A base, a bearing block, two bolts and two nuts are put together by constraints. The positions depend on the parameters and have derivatives. The assembly is checked for parts that overlap, weighed, listed and drawn, put together and apart. The documentation page <em>Placing parts</em> explains the methods.</p>
+<p>A base, a bearing block, two bolts and two nuts are put together by constraints. The positions depend on the parameters and have derivatives. The assembly is checked for parts that overlap, weighed, listed and drawn, put together and apart. The page <a class="reference internal" href="../placing_parts.html"><span class="doc">Placing parts</span></a> explains the methods.</p>
 <div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[1]:
 </pre></div>
@@ -1763,7 +1777,7 @@ width                                            120.000000  known     120.00000
 </section>
 <section id="A-STEP-file-with-materials">
 <h2>A STEP file with materials<a class="headerlink" href="#A-STEP-file-with-materials" title="Link to this heading">#</a></h2>
-<p>Every part is stored once, with its material, and used where it is needed.</p>
+<p>Every part is stored once and used where it is needed. The base and the bolts get a material here.</p>
 <div class="nbinput docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[8]:
 </pre></div>
@@ -1773,7 +1787,7 @@ width                                            120.000000  known     120.00000
 <span class="n">path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">tempfile</span><span class="o">.</span><span class="n">mkdtemp</span><span class="p">(),</span> <span class="s2">"clamp.step"</span><span class="p">)</span>
 <span class="n">a</span><span class="o">.</span><span class="n">export</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">pmi</span><span class="o">=</span><span class="p">[</span><span class="n">Pmi</span><span class="p">(</span><span class="n">base</span><span class="p">)</span><span class="o">.</span><span class="n">material</span><span class="p">(</span><span class="s2">"S355"</span><span class="p">,</span> <span class="mf">7850.0</span><span class="p">),</span> <span class="n">Pmi</span><span class="p">(</span><span class="n">bolt</span><span class="p">)</span><span class="o">.</span><span class="n">material</span><span class="p">(</span><span class="s2">"8.8"</span><span class="p">,</span> <span class="mf">7850.0</span><span class="p">)])</span>
 <span class="n">copy</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">read_step</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">copy</span><span class="p">,</span> <span class="n">copy</span><span class="o">.</span><span class="n">info</span><span class="p">[</span><span class="s2">"pmi"</span><span class="p">]</span><span class="o">.</span><span class="n">materials</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">copy</span><span class="p">,</span> <span class="p">[(</span><span class="n">name</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">density</span><span class="p">,</span> <span class="mi">6</span><span class="p">))</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">density</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">copy</span><span class="o">.</span><span class="n">info</span><span class="p">[</span><span class="s2">"pmi"</span><span class="p">]</span><span class="o">.</span><span class="n">materials</span><span class="p">])</span>
 <span class="n">compare</span><span class="p">(</span><span class="s2">"volume of all parts"</span><span class="p">,</span> <span class="n">copy</span><span class="o">.</span><span class="n">volume</span><span class="p">,</span> <span class="n">v</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="n">v</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="mi">2</span><span class="o">*</span><span class="p">(</span><span class="n">v</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">+</span> <span class="n">v</span><span class="p">[</span><span class="mi">3</span><span class="p">]))</span>
 <span class="k">assert</span> <span class="nb">max</span><span class="p">(</span><span class="n">copy</span><span class="o">.</span><span class="n">info</span><span class="p">[</span><span class="s2">"validation"</span><span class="p">][</span><span class="s2">"error"</span><span class="p">]</span><span class="o">.</span><span class="n">values</span><span class="p">())</span> <span class="o">&lt;</span> <span class="mf">1e-10</span>
 </pre></div>
@@ -1784,7 +1798,7 @@ width                                            120.000000  known     120.00000
 </div>
 <div class="output_area docutils container">
 <div class="highlight"><pre>
-&lt;Shape solids=6 faces=54 edges=116 vertices=76&gt; [(&#39;8.8&#39;, 7850.000000000001, &#39;&#39;), (&#39;S355&#39;, 7850.000000000001, &#39;&#39;)]
+&lt;Shape solids=6 faces=52 edges=114 vertices=76&gt; [(&#39;8.8&#39;, 7850.0), (&#39;S355&#39;, 7850.0)]
 volume of all parts                           186255.676082  known  186255.676082
 </pre></div></div>
 </div>

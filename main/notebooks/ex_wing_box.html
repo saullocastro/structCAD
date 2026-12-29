@@ -578,6 +578,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="offsets_and_draft.html">
+    Offsets, joints and drafted curved walls
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="several_solids.html">
     Assemblies of several solids
   </a>
@@ -1275,6 +1282,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="offsets_and_draft.html">
+    Offsets, joints and drafted curved walls
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="several_solids.html">
     Assemblies of several solids
   </a>
@@ -1651,10 +1665,10 @@
 <div class="output_area docutils container">
 <div class="highlight"><pre>
 volume (m3)                                    0.63             0.63   5.3e-16
-dV/dspan                                      0.105            0.105   6.6e-16
+dV/dspan                                      0.105            0.105   5.3e-16
 dV/dchord                                      0.63             0.63   1.8e-16
 dV/dtaper                                      0.72             0.72   4.6e-16
-dV/dsweep = -1.5e-18, exactly 0
+dV/dsweep = -1.9e-18, exactly 0
 </pre></div></div>
 </div>
 </section>
@@ -1718,12 +1732,12 @@ n_y^2}\)</span> in the direction of its trace, which gives the inner outline as 
 </div>
 <div class="output_area docutils container">
 <div class="highlight"><pre>
-volume of the walls (m3)               0.0425871359     0.0425871359   2.6e-15
-dV/dspan                               0.0071199896     0.0071199896   2.3e-14
-dV/dchord                              0.0214341707     0.0214341707   2.0e-13
+volume of the walls (m3)               0.0425871359     0.0425871359   6.5e-15
+dV/dspan                               0.0071199896     0.0071199896   9.5e-15
+dV/dchord                              0.0214341707     0.0214341707   1.9e-13
 dV/dtaper                              0.0289330319     0.0289330319   1.1e-14
-dV/dsweep                            4.84864496e-05   4.84864496e-05   1.1e-12
-dV/dt                                    10.5432822       10.5432822   1.7e-16
+dV/dsweep                            4.84864496e-05   4.84864496e-05   4.9e-13
+dV/dt                                    10.5432822       10.5432822   1.3e-15
 </pre></div></div>
 </div>
 <p>The sweep now matters: at the same thickness normal to the skin, the swept spars are longer. The rule that selects the open faces is evaluated again by <code class="docutils literal notranslate"><span class="pre">rebuild</span></code>, hence large changes of the design work as well:</p>
@@ -1742,7 +1756,7 @@ dV/dt                                    10.5432822       10.5432822   1.7e-16
 </div>
 <div class="output_area docutils container">
 <div class="highlight"><pre>
-rebuilt walls (m3)                     0.0925986975     0.0925986975   5.4e-15
+rebuilt walls (m3)                     0.0925986975     0.0925986975   1.5e-15
 </pre></div></div>
 </div>
 </section>
@@ -1785,11 +1799,11 @@ rebuilt walls (m3)                     0.0925986975     0.0925986975   5.4e-15
 <div class="output_area docutils container">
 <div class="highlight"><pre>
 &lt;Shape solids=0 faces=29 edges=52 vertices=28&gt;
-area (m2)                                11.2690357       11.2690357   1.6e-15
-dA/dspan                                 1.79761624       1.79761624   2.7e-15
-dA/dchord                                5.87618701       5.87618701   1.8e-15
-dA/dtaper                                 7.8626806        7.8626806   2.0e-15
-dA/dsweep                              0.0128790144     0.0128790144   4.6e-14
+area (m2)                                11.2690357       11.2690357   1.4e-15
+dA/dspan                                 1.79761624       1.79761624   2.5e-15
+dA/dchord                                5.87618701       5.87618701   1.4e-15
+dA/dtaper                                 7.8626806        7.8626806   2.6e-15
+dA/dsweep                              0.0128790144     0.0128790144   3.5e-14
 </pre></div></div>
 </div>
 </section>
@@ -1826,8 +1840,8 @@ dA/dsweep                              0.0128790144     0.0128790144   4.6e-14
 <div class="output_area docutils container">
 <div class="highlight"><pre>
 &lt;FEMesh 1001 nodes, 1023 quad4&gt; smallest angle 51 degrees
-dX/dsweep  largest error 4.2e-17
-dX/dchord  largest error 4.2e-16
+dX/dsweep  largest error 2.8e-17
+dX/dchord  largest error 4.4e-16
 </pre></div></div>
 </div>
 </section>
@@ -1863,15 +1877,15 @@ dX/dchord  largest error 4.2e-16
 <div class="highlight"><pre>
 dA/dspan, adjoint                        1.79761624       1.79761624   1.2e-16
 dA/dchord, adjoint                       5.87618701       5.87618701   6.0e-16
-dA/dtaper, adjoint                        7.8626806        7.8626806   0.0e+00
-dA/dsweep, adjoint                     0.0128790144     0.0128790144   1.2e-14
+dA/dtaper, adjoint                        7.8626806        7.8626806   2.3e-16
+dA/dsweep, adjoint                     0.0128790144     0.0128790144   1.4e-14
 </pre></div></div>
 </div>
 <div class="nbinput docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[10]:
 </pre></div>
 </div>
-<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">fig</span><span class="p">,</span> <span class="n">axs</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">9</span><span class="p">,</span> <span class="mf">3.8</span><span class="p">),</span>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">fig</span><span class="p">,</span> <span class="n">axs</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">9</span><span class="p">,</span> <span class="mf">6.4</span><span class="p">),</span>
                         <span class="n">subplot_kw</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">projection</span><span class="o">=</span><span class="s1">'3d'</span><span class="p">))</span>
 <span class="n">cmap</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">matplotlib</span><span class="o">.</span><span class="n">colors</span><span class="o">.</span><span class="n">LinearSegmentedColormap</span><span class="o">.</span><span class="n">from_list</span><span class="p">(</span>
     <span class="s1">'blue'</span><span class="p">,</span> <span class="p">[</span><span class="s1">'#cce3fd'</span><span class="p">,</span> <span class="s1">'#338ced'</span><span class="p">,</span> <span class="s1">'#0e3d7e'</span><span class="p">])</span>
@@ -1886,8 +1900,8 @@ dA/dsweep, adjoint                     0.0128790144     0.0128790144   1.2e-14
         <span class="n">X</span><span class="p">[</span><span class="n">quads</span><span class="p">],</span> <span class="n">facecolor</span><span class="o">=</span><span class="n">cmap</span><span class="p">(</span><span class="n">norm</span><span class="p">(</span><span class="n">speed</span><span class="p">[</span><span class="n">quads</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="mi">1</span><span class="p">))),</span>
         <span class="n">edgecolor</span><span class="o">=</span><span class="s1">'white'</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mf">0.2</span><span class="p">))</span>
     <span class="n">ax</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">xlim</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span> <span class="n">ylim</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">6</span><span class="p">),</span> <span class="n">zlim</span><span class="o">=</span><span class="p">(</span><span class="o">-</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.1</span><span class="p">))</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">set_box_aspect</span><span class="p">((</span><span class="mi">4</span><span class="p">,</span> <span class="mi">6</span><span class="p">,</span> <span class="mf">0.4</span><span class="p">),</span> <span class="n">zoom</span><span class="o">=</span><span class="mf">1.4</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">view_init</span><span class="p">(</span><span class="mi">45</span><span class="p">,</span> <span class="o">-</span><span class="mi">20</span><span class="p">)</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">set_box_aspect</span><span class="p">((</span><span class="mi">4</span><span class="p">,</span> <span class="mi">6</span><span class="p">,</span> <span class="mf">0.8</span><span class="p">),</span> <span class="n">zoom</span><span class="o">=</span><span class="mf">1.35</span><span class="p">)</span>             <span class="c1"># the height is drawn four times as large</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">view_init</span><span class="p">(</span><span class="mi">40</span><span class="p">,</span> <span class="o">-</span><span class="mi">15</span><span class="p">)</span>
     <span class="n">ax</span><span class="o">.</span><span class="n">set_axis_off</span><span class="p">()</span>
     <span class="n">fig</span><span class="o">.</span><span class="n">colorbar</span><span class="p">(</span><span class="n">plt</span><span class="o">.</span><span class="n">matplotlib</span><span class="o">.</span><span class="n">cm</span><span class="o">.</span><span class="n">ScalarMappable</span><span class="p">(</span><span class="n">norm</span><span class="p">,</span> <span class="n">cmap</span><span class="p">),</span> <span class="n">ax</span><span class="o">=</span><span class="n">ax</span><span class="p">,</span>
                  <span class="n">shrink</span><span class="o">=</span><span class="mf">0.6</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="sa">r</span><span class="s1">'$|\partial X/\partial\,$</span><span class="si">%s</span><span class="s1">$|$'</span> <span class="o">%</span> <span class="n">name</span><span class="p">)</span>
@@ -1903,7 +1917,7 @@ dA/dsweep, adjoint                     0.0128790144     0.0128790144   1.2e-14
 <img alt="../_images/notebooks_ex_wing_box_17_0.png" src="../_images/notebooks_ex_wing_box_17_0.png" />
 </div>
 </div>
-<p>Speed of the nodes for a unit change of the sweep (per degree) and of the chord. The upper skin is left out of the figure to show the ribs.</p>
+<p>Speed of the nodes for a unit change of the sweep (per degree) and of the chord. The upper skin is left out of the figure to show the ribs, and the height is enlarged four times.</p>
 </section>
 </section>
 

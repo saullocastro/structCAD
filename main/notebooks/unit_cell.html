@@ -578,6 +578,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="offsets_and_draft.html">
+    Offsets, joints and drafted curved walls
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="several_solids.html">
     Assemblies of several solids
   </a>
@@ -1275,6 +1282,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="offsets_and_draft.html">
+    Offsets, joints and drafted curved walls
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="several_solids.html">
     Assemblies of several solids
   </a>
@@ -1576,7 +1590,7 @@
 <span class="w">    </span><span class="sd">"""Print a result next to its known value; an error if they differ by more than tol, relative to 1 or to the known value if that is larger."""</span>
     <span class="n">value</span><span class="p">,</span> <span class="n">reference</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">value</span><span class="p">),</span> <span class="nb">float</span><span class="p">(</span><span class="n">reference</span><span class="p">)</span>
     <span class="n">error</span> <span class="o">=</span> <span class="nb">abs</span><span class="p">(</span><span class="n">value</span> <span class="o">-</span> <span class="n">reference</span><span class="p">)</span><span class="o">/</span><span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">abs</span><span class="p">(</span><span class="n">reference</span><span class="p">))</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">name</span><span class="si">:</span><span class="s1">&lt;44s</span><span class="si">}</span><span class="s1"> </span><span class="si">{</span><span class="n">value</span><span class="si">:</span><span class="s1">16.10g</span><span class="si">}</span><span class="s1"> </span><span class="si">{</span><span class="n">reference</span><span class="si">:</span><span class="s1">16.10g</span><span class="si">}</span><span class="s1"> </span><span class="si">{</span><span class="n">error</span><span class="si">:</span><span class="s1">8.1e</span><span class="si">}</span><span class="s1">'</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">name</span><span class="si">:</span><span class="s1">&lt;44s</span><span class="si">}</span><span class="s1"> </span><span class="si">{</span><span class="n">value</span><span class="si">:</span><span class="s1">16.7g</span><span class="si">}</span><span class="s1"> </span><span class="si">{</span><span class="n">reference</span><span class="si">:</span><span class="s1">16.7g</span><span class="si">}</span><span class="s1"> </span><span class="si">{</span><span class="n">error</span><span class="si">:</span><span class="s1">8.1e</span><span class="si">}</span><span class="s1">'</span><span class="p">)</span>
     <span class="k">assert</span> <span class="n">error</span> <span class="o">&lt;=</span> <span class="n">tol</span><span class="p">,</span> <span class="n">name</span>
 </pre></div>
 </div>
@@ -1603,8 +1617,8 @@
 </div>
 <div class="output_area docutils container">
 <div class="highlight"><pre>
-largest distance of partners                  5.551115123e-17                0  5.6e-17
-largest distance of partners                  5.551115123e-17                0  5.6e-17
+largest distance of partners                     1.110223e-16                0  1.1e-16
+largest distance of partners                     1.110223e-16                0  1.1e-16
 </pre></div></div>
 </div>
 </section>
@@ -1668,7 +1682,7 @@ largest distance of partners                  5.551115123e-17                0  
 </div>
 <div class="output_area docutils container">
 <div class="highlight"><pre>
-effective conductivity                           0.5584916388     0.5584853879  6.3e-06
+effective conductivity                              0.5584916        0.5584854  6.2e-06
 </pre></div></div>
 </div>
 <p>The nodes of both sides move together with a parameter, so the mesh stays periodic in an optimisation. The energy is a minimum with respect to <span class="math notranslate nohighlight">\(w\)</span>, so the derivative of <span class="math notranslate nohighlight">\(k\)</span> is that of the energy at fixed <span class="math notranslate nohighlight">\(w\)</span>. An imaginary step of the nodes along <code class="docutils literal notranslate"><span class="pre">mesh.sensitivity</span></code> gives it.</p>
@@ -1689,8 +1703,8 @@ effective conductivity                           0.5584916388     0.5584853879  
 </div>
 <div class="output_area docutils container">
 <div class="highlight"><pre>
-dk/dr, difference of moved meshes                 -2.31171328     -2.311713238  1.8e-08
-dk/dr, series                                     -2.31171328     -2.311627247  3.7e-05
+dk/dr, difference of moved meshes                   -2.311713        -2.311713  1.8e-08
+dk/dr, series                                       -2.311713        -2.311627  3.7e-05
 </pre></div></div>
 </div>
 </section>
@@ -1746,9 +1760,9 @@ derivative by the height                                   16               16  
 <div class="output_area docutils container">
 <div class="highlight"><pre>
 smooth edges, two for each fillet                           8                8  0.0e+00
-area of the four fillets as a sheet               1.256637061      1.256637061  5.3e-16
-radius of the section at 0.01                     10.00090909      10.00090909  2.1e-15
-radius of the section at 0.0001                   10.00000909      10.00000909  7.1e-15
+area of the four fillets as a sheet                  1.256637         1.256637  5.3e-16
+radius of the section at 0.01                        10.00091         10.00091  2.3e-15
+radius of the section at 0.0001                      10.00001         10.00001  7.5e-15
 </pre></div></div>
 </div>
 </section>
@@ -1771,7 +1785,7 @@ radius of the section at 0.0001                   10.00000909      10.00000909  
 </div>
 <div class="output_area docutils container">
 <div class="highlight"><pre>
-length of the arc                                0.5853254665     0.5853254665  2.4e-15
+length of the arc                                   0.5853255        0.5853255  2.4e-15
 </pre></div></div>
 </div>
 </section>

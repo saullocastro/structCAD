@@ -18,7 +18,7 @@ What accuracy to expect
     * - Position of general fillets and chamfers
       - below :math:`10^{-9}` of the size
     * - Sweeps along splines
-      - below :math:`10^{-11}` of the length of the path
+      - below :math:`10^{-10}` of the length of the path
     * - Distances between shapes
       - rounding for the value; the proven lower bound can be coarser (:doc:`../distance`)
     * - Filled holes

@@ -577,6 +577,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/offsets_and_draft.html">
+    Offsets, joints and drafted curved walls
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/several_solids.html">
     Assemblies of several solids
   </a>
@@ -1269,6 +1276,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/nearly_touching.html">
     Booleans of parts that nearly touch
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/offsets_and_draft.html">
+    Offsets, joints and drafted curved walls
   </a>
 </li>
 
@@ -2207,6 +2221,12 @@ farthest from the middle of the assembly, measured in half sizes. The distance i
 </dd>
 </dl>
 </dd>
+<dt class="field-odd">Warns<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>UserWarning</dt><dd><p>If the shape is so far from the origin that single precision turns or flattens triangles.</p>
+</dd>
+</dl>
+</dd>
 </dl>
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
@@ -2303,7 +2323,8 @@ use of it an occurrence with an item defined transformation <a class="reference 
 <dd><p>Write a mesh as input of Abaqus.</p>
 <p>Every tag gives a node set with its name, and every type of element an element set <code class="docutils literal notranslate"><span class="pre">E_&lt;TYPE&gt;</span></code>. All nodes are in the set
 <code class="docutils literal notranslate"><span class="pre">NALL</span></code>. The tags of the faces of a sheet, and of the edges of a wire, give element sets too, with the same name, for the sections. So does a tag that all faces of a
-solid have, as from <code class="docutils literal notranslate"><span class="pre">solid.tag(&quot;core&quot;)</span></code> before a fragment. Several solids also have the element sets <code class="docutils literal notranslate"><span class="pre">part:0</span></code>, <code class="docutils literal notranslate"><span class="pre">part:1</span></code>, … in the order of <code class="docutils literal notranslate"><span class="pre">shape.solids</span></code>.</p>
+solid have, as from <code class="docutils literal notranslate"><span class="pre">solid.tag(&quot;core&quot;)</span></code> before a fragment. Several solids also have the element sets <code class="docutils literal notranslate"><span class="pre">part:0</span></code>, <code class="docutils literal notranslate"><span class="pre">part:1</span></code>, … in the order of <code class="docutils literal notranslate"><span class="pre">shape.solids</span></code>.
+A name with spaces or other special characters, or one that differs from another one by spaces and capital letters only, is written in quotation marks, as Abaqus asks for.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
@@ -2320,7 +2341,14 @@ S9R5, C3D4, C3D10, C3D8R, C3D20R, C3D6, C3D15 and C3D5; Abaqus has no pyramid wi
 </dd>
 <dt class="field-even">Raises<span class="colon">:</span></dt>
 <dd class="field-even"><dl class="simple">
-<dt>ValueError</dt><dd><p>If an element has no name in Abaqus. Nothing is written then.</p>
+<dt>ValueError</dt><dd><p>If an element has no name in Abaqus, or a tag cannot be the name of a set there: longer than 80 characters, with a quotation mark, or equal to <code class="docutils literal notranslate"><span class="pre">NALL</span></code> or <code class="docutils literal notranslate"><span class="pre">E_&lt;TYPE&gt;</span></code>.
+Nothing is written then.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Warns<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>UserWarning</dt><dd><p>If a solid lies inside of others and has a tag of theirs on all its faces: its elements are not in the set of this tag.</p>
 </dd>
 </dl>
 </dd>
@@ -2352,7 +2380,7 @@ that an element has counts. The properties themselves are not written.</p>
 </dd>
 <dt class="field-even">Raises<span class="colon">:</span></dt>
 <dd class="field-even"><dl class="simple">
-<dt>ValueError</dt><dd><p>For <code class="docutils literal notranslate"><span class="pre">line3</span></code> and <code class="docutils literal notranslate"><span class="pre">quad9</span></code> elements, which have no counterpart here, or if an element has none of the tags in <span class="math notranslate nohighlight">\(pid\)</span>. Nothing is written then.</p>
+<dt>ValueError</dt><dd><p>For <code class="docutils literal notranslate"><span class="pre">line3</span></code> and <code class="docutils literal notranslate"><span class="pre">quad9</span></code> elements, which have no counterpart here, if an element has none of the tags in <span class="math notranslate nohighlight">\(pid\)</span>, or if a property number is not an integer from 1 to 99999999. Nothing is written then.</p>
 </dd>
 <dt>KeyError</dt><dd><p>If no element has a tag given in <span class="math notranslate nohighlight">\(pid\)</span>.</p>
 </dd>
@@ -2367,7 +2395,7 @@ that an element has counts. The properties themselves are not written.</p>
 </div>
 <p class="rubric">Notes</p>
 <p>Nodes are written as GRID in the large field format, elements as CBAR, CTRIA3, CTRIA6, CQUAD4, CQUAD8, CTETRA, CHEXA and
-CPENTA in the small field format. The mid-side nodes of hexahedra and wedges are put into the order of Nastran. Tags are not
+CPENTA in the small field format. The orientation vector of a CBAR is the z axis, for bars along z the x axis. The mid-side nodes of hexahedra and wedges are put into the order of Nastran. Tags are not
 written, but choose the property numbers.</p>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span><span class="o">,</span><span class="w"> </span><span class="nn">os</span><span class="o">,</span><span class="w"> </span><span class="nn">tempfile</span>
@@ -2400,6 +2428,12 @@ written, but choose the property numbers.</p>
 </dd>
 </dl>
 </dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>ValueError</dt><dd><p>If a field has another shape.</p>
+</dd>
+</dl>
+</dd>
 </dl>
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
@@ -2419,6 +2453,12 @@ written, but choose the property numbers.</p>
 <dt><strong>mesh</strong><span class="classifier">FEMesh</span></dt><dd><p>Mesh. The elements of the faces are written also for solids.</p>
 </dd>
 <dt><strong>path</strong><span class="classifier">str or path-like</span></dt><dd><p>File.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>ValueError</dt><dd><p>If a tag has a quotation mark or a line break, which cannot be written.</p>
 </dd>
 </dl>
 </dd>

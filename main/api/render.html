@@ -577,6 +577,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/offsets_and_draft.html">
+    Offsets, joints and drafted curved walls
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/several_solids.html">
     Assemblies of several solids
   </a>
@@ -1274,6 +1281,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/offsets_and_draft.html">
+    Offsets, joints and drafted curved walls
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/several_solids.html">
     Assemblies of several solids
   </a>
@@ -1761,9 +1775,9 @@ darkened by light and shadow; values are read from the colour, not from the brig
 </dd>
 <dt><strong>at</strong><span class="classifier">tuple of 3 floats, default (0, 0, 0)</span></dt><dd><p>Moves the part in the picture.</p>
 </dd>
-<dt><strong>edges</strong><span class="classifier">bool or float, default True</span></dt><dd><p>Draws the edges of the shape; a number is the width in pixels.</p>
+<dt><strong>edges</strong><span class="classifier">bool or float, default True</span></dt><dd><p>Draws the edges of the shape; a number is the width in pixels of a picture 1200 pixels wide.</p>
 </dd>
-<dt><strong>elements</strong><span class="classifier">bool or float, optional</span></dt><dd><p>Draws the outlines of the elements of a mesh, by default without a field; a number is the width in pixels.</p>
+<dt><strong>elements</strong><span class="classifier">bool or float, optional</span></dt><dd><p>Draws the outlines of the elements of a mesh, by default without a field; a number is the width as for <span class="math notranslate nohighlight">\(edges\)</span>.</p>
 </dd>
 <dt><strong>gloss</strong><span class="classifier">float, default 0.35</span></dt><dd><p>Strength of the highlight, from 0 to 1.</p>
 </dd>
@@ -1801,7 +1815,7 @@ darkened by light and shadow; values are read from the colour, not from the brig
 </dd>
 <dt><strong>text</strong><span class="classifier">str</span></dt><dd><p>Text; mathematics between dollar signs as in matplotlib.</p>
 </dd>
-<dt><strong>offset</strong><span class="classifier">tuple of 2 floats, default (40, -40)</span></dt><dd><p>Position of the text from the point, pixels to the right and down.</p>
+<dt><strong>offset</strong><span class="classifier">tuple of 2 floats, default (40, -40)</span></dt><dd><p>Position of the text from the point to the right and down, in pixels of a picture 1000 pixels wide.</p>
 </dd>
 <dt><strong>size</strong><span class="classifier">float, default 11</span></dt><dd><p>Size of the letters in points, for a picture 1000 pixels wide.</p>
 </dd>
@@ -1831,7 +1845,7 @@ darkened by light and shadow; values are read from the colour, not from the brig
 </dd>
 <dt><strong>color</strong><span class="classifier">str or tuple, default dark grey</span></dt><dd><p>Colour.</p>
 </dd>
-<dt><strong>width</strong><span class="classifier">float, default 1.5</span></dt><dd><p>Width in pixels.</p>
+<dt><strong>width</strong><span class="classifier">float, default 1.5</span></dt><dd><p>Width in pixels of a picture 1200 pixels wide; it grows with the picture.</p>
 </dd>
 <dt><strong>arrow</strong><span class="classifier">bool, default False</span></dt><dd><p>Draws a solid arrowhead at the last point, with 6 times the width.</p>
 </dd>

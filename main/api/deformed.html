@@ -577,6 +577,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/offsets_and_draft.html">
+    Offsets, joints and drafted curved walls
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/several_solids.html">
     Assemblies of several solids
   </a>
@@ -1274,6 +1281,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/offsets_and_draft.html">
+    Offsets, joints and drafted curved walls
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/several_solids.html">
     Assemblies of several solids
   </a>
@@ -1913,7 +1927,7 @@ same matrix holds for every component of a vector. If the nodes move with fixed 
 <dt><strong>method</strong><span class="classifier">{“interpolate”, “project”}, optional</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">&quot;interpolate&quot;</span></code>, the default, takes the values at the nodes of the new mesh. <code class="docutils literal notranslate"><span class="pre">&quot;project&quot;</span></code> minimises the mean square of the
 difference and keeps the mean value.</p>
 </dd>
-<dt><strong>outside</strong><span class="classifier">{“error”, “nearest”, “nan”}, optional</span></dt><dd><p>Points farther from this mesh than the size of an element, see <a class="reference internal" href="#structcad.deformed.NodalField.gradient" title="structcad.deformed.NodalField.gradient"><code class="xref py py-meth docutils literal notranslate"><span class="pre">gradient()</span></code></a>.</p>
+<dt><strong>outside</strong><span class="classifier">{“error”, “nearest”}, optional</span></dt><dd><p>What to do with points farther from this mesh than the size of an element, see <a class="reference internal" href="#structcad.deformed.NodalField.gradient" title="structcad.deformed.NodalField.gradient"><code class="xref py py-meth docutils literal notranslate"><span class="pre">gradient()</span></code></a>. A field needs a number at every node, so <code class="docutils literal notranslate"><span class="pre">&quot;nan&quot;</span></code> ends with an error if there are such points.</p>
 </dd>
 </dl>
 </dd>

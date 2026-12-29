@@ -577,6 +577,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="notebooks/offsets_and_draft.html">
+    Offsets, joints and drafted curved walls
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="notebooks/several_solids.html">
     Assemblies of several solids
   </a>
@@ -1274,6 +1281,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="notebooks/offsets_and_draft.html">
+    Offsets, joints and drafted curved walls
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="notebooks/several_solids.html">
     Assemblies of several solids
   </a>
@@ -1698,7 +1712,8 @@ a vertex on two curves and has exact derivatives.</p>
 <ul class="simple">
 <li><p>A distance at which the result just falls apart, or a gap just closes, is refused: there is no derivative.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">offset_wire</span></code> takes one wire at a time. Offset the outline and the holes of a face separately.</p></li>
-<li><p>Corners of a filled wire must not turn inwards, and there may be at most 16, 10 or 8 of them for <code class="docutils literal notranslate"><span class="pre">continuity</span></code> 0, 1 and 2.</p></li>
+<li><p>Corners of a filled wire must not turn inwards, and there may be at most 128 of them, or 8 with <code class="docutils literal notranslate"><span class="pre">continuity=2</span></code>. With more than 11 corners
+(10 with <code class="docutils literal notranslate"><span class="pre">continuity=1</span></code>) the faces of the patch still join tangentially, but the curvature jumps between them, and inner points are not possible.</p></li>
 <li><p>Points for a surface must form rows and columns.</p></li>
 </ul>
 </section>

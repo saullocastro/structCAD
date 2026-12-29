@@ -577,6 +577,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/offsets_and_draft.html">
+    Offsets, joints and drafted curved walls
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/several_solids.html">
     Assemblies of several solids
   </a>
@@ -1274,6 +1281,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/offsets_and_draft.html">
+    Offsets, joints and drafted curved walls
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/several_solids.html">
     Assemblies of several solids
   </a>
@@ -1654,8 +1668,10 @@ surfaces cut. By default the cuts are searched for.</p>
 <p class="rubric">Notes</p>
 <p>Faces that continue each other are joined first (<a class="reference internal" href="shape.html#structcad.api.Shape.unify" title="structcad.api.Shape.unify"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.api.Shape.unify()</span></code></a>). Then the whole planes and cylinders of the faces are tried, and
 the one is taken that leaves the fewest faces on solids that cannot be swept, until there are none; at most three cuts one after the other may bring no gain. This finds the usual cuts of plates with bosses and pads, flanges on tubes, tees and brackets. Where they
-do not help, the planes across a swept bar or tube are tried in which the pieces of its path meet. It does not
-find other curved cuts, as for a tube that ends on another tube: give these as solids. A cut follows its face when the parameters change.</p>
+do not help, the planes across a swept bar or tube are tried in which the pieces of its path meet. A solid that clearly is a bent bar or tube, with all its corners in
+such planes or on its ends, is divided there at once. Where the seams of two pieces of it are at different angles, each piece gets a line along its side from the seam of the other.
+A sheet with a thickness whose ends consist of several faces, as a deformed tube, is divided between the edges of its inner and its outer faces.
+It does not find other curved cuts, as for a tube that ends on another tube: give these as solids. A cut follows its face when the parameters change.</p>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">structcad.mesh</span><span class="w"> </span><span class="kn">import</span> <span class="n">swept_parts</span>
@@ -1677,7 +1693,8 @@ find other curved cuts, as for a tube that ends on another tube: give these as s
 <dd class="field-odd"><dl class="simple">
 <dt><strong>shape</strong><span class="classifier">Shape</span></dt><dd><p>Solids, sheets or wires. Shared faces and edges get common nodes.</p>
 </dd>
-<dt><strong>size</strong><span class="classifier">float</span></dt><dd><p>Largest element size, positive, in the unit of the model. Tetrahedra may be larger inside a solid, see <code class="docutils literal notranslate"><span class="pre">inner</span></code>.</p>
+<dt><strong>size</strong><span class="classifier">float</span></dt><dd><p>Largest wanted length of element sides, positive, in the unit of the model. Single sides come out longer: up to about 1.4 times in
+triangles, and 2.5 times in quadrilaterals and inside a solid, see <code class="docutils literal notranslate"><span class="pre">inner</span></code>.</p>
 </dd>
 <dt><strong>element</strong><span class="classifier">{“tri”, “tet”, “quad”, “hex”, “wedge”} or dict, optional</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">&quot;tri&quot;</span></code>, the default, and <code class="docutils literal notranslate"><span class="pre">&quot;tet&quot;</span></code> are the same setting: triangles on sheets and tetrahedra in solids. <code class="docutils literal notranslate"><span class="pre">&quot;quad&quot;</span></code>
 meshes sheets with quadrilaterals; a few triangles are left only where no convex quadrilateral fits, as in a cusp. <code class="docutils literal notranslate"><span class="pre">&quot;hex&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;wedge&quot;</span></code> fill solids that can be swept from a quadrilateral
@@ -1759,6 +1776,8 @@ If <code class="docutils literal notranslate"><span class="pre">layers</span></c
 <dt>TypeError</dt><dd><p>If <code class="docutils literal notranslate"><span class="pre">sizes</span></code> or <code class="docutils literal notranslate"><span class="pre">counts</span></code> is not a dict, or has a key of another kind.</p>
 </dd>
 <dt>KeyError</dt><dd><p>If no face or edge has a tag given in <code class="docutils literal notranslate"><span class="pre">sizes</span></code>.</p>
+</dd>
+<dt>RuntimeError</dt><dd><p>If the mesh cannot be made. If the surface seems to cross itself, the message says what <span class="math notranslate nohighlight">\(check\)</span> finds in the shape, and what helps.</p>
 </dd>
 </dl>
 </dd>

@@ -577,6 +577,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="notebooks/offsets_and_draft.html">
+    Offsets, joints and drafted curved walls
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="notebooks/several_solids.html">
     Assemblies of several solids
   </a>
@@ -1274,6 +1281,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="notebooks/offsets_and_draft.html">
+    Offsets, joints and drafted curved walls
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="notebooks/several_solids.html">
     Assemblies of several solids
   </a>
@@ -1600,7 +1614,8 @@ the factor <span class="math notranslate nohighlight">\(k\)</span>, says which f
 <span class="go">0.0</span>
 </pre></div>
 </div>
-<p>It works on any part of plane faces and cylinders, also on one from a file. Refused are rings, sharp folds, varying thickness and blanks that would overlap, with the place.</p>
+<p>It works on any part of plane faces and cylinders, also on one from a file. Refused are tubes and closed rings of bends, sharp folds, varying thickness and blanks that would overlap, with the place.
+A washer is a plate. The end of a tube has the same shape, so the smaller of the two thicknesses decides which of them a part is; <span class="math notranslate nohighlight">\(face\)</span> names the plane face where this is not what you want.</p>
 <p><code class="xref py py-meth docutils literal notranslate"><span class="pre">joggle()</span></code> moves a part to the side behind a short step. The section stays the same, so the volume does too. For a constant thickness across the slope make
 the step in the sheet and thicken it:</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">strap</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">rect</span><span class="p">(</span><span class="mi">100</span><span class="p">,</span> <span class="mi">20</span><span class="p">)</span><span class="o">.</span><span class="n">joggle</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span> <span class="mi">12</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="mi">40</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>

@@ -577,6 +577,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="notebooks/offsets_and_draft.html">
+    Offsets, joints and drafted curved walls
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="notebooks/several_solids.html">
     Assemblies of several solids
   </a>
@@ -1274,6 +1281,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="notebooks/offsets_and_draft.html">
+    Offsets, joints and drafted curved walls
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="notebooks/several_solids.html">
     Assemblies of several solids
   </a>
@@ -1562,11 +1576,13 @@
 <h1>Models in the browser<a class="headerlink" href="#models-in-the-browser" title="Link to this heading">#</a></h1>
 <p><a class="reference external" href="app/index.html">Open the viewer</a>. It shows structCAD models, STEP, IGES, glTF and STL files, and runs scripts of the API with their parameters as
 sliders. Nothing has to be installed. The page has no server behind it: files stay on the computer, there are no cookies and no trackers.
-After the first visit it works without a network. The kernel for scripts, STEP and IGES is loaded when it is needed for the first time, about 17 MB.</p>
+After the first visit it works without a network. The kernel for scripts, STEP and IGES is loaded when it is needed for the first time, about 19 MB.</p>
 <p>The list <em>Example</em> has small parts to begin with, <a class="reference external" href="app/index.html?example=plate">a plate</a>, <a class="reference external" href="app/index.html?example=bracket">a bracket</a>, <a class="reference external" href="app/index.html?example=hinge">an assembly</a> and
 <a class="reference external" href="app/index.html?example=panel">stresses on a mesh</a>, and the models of the <a class="reference internal" href="gallery.html"><span class="doc">Gallery</span></a>: <a class="reference external" href="app/index.html?example=wing_box">wing box</a>, <a class="reference external" href="app/index.html?example=fan_blade">fan blade</a>,
 <a class="reference external" href="app/index.html?example=cast_bracket">cast bracket</a>, <a class="reference external" href="app/index.html?example=tank">tank</a>, <a class="reference external" href="app/index.html?example=gearbox">planetary gearbox</a>,
-<a class="reference external" href="app/index.html?example=lattice">lattice cell</a> and <a class="reference external" href="app/index.html?example=rocker">rocker arm</a>. They open from files of 4 to 360 kB, without the kernel. The first change of a slider that needs a new shape loads it.</p>
+<a class="reference external" href="app/index.html?example=lattice">lattice cell</a> and <a class="reference external" href="app/index.html?example=rocker">rocker arm</a>. They open from files of 4 to 360 kB, without the kernel. A slider moves
+the surface to first order; the button <em>Build the exact shape</em> below the sliders loads the kernel, and from then on every change builds the shape again. If a shape cannot be built, the
+old one stays, with the reason.</p>
 <p>The same viewer is behind <code class="docutils literal notranslate"><span class="pre">show()</span></code> in notebooks. There is no drawing with the mouse: a model is changed by its parameters or by its script.</p>
 <section id="which-file-to-give-away">
 <h2>Which file to give away<a class="headerlink" href="#which-file-to-give-away" title="Link to this heading">#</a></h2>
@@ -1674,7 +1690,9 @@ With the fingers: one turns, two move and zoom. All faces and edges are also in 
 A script runs in a worker inside a frame without an origin. The policy of this frame forbids every connection, so a script can reach neither the network
 nor the page, stored data or files of the computer. It can use time and memory: <em>Stop</em> ends it at once, and it is stopped after two minutes.
 Scripts from links or files never start by themselves.</p>
-<p>Limits: files of 300 MB, 20 million triangles, scripts of 1 MB. The browser must have WebGL 2.</p>
+<p>Limits: files of 300 MB, 20 million triangles, scripts of 1 MB. The browser must have WebGL 2; without it the values can still be read from the lists. A million triangles from STL or
+glTF are on the screen after one to two seconds. An STL file whose triangles form more than 100 000 smooth regions, such as a scan with noise, is shown as one face.</p>
+<p>A new version of the application is loaded beside the old one and used when all of its pages are closed; the page says when one is ready. Files of two versions are never mixed.</p>
 </section>
 <section id="scripts-by-language-models">
 <h2>Scripts by language models<a class="headerlink" href="#scripts-by-language-models" title="Link to this heading">#</a></h2>
@@ -1685,7 +1703,7 @@ paste the script into the viewer. Check the result: measure it, and compare volu
 <section id="the-file-format">
 <h2>The file format<a class="headerlink" href="#the-file-format" title="Link to this heading">#</a></h2>
 <p><a class="reference internal" href="api/viewfile.html#structcad.viewfile.write_scene" title="structcad.viewfile.write_scene"><code class="xref py py-func docutils literal notranslate"><span class="pre">structcad.viewfile.write_scene()</span></code></a> describes the container: a short head, a JSON text and a binary part, compressed with gzip.
-<a class="reference internal" href="api/viewfile.html#structcad.viewfile.read_scene" title="structcad.viewfile.read_scene"><code class="xref py py-func docutils literal notranslate"><span class="pre">structcad.viewfile.read_scene()</span></code></a> reads it back. The JSON text has these entries. Points are divided: <span class="math notranslate nohighlight">\((\mathbf{x} - \mathbf{x}_{mid}) / r\)</span> with <code class="docutils literal notranslate"><span class="pre">mid</span></code> and <code class="docutils literal notranslate"><span class="pre">radius</span></code>.</p>
+<a class="reference internal" href="api/viewfile.html#structcad.viewfile.read_scene" title="structcad.viewfile.read_scene"><code class="xref py py-func docutils literal notranslate"><span class="pre">structcad.viewfile.read_scene()</span></code></a> reads it back. Every array has its own bytes: readers refuse files whose arrays lie over each other. The JSON text has these entries. Points are divided: <span class="math notranslate nohighlight">\((\mathbf{x} - \mathbf{x}_{mid}) / r\)</span> with <code class="docutils literal notranslate"><span class="pre">mid</span></code> and <code class="docutils literal notranslate"><span class="pre">radius</span></code>.</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <colgroup>
 <col style="width: 18.0%" />

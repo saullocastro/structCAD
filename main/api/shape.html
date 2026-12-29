@@ -577,6 +577,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/offsets_and_draft.html">
+    Offsets, joints and drafted curved walls
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/several_solids.html">
     Assemblies of several solids
   </a>
@@ -1269,6 +1276,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/nearly_touching.html">
     Booleans of parts that nearly touch
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/offsets_and_draft.html">
+    Offsets, joints and drafted curved walls
   </a>
 </li>
 
@@ -2165,7 +2179,8 @@ faces. The solids of <span class="math notranslate nohighlight">\(o\)</span> cou
 </dl>
 </div>
 <p class="rubric">Notes</p>
-<p>The algorithm and the tolerance are those of <a class="reference internal" href="#structcad.api.Shape.fuse" title="structcad.api.Shape.fuse"><code class="xref py py-meth docutils literal notranslate"><span class="pre">fuse()</span></code></a>.</p>
+<p>The algorithm and the tolerance are those of <a class="reference internal" href="#structcad.api.Shape.fuse" title="structcad.api.Shape.fuse"><code class="xref py py-meth docutils literal notranslate"><span class="pre">fuse()</span></code></a>. Where the common part is about as thin as this tolerance, the volume can depend on the order of the two shapes, as slivers are left out in one order and not in the other:
+both answers lie within the bound given there, the gap times the area of the smaller operand.</p>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span>
@@ -2198,6 +2213,12 @@ A sheet inside a solid gives it nodes, but does not divide it into two solids, a
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
 <dt>RuntimeError</dt><dd><p>If the result could not be put together.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Warns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>UserWarning</dt><dd><p>If sheets are joined whose normals are on different sides, with the place. All faces keep their normals; <code class="docutils literal notranslate"><span class="pre">heal(orient=True)</span></code> turns them to one side.</p>
 </dd>
 </dl>
 </dd>
@@ -3025,6 +3046,13 @@ the body.</p>
 </dd>
 </dl>
 </dd>
+<dt class="field-even">Warns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>UserWarning</dt><dd><p>If the counterbore breaks out of the side of the body, with the place, or if the hole or its countersink do over less than a quarter of their circle: there a thin edge
+is left. No warning is given for a wider opening of a plain hole, which is a notch, for one into another hole or pocket, and for a slit that leads into the hole.</p>
+</dd>
+</dl>
+</dd>
 </dl>
 <p class="rubric">Notes</p>
 <p>The tool is one half section revolved about the axis, so all faces are planes, cylinders and cones.</p>
@@ -3372,7 +3400,7 @@ the straight part <span class="math notranslate nohighlight">\(s = \sqrt{L^2 + D
 </dd>
 <dt><strong>thickness</strong><span class="classifier">float or Expr, optional</span></dt><dd><p>Thickness of a sheet without one. Only needed if <span class="math notranslate nohighlight">\(neutral\)</span> is not 0.5. That of a solid is measured.</p>
 </dd>
-<dt><strong>face</strong><span class="classifier">callable, str or list of Face, optional</span></dt><dd><p>Plane face that stays where it is. Default: the largest one. At a solid it also says which of the two sides is unfolded; they differ at corners that are cut obliquely.</p>
+<dt><strong>face</strong><span class="classifier">callable, str or list of Face, optional</span></dt><dd><p>Plane face that stays where it is. Default: the largest one that is a skin of the sheet, see Notes. At a solid it also says which of the two sides is unfolded; they differ at corners that are cut obliquely.</p>
 </dd>
 </dl>
 </dd>
@@ -3385,7 +3413,8 @@ the straight part <span class="math notranslate nohighlight">\(s = \sqrt{L^2 + D
 </dd>
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt>ValueError</dt><dd><p>If a face is neither plane nor cylindrical, the bends close a ring, the thickness is not constant in the middle of a face, parts would overlap in the blank, or parts are not reached over smooth bends.</p>
+<dt>ValueError</dt><dd><p>If a face is neither plane nor cylindrical, the bends close a ring, the thickness is not constant in the middle of a face, parts would overlap in the blank, or parts are not reached over smooth bends.
+Also if no plane face is a skin of the sheet, as at a tube or a rod.</p>
 </dd>
 </dl>
 </dd>
@@ -3398,7 +3427,10 @@ the straight part <span class="math notranslate nohighlight">\(s = \sqrt{L^2 + D
 </div>
 <p class="rubric">Notes</p>
 <p>Every plane face is moved as it is, and a bend by the angle <span class="math notranslate nohighlight">\(\theta\)</span> with the inner radius <span class="math notranslate nohighlight">\(R\)</span> becomes a strip of the width <span class="math notranslate nohighlight">\(\theta\,(R + k t)\)</span> with the factor <span class="math notranslate nohighlight">\(k\)</span> = <span class="math notranslate nohighlight">\(neutral\)</span>.
-The part may come from any operation or file. Straight edges and arcs stay exact; the edge of a hole in a bend becomes a spline (<code class="docutils literal notranslate"><span class="pre">info[&quot;error&quot;]</span></code> is its largest distance).
+The thickness of a solid is that behind <span class="math notranslate nohighlight">\(face\)</span>. A solid can be read in two ways: a short tube is also a plate with the outline of a ring. Without <span class="math notranslate nohighlight">\(face\)</span> the thinner reading counts: if the walls thinner than the thickness behind
+the largest plane face have together more area than that plate would have, the largest plane face among them is taken, and without one the part is refused. A washer is thus a plate, and a tube longer than its wall is thick is refused.
+A given <span class="math notranslate nohighlight">\(face\)</span> is followed, with a warning in such a case; plates with bars narrower than their thickness, as gratings, need it.</p>
+<p>The part may come from any operation or file. Straight edges and arcs stay exact; the edge of a hole in a bend becomes a spline (<code class="docutils literal notranslate"><span class="pre">info[&quot;error&quot;]</span></code> is its largest distance).
 With <span class="math notranslate nohighlight">\(k = 1/2\)</span> and cuts perpendicular to the sheet, area times thickness is the volume of the part. If it is not, a warning says that bosses, pockets, countersinks or chamfers are left out. DIN 6935 gives factors for steel that depend on <span class="math notranslate nohighlight">\(R/t\)</span>.</p>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
@@ -5363,7 +5395,7 @@ sheet are no defect.</p>
 with a patch of <span class="math notranslate nohighlight">\(Model.fill\)</span> elsewhere, tangent to the neighbours if they allow it. “plane” and “smooth” close all of them in one way.
 The border of a plate is no hole. Default: none.</p>
 </dd>
-<dt><strong>orient</strong><span class="classifier">bool, optional</span></dt><dd><p>Turn faces of open sheets, so that neighbours have their normals on the same side. In each part the smaller area is turned.</p>
+<dt><strong>orient</strong><span class="classifier">bool, optional</span></dt><dd><p>Turn faces of open sheets, so that neighbours have their normals on the same side. In each part the smaller area is turned, of equal ones that without the first face.</p>
 </dd>
 <dt><strong>small</strong><span class="classifier">float, optional</span></dt><dd><p>Remove holes, pockets, bosses and blends smaller than this from the result with <a class="reference internal" href="#structcad.api.Shape.defeature" title="structcad.api.Shape.defeature"><code class="xref py py-meth docutils literal notranslate"><span class="pre">defeature()</span></code></a> (length).</p>
 </dd>
@@ -5698,7 +5730,7 @@ none, but the new shape has the same numbers of faces and edges, the face at the
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>size</strong><span class="classifier">float</span></dt><dd><p>Largest element size.</p>
+<dt><strong>size</strong><span class="classifier">float</span></dt><dd><p>Largest wanted length of element sides; single ones come out longer.</p>
 </dd>
 <dt><strong>**kw</strong></dt><dd><p>Other arguments of <a class="reference internal" href="mesh.html#structcad.mesh.mesh_shape" title="structcad.mesh.mesh_shape"><code class="xref py py-func docutils literal notranslate"><span class="pre">structcad.mesh.mesh_shape()</span></code></a>, e.g. <code class="docutils literal notranslate"><span class="pre">element=&quot;hex&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">order=2</span></code>.</p>
 </dd>

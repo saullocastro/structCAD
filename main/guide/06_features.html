@@ -577,6 +577,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/offsets_and_draft.html">
+    Offsets, joints and drafted curved walls
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/several_solids.html">
     Assemblies of several solids
   </a>
@@ -1274,6 +1281,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/offsets_and_draft.html">
+    Offsets, joints and drafted curved walls
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/several_solids.html">
     Assemblies of several solids
   </a>
@@ -1678,8 +1692,8 @@ removed. The wall lies inside, or outside with <code class="docutils literal not
 <li><p>Make the outline and the solids, and join them.</p></li>
 <li><p>Add the draft, because it needs walls that still end at sharp edges.</p></li>
 <li><p>Round and chamfer edges.</p></li>
-<li><p>Hollow the part. The walls inside then follow the roundings, whose convex radii must be larger than the
-thickness of the wall.</p></li>
+<li><p>Hollow the part. The walls inside then follow the roundings. Where a convex radius is not larger than the
+thickness of the wall, the corner inside is sharp.</p></li>
 <li><p>Drill the holes, all in one call (<a class="reference internal" href="05_booleans.html"><span class="doc">Booleans</span></a>).</p></li>
 </ol>
 <p>Rules that select faces and edges are evaluated at every rebuild, on the shape as it is at

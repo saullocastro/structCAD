@@ -423,7 +423,7 @@ Returns:
       Sheet of one face.
 Raises:
   ValueError
-      If the points do not form a grid or neighbouring rows coincide.
+      If the points do not form a grid, neighbouring rows coincide, or the grid closes or ends in a single point.
 Examples:
   >>> import structcad as sc
   >>> m = sc.Model()
@@ -451,7 +451,7 @@ Returns:
       Sheet of one face. ``info`` has "error", the largest distance at the points (length), and "n_control".
 Raises:
   ValueError
-      If not exactly one of `tol` and `n_control` is given or the points do not form a grid.
+      If not exactly one of `tol` and `n_control` is given, the points do not form a grid, or the grid closes or ends in a single point.
 Examples:
   >>> grid = [[(x, y, (x * y) ** 0.5) for y in range(1, 9)] for x in range(1, 9)]
   >>> import structcad as sc
@@ -647,7 +647,7 @@ Returns:
 Raises:
   ValueError
       If the numbers of points, knots and weights do not fit, if a weight is not positive, if the knots are not sorted and
-      clamped, or if a number is not finite.
+      clamped, if a number is not finite, or if the grid closes or ends in a single point.
 Examples:
   >>> import structcad as sc
   >>> s = sc.Model().nurbs_face([[(i, j, 0) for j in range(4)] for i in range(4)])
@@ -701,14 +701,15 @@ Smooth surface through a closed boundary.
 See `/curves_fill`.
 Parameters:
   boundary : Shape
-      Closed wire, planar or not. It may have corners, but none that turns inwards, and at most 16 of them with `continuity` 0,
-      10 with 1 and 8 with 2.
+      Closed wire, planar or not. It may have corners, but none that turns inwards, and at most 128 of them, or 8 with
+      `continuity` 2.
   support : Shape, optional
       Sheet or solid whose faces the patch continues. Its edges must be those of the wire: take the wire from `Shape.outline`.
   continuity : int, optional
       0: the edges only; 1: tangent to the faces of `support`; 2: with their curvature too. Default: 1 with `support`, else 0.
   points : sequence of points, optional
-      Up to 20 points inside the boundary that the surface has to pass through (length).
+      Up to 20 points inside the boundary that the surface has to pass through (length); for at most 11 corners, or 10 with
+      `continuity` 1.
 Returns:
   Shape
       Sheet of one face per edge, which meet at a point in the middle; the faces are tagged "fill". ``info`` has the achieved
@@ -2402,7 +2403,7 @@ Parameters:
   thickness : float or Expr, optional
       Thickness of a sheet without one. Only needed if `neutral` is not 0.5. That of a solid is measured.
   face : callable, str or list of Face, optional
-      Plane face that stays where it is. Default: the largest one. At a solid it also says which of the two sides is unfolded; they differ at corners that are cut obliquely.
+      Plane face that stays where it is. Default: the largest one that is a skin of the sheet, see Notes. At a solid it also says which of the two sides is unfolded; they differ at corners that are cut obliquely.
 Returns:
   Shape
       Plane sheet, divided along the bend lines, which have the tag ``"bend"``; ``unify()`` of it gives the outline alone. ``info["bends"]`` has a dictionary for each bend: `angle` in radians
@@ -2410,6 +2411,7 @@ Returns:
 Raises:
   ValueError
       If a face is neither plane nor cylindrical, the bends close a ring, the thickness is not constant in the middle of a face, parts would overlap in the blank, or parts are not reached over smooth bends.
+      Also if no plane face is a skin of the sheet, as at a tube or a rod.
 Examples:
   >>> import structcad as sc
   >>> m = sc.Model(k=0.42)
@@ -3047,7 +3049,7 @@ Parameters:
       with a patch of `Model.fill` elsewhere, tangent to the neighbours if they allow it. "plane" and "smooth" close all of them in one way.
       The border of a plate is no hole. Default: none.
   orient : bool, optional
-      Turn faces of open sheets, so that neighbours have their normals on the same side. In each part the smaller area is turned.
+      Turn faces of open sheets, so that neighbours have their normals on the same side. In each part the smaller area is turned, of equal ones that without the first face.
   small : float, optional
       Remove holes, pockets, bosses and blends smaller than this from the result with `defeature` (length).
   trim : bool, optional
@@ -3295,7 +3297,7 @@ Mesh the shape with finite elements; see `structcad.mesh.mesh_shape`.
 See `/guide/08_meshing`.
 Parameters:
   size : float
-      Largest element size.
+      Largest wanted length of element sides; single ones come out longer.
   **kw
       Other arguments of `structcad.mesh.mesh_shape`, e.g. ``element="hex"`` or ``order=2``.
 Returns:
@@ -4064,7 +4066,8 @@ Parameters:
   shape : Shape
       Solids, sheets or wires. Shared faces and edges get common nodes.
   size : float
-      Largest element size, positive, in the unit of the model. Tetrahedra may be larger inside a solid, see ``inner``.
+      Largest wanted length of element sides, positive, in the unit of the model. Single sides come out longer: up to about 1.4 times in
+      triangles, and 2.5 times in quadrilaterals and inside a solid, see ``inner``.
   element : {"tri", "tet", "quad", "hex", "wedge"} or dict, optional
       ``"tri"``, the default, and ``"tet"`` are the same setting: triangles on sheets and tetrahedra in solids. ``"quad"``
       meshes sheets with quadrilaterals; a few triangles are left only where no convex quadrilateral fits, as in a cusp. ``"hex"`` and ``"wedge"`` fill solids that can be swept from a quadrilateral
@@ -4140,6 +4143,8 @@ Raises:
       If ``sizes`` or ``counts`` is not a dict, or has a key of another kind.
   KeyError
       If no face or edge has a tag given in ``sizes``.
+  RuntimeError
+      If the mesh cannot be made. If the surface seems to cross itself, the message says what `check` finds in the shape, and what helps.
 Examples:
   >>> import structcad as sc
   >>> m = sc.Model()
@@ -5100,6 +5105,7 @@ Write a mesh as input of Abaqus.
 Every tag gives a node set with its name, and every type of element an element set ``E_<TYPE>``. All nodes are in the set
 ``NALL``. The tags of the faces of a sheet, and of the edges of a wire, give element sets too, with the same name, for the sections. So does a tag that all faces of a
 solid have, as from ``solid.tag("core")`` before a fragment. Several solids also have the element sets ``part:0``, ``part:1``, ... in the order of ``shape.solids``.
+A name with spaces or other special characters, or one that differs from another one by spaces and capital letters only, is written in quotation marks, as Abaqus asks for.
 Parameters:
   mesh : FEMesh
       Mesh; the elements of the highest dimension are written.
@@ -5112,7 +5118,8 @@ Parameters:
       If False, no sets of tags and solids are written. True by default.
 Raises:
   ValueError
-      If an element has no name in Abaqus. Nothing is written then.
+      If an element has no name in Abaqus, or a tag cannot be the name of a set there: longer than 80 characters, with a quotation mark, or equal to ``NALL`` or ``E_<TYPE>``.
+      Nothing is written then.
 
 ### write_bdf(mesh, path, pid=1)
 Write a mesh as bulk data of Nastran.
@@ -5127,7 +5134,7 @@ Parameters:
       that an element has counts. The properties themselves are not written.
 Raises:
   ValueError
-      For ``line3`` and ``quad9`` elements, which have no counterpart here, or if an element has none of the tags in `pid`. Nothing is written then.
+      For ``line3`` and ``quad9`` elements, which have no counterpart here, if an element has none of the tags in `pid`, or if a property number is not an integer from 1 to 99999999. Nothing is written then.
   KeyError
       If no element has a tag given in `pid`.
 Examples:
@@ -5152,6 +5159,9 @@ Parameters:
   point_data : dict, optional
       Fields ``{name: array}`` of shape (n_nodes,) or (n_nodes, 3), e.g. the result of
       `structcad.mesh.FEMesh.sensitivity`.
+Raises:
+  ValueError
+      If a field has another shape.
 
 ### write_msh(mesh, path)
 Write a mesh in the format 2.2 of Gmsh, as text.
@@ -5160,6 +5170,9 @@ Parameters:
       Mesh. The elements of the faces are written also for solids.
   path : str or path-like
       File.
+Raises:
+  ValueError
+      If a tag has a quotation mark or a line break, which cannot be written.
 
 ## structcad.view: Views
 
@@ -5636,7 +5649,7 @@ Returns:
       unit vectors of axis 1, axis 2 and the normal, a right-handed system.
 Raises:
   ValueError
-      If the reference direction is normal to an element, is zero, or is not known.
+      If the reference direction is normal to an element, is zero, or is not known, or if `on` names no face.
   KeyError
       If no face has the tag `on`.
 Examples:
@@ -7691,8 +7704,8 @@ Parameters:
   method : {"interpolate", "project"}, optional
       ``"interpolate"``, the default, takes the values at the nodes of the new mesh. ``"project"`` minimises the mean square of the
       difference and keeps the mean value.
-  outside : {"error", "nearest", "nan"}, optional
-      Points farther from this mesh than the size of an element, see `gradient`.
+  outside : {"error", "nearest"}, optional
+      What to do with points farther from this mesh than the size of an element, see `gradient`. A field needs a number at every node, so ``"nan"`` ends with an error if there are such points.
 Returns:
   NodalField
       Field on ``mesh``.

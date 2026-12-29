@@ -3,12 +3,14 @@ Models in the browser
 
 `Open the viewer <app/index.html>`__. It shows structCAD models, STEP, IGES, glTF and STL files, and runs scripts of the API with their parameters as
 sliders. Nothing has to be installed. The page has no server behind it: files stay on the computer, there are no cookies and no trackers.
-After the first visit it works without a network. The kernel for scripts, STEP and IGES is loaded when it is needed for the first time, about 17 MB.
+After the first visit it works without a network. The kernel for scripts, STEP and IGES is loaded when it is needed for the first time, about 19 MB.
 
 The list *Example* has small parts to begin with, `a plate <app/index.html?example=plate>`__, `a bracket <app/index.html?example=bracket>`__, `an assembly <app/index.html?example=hinge>`__ and
 `stresses on a mesh <app/index.html?example=panel>`__, and the models of the :doc:`gallery`: `wing box <app/index.html?example=wing_box>`__, `fan blade <app/index.html?example=fan_blade>`__,
 `cast bracket <app/index.html?example=cast_bracket>`__, `tank <app/index.html?example=tank>`__, `planetary gearbox <app/index.html?example=gearbox>`__,
-`lattice cell <app/index.html?example=lattice>`__ and `rocker arm <app/index.html?example=rocker>`__. They open from files of 4 to 360 kB, without the kernel. The first change of a slider that needs a new shape loads it.
+`lattice cell <app/index.html?example=lattice>`__ and `rocker arm <app/index.html?example=rocker>`__. They open from files of 4 to 360 kB, without the kernel. A slider moves
+the surface to first order; the button *Build the exact shape* below the sliders loads the kernel, and from then on every change builds the shape again. If a shape cannot be built, the
+old one stays, with the reason.
 
 The same viewer is behind ``show()`` in notebooks. There is no drawing with the mouse: a model is changed by its parameters or by its script.
 
@@ -106,7 +108,10 @@ A script runs in a worker inside a frame without an origin. The policy of this f
 nor the page, stored data or files of the computer. It can use time and memory: *Stop* ends it at once, and it is stopped after two minutes.
 Scripts from links or files never start by themselves.
 
-Limits: files of 300 MB, 20 million triangles, scripts of 1 MB. The browser must have WebGL 2.
+Limits: files of 300 MB, 20 million triangles, scripts of 1 MB. The browser must have WebGL 2; without it the values can still be read from the lists. A million triangles from STL or
+glTF are on the screen after one to two seconds. An STL file whose triangles form more than 100 000 smooth regions, such as a scan with noise, is shown as one face.
+
+A new version of the application is loaded beside the old one and used when all of its pages are closed; the page says when one is ready. Files of two versions are never mixed.
 
 Scripts by language models
 --------------------------
@@ -119,7 +124,7 @@ The file format
 ---------------
 
 :func:`structcad.viewfile.write_scene` describes the container: a short head, a JSON text and a binary part, compressed with gzip.
-:func:`structcad.viewfile.read_scene` reads it back. The JSON text has these entries. Points are divided: :math:`(\mathbf{x} - \mathbf{x}_{mid}) / r` with ``mid`` and ``radius``.
+:func:`structcad.viewfile.read_scene` reads it back. Every array has its own bytes: readers refuse files whose arrays lie over each other. The JSON text has these entries. Points are divided: :math:`(\mathbf{x} - \mathbf{x}_{mid}) / r` with ``mid`` and ``radius``.
 
 .. list-table::
     :header-rows: 1

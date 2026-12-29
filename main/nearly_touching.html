@@ -577,6 +577,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="notebooks/offsets_and_draft.html">
+    Offsets, joints and drafted curved walls
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="notebooks/several_solids.html">
     Assemblies of several solids
   </a>
@@ -1274,6 +1281,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="notebooks/offsets_and_draft.html">
+    Offsets, joints and drafted curved walls
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="notebooks/several_solids.html">
     Assemblies of several solids
   </a>
@@ -1590,7 +1604,8 @@ but it is a sliver, or a curve whose place rounding decides. This page says what
 </table>
 </div>
 <p>The size is the diagonal of the box around both operands. The error of an answer for touching surfaces is at most the gap times the area where
-they touch, so its volume is off by some <span class="math notranslate nohighlight">\(10^{-7}\)</span> of the whole, at the very most <span class="math notranslate nohighlight">\(10^{-6}\)</span>. An exact answer is right to rounding.</p>
+they touch, so its volume is off by some <span class="math notranslate nohighlight">\(10^{-7}\)</span> of the whole, at the very most <span class="math notranslate nohighlight">\(10^{-6}\)</span>. An exact answer is right to rounding.
+Which of the two is given there can depend on the order of the operands: <code class="docutils literal notranslate"><span class="pre">a</span> <span class="pre">&amp;</span> <span class="pre">b</span></code> and <code class="docutils literal notranslate"><span class="pre">b</span> <span class="pre">&amp;</span> <span class="pre">a</span></code> then differ, by no more than this error.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="k">def</span><span class="w"> </span><span class="nf">ring</span><span class="p">(</span><span class="n">gap</span><span class="p">):</span>

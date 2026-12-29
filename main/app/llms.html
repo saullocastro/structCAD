@@ -26,7 +26,7 @@
 <p class=item>Do not invent methods. If an operation is not on this page, look it up in llms-full.txt.</p>
 <p class=item>Errors name the face, edge or value concerned. Read them; do not retry with another tolerance.</p>
 <h2>A first part</h2>
-<pre>import structcad as sc
+<pre tabindex=0>import structcad as sc
 
 m = sc.Model(L=100.0, W=60.0, t=8.0, r=10.0)
 plate = m.box(m[&quot;L&quot;], m[&quot;W&quot;], m[&quot;t&quot;])
@@ -40,7 +40,7 @@ part.show(units=&quot;mm&quot;, ranges={&quot;r&quot;: (3, 20)})        # ranges
 <p class=item><code>m.cylinder(radius, height, origin=(0, 0, 0), axis=(0, 0, 1))</code>, <code>m.cone(r1, r2, height, origin, axis)</code> or <code>diameters=(d1, d2)</code></p>
 <p class=item><code>m.sphere(radius, center=(0, 0, 0))</code>, <code>m.torus(R, r, center, axis)</code></p>
 <h2>Curves, sheets and solids from them</h2>
-<pre>import structcad as sc
+<pre tabindex=0>import structcad as sc
 
 m = sc.Model(w=40.0, h=60.0, t=6.0, R=80.0)
 w, h, t = m[&quot;w&quot;], m[&quot;h&quot;], m[&quot;t&quot;]
@@ -63,7 +63,7 @@ tube = m.sweep((10, 8), path)                       # outer and inner radius; m.
 # a bent sheet or a thin-walled profile from its middle line
 bent = m.polyline([(0, 0, 0), (w, 0, 0), (w, h, 0)]).fillet_corners(5).thicken(2).extrude((0, 0, 80))
 fairing = m.loft([m.rect(40, 20), m.rect(30, 15, origin=(5, 2.5, 50)), m.rect(10, 5, origin=(15, 7.5, 90))])</pre>
-<p class=item>Other curves: <code>m.polyline(points, closed=True)</code>, <code>m.circle(radius, center, normal)</code>, <code>m.arc(radius, start, end, center)</code>, <code>m.ellipse(a, b, center)</code>, <code>m.spline(points)</code>, <code>m.bspline(control, degree)</code>, <code>m.helix(radius, pitch=..., turns=...)</code>.</p>
+<p class=item>Other curves: <code>m.polyline(points, closed=True)</code>, <code>m.circle(radius, center, normal)</code>, <code>m.arc3(start, middle, end)</code> through three points, <code>m.arc(radius, start, end, center)</code> between two angles (not points), <code>m.ellipse(a, b, center)</code>, <code>m.spline(points)</code>, <code>m.bspline(control, degree)</code>, <code>m.helix(radius, pitch=..., turns=...)</code>.</p>
 <p class=item><code>m.loft</code> and <code>m.sweep</code> of closed wires or sheets give solids. For the skin only: <code>m.loft(wires, solid=False)</code>, or <code>part.sheet(lambda f: ...)</code> for some faces of a solid. <code>ruled=True</code> joins the sections by straight lines.</p>
 <p class=item><code>m.rect(a, b, origin, normal)</code> and <code>m.disk(radius, center, normal)</code> are plane sheets. Holes in a sheet: <code>m.face(outer, *holes)</code>, or subtract sheets.</p>
 <p class=item><code>+</code> of sheets in one plane keeps the edges between them, and an extrusion then gives several solids. <code>(a + b).unify()</code> makes one face.</p>
@@ -71,7 +71,7 @@ fairing = m.loft([m.rect(40, 20), m.rect(30, 15, origin=(5, 2.5, 50)), m.rect(10
 <p class=item>A spline has a continuous curvature all along, a closed one too. For a sharp corner, as at a trailing edge, begin and end the spline there: <code>m.wire(m.spline([p0, ..., p0]))</code>.</p>
 <p class=item><code>thicken(t, side)</code> of a wire: <code>side</code> is "mid", "left" or "right" of its direction, "inside" or "outside" of a closed wire.</p>
 <h2>Changing solids</h2>
-<pre>import structcad as sc
+<pre tabindex=0>import structcad as sc
 
 m = sc.Model(L=80.0, B=50.0, H=30.0, t=2.5, r=4.0)
 L, B, H, t, r = (m[k] for k in (&quot;L&quot;, &quot;B&quot;, &quot;H&quot;, &quot;t&quot;, &quot;r&quot;))
@@ -101,7 +101,7 @@ moved = part.translate(0, 0, 10).rotate(sc.rad(90), axis=(1, 0, 0))</pre>
 <p class=item><code>part.faces_with("hole")</code> gives the faces with a tag; <code>part = part.tag("load", lambda f: f.normal[2] &gt; 0.9)</code> gives a tag to the faces that a rule selects.</p>
 <p class=item>In a rule, compare with a parameter by <code>m["t"].value</code>; it follows <code>rebuild</code>.</p>
 <h2>Measures, derivatives and other values of the parameters</h2>
-<pre>import structcad as sc
+<pre tabindex=0>import structcad as sc
 
 m = sc.Model(r=5.0, d=40.0)
 a = m.sphere(m[&quot;r&quot;])
@@ -116,7 +116,7 @@ bigger = part.rebuild(r=8.0)                        # the same recipe with anoth
 assert not bigger.check()                           # an empty list: the solid is sound
 lo, hi = part.bbox</pre>
 <h2>Meshes</h2>
-<pre>import numpy as np
+<pre tabindex=0>import numpy as np
 import structcad as sc
 
 m = sc.Model(r=5.0)
@@ -133,7 +133,7 @@ mesh.show(field=X[:, 2], name=&quot;height&quot;)             # also displacemen
 <p class=item><code>mesh.export("part.inp")</code> for Abaqus, <code>.bdf</code> for Nastran, <code>.vtk</code>, <code>.msh</code>. Every tag is a node set in <code>.inp</code>, and an element set too if it is on faces of a sheet or on a whole solid; <code>mesh.export("p.bdf", pid={"skin": 1, "web": 2})</code>.</p>
 <p class=item>If <code>element="hex"</code> is refused: <code>from structcad.mesh import swept_parts</code> and mesh <code>swept_parts(part)</code>.</p>
 <h2>Assemblies and files</h2>
-<pre>import structcad as sc
+<pre tabindex=0>import structcad as sc
 
 m = sc.Model()
 plate = m.box(60, 40, 5) - m.cylinder(4, 5, origin=(15, 20, 0))

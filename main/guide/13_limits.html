@@ -577,6 +577,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../notebooks/offsets_and_draft.html">
+    Offsets, joints and drafted curved walls
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../notebooks/several_solids.html">
     Assemblies of several solids
   </a>
@@ -1274,6 +1281,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../notebooks/offsets_and_draft.html">
+    Offsets, joints and drafted curved walls
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../notebooks/several_solids.html">
     Assemblies of several solids
   </a>
@@ -1587,7 +1601,7 @@ concerned. The pages in the right column explain the limits; <a class="reference
 </thead>
 <tbody>
 <tr class="row-even"><td><p>Rebuild</p></td>
-<td><p>a shape made with coordinates measured on another one (<code class="docutils literal notranslate"><span class="pre">vertex.expr</span></code>) can be meshed and differentiated, but not rebuilt</p></td>
+<td><p>a shape made with coordinates that were computed on another one, as <code class="docutils literal notranslate"><span class="pre">vertex.expr</span></code> where a cut made the vertex, can be meshed and differentiated, but not rebuilt. The corners of a box and other points with coordinates of their own do not count</p></td>
 <td><p><a class="reference internal" href="02_parameters.html"><span class="doc">Parameters and expressions</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p>Counts</p></td>
@@ -1599,11 +1613,11 @@ concerned. The pages in the right column explain the limits; <a class="reference
 <td><p><a class="reference internal" href="05_booleans.html"><span class="doc">Booleans</span></a>, <a class="reference internal" href="../nearly_touching.html"><span class="doc">Booleans of parts that nearly touch</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p>Fillets, chamfers</p></td>
-<td><p>some corners of more than three edges, a radius with no room, features beside the edge that cannot be continued through the blend</p></td>
+<td><p>some corners of more than three edges (between planes at any radius, with curved edges only at large ones), a radius with no room, features beside the edge that cannot be continued through the blend</p></td>
 <td><p><a class="reference internal" href="../blends.html"><span class="doc">Fillets and chamfers</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p>Offsets, shells</p></td>
-<td><p>round joints at faces curved more than the distance, spline faces and mixed directions where faces vanish. <code class="docutils literal notranslate"><span class="pre">shell</span></code> has sharp joints only</p></td>
+<td><p>where faces vanish: some round joints at edges and faces that bend as sharply as the distance, some spline faces, and mixed directions. <code class="docutils literal notranslate"><span class="pre">shell</span></code> has sharp joints only</p></td>
 <td><p><a class="reference internal" href="../offset.html"><span class="doc">Offsets, shells and thick sheets</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p>Draft</p></td>
@@ -1615,15 +1629,15 @@ concerned. The pages in the right column explain the limits; <a class="reference
 <td><p><a class="reference internal" href="../sweeps_lofts_features.html"><span class="doc">Sweeps, lofts and features</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p>Threads</p></td>
-<td><p><a class="reference internal" href="../api/shape.html#structcad.api.Shape.thread" title="structcad.api.Shape.thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Shape.thread()</span></code></a> marks them or cuts them; a cut thread of many turns takes long (200 turns: most of a minute)</p></td>
+<td><p><a class="reference internal" href="../api/shape.html#structcad.api.Shape.thread" title="structcad.api.Shape.thread"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Shape.thread()</span></code></a> marks them or cuts them; a cut thread of many turns takes long</p></td>
 <td><p><a class="reference internal" href="../sheet_metal_and_details.html"><span class="doc">Sheet metal, threads and standard details</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p>Sheet metal</p></td>
-<td><p>flanges at straight edges only; <code class="docutils literal notranslate"><span class="pre">unfold</span></code> refuses rings, sharp folds, varying thickness and blanks that overlap</p></td>
+<td><p>flanges at straight edges only; <code class="docutils literal notranslate"><span class="pre">unfold</span></code> refuses tubes, bends that close a ring, sharp folds, varying thickness and blanks that overlap</p></td>
 <td><p><a class="reference internal" href="../sheet_metal_and_details.html"><span class="doc">Sheet metal, threads and standard details</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p>Filling</p></td>
-<td><p>corners that turn inwards, more than 16 corners</p></td>
+<td><p>corners that turn inwards, more than 128 corners (8 with <code class="docutils literal notranslate"><span class="pre">continuity=2</span></code>)</p></td>
 <td><p><a class="reference internal" href="../curves_fill.html"><span class="doc">Curves from points, planar wires and filling</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p>Scaling</p></td>
@@ -1658,11 +1672,11 @@ concerned. The pages in the right column explain the limits; <a class="reference
 <td><p><a class="reference internal" href="../export.html"><span class="doc">Exchange with other programs</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p>Annotations</p></td>
-<td><p>none on edges, no composite tolerances, no graphic annotations</p></td>
+<td><p>none on edges, no composite tolerances, no datum targets, no graphic annotations</p></td>
 <td><p><a class="reference internal" href="../step_annotations.html"><span class="doc">Annotations in STEP files</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p>Drawings</p></td>
-<td><p>no stepped sections, no automatic dimensioning of a whole part, no thin lines along a thread seen from the side</p></td>
+<td><p>no stepped or aligned sections, no automatic dimensioning of a whole part, no thin lines along a thread seen from the side</p></td>
 <td><p><a class="reference internal" href="../making_drawings.html"><span class="doc">Making drawings</span></a></p></td>
 </tr>
 </tbody>
@@ -1685,7 +1699,7 @@ concerned. The pages in the right column explain the limits; <a class="reference
 </thead>
 <tbody>
 <tr class="row-even"><td><p>Hexahedra</p></td>
-<td><p>only in solids that can be swept, or are divided into such parts; there is no mesher for hexahedra in any solid. A closed tube of spline faces is refused, as its two ends have two faces each</p></td>
+<td><p>only in solids that can be swept, or are divided into such parts; there is no mesher for hexahedra in any solid. A tube with a U-bend is refused, and so is a solid with a sheet across the direction of the sweep</p></td>
 <td><p><a class="reference internal" href="08_special_meshes.html"><span class="doc">Meshes for particular tasks</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p>Pyramids</p></td>
@@ -1709,11 +1723,11 @@ concerned. The pages in the right column explain the limits; <a class="reference
 <td><p><a class="reference internal" href="09_gradients.html"><span class="doc">Gradients</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p>Shell models</p></td>
-<td><p>no mixed models of solids and shells; walls that are not thin are left out with a warning</p></td>
+<td><p>no mixed models of solids and shells; walls that are not thin are left out with a warning. Steep slanted steps are joined only by offsets (<code class="docutils literal notranslate"><span class="pre">joints=&quot;offset&quot;</span></code>); about 1 % of random panels is refused</p></td>
 <td><p><a class="reference internal" href="../structural.html"><span class="doc">Sections, mid-surfaces and stiffened structures</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p>Stiffened panels</p></td>
-<td><p>ready-made panels are flat; ribs, spars and stringers of a wing are sheets, without cut-outs</p></td>
+<td><p>ready-made panels are flat; ribs, spars and stringers of a wing are sheets, ribs with round holes but without cut-outs for the stringers</p></td>
 <td><p><a class="reference internal" href="../structural.html"><span class="doc">Sections, mid-surfaces and stiffened structures</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p>Assemblies</p></td>
