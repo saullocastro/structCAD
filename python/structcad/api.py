@@ -1466,7 +1466,8 @@ class Shape:
 
         Notes
         -----
-        The algorithm and the tolerance are those of :meth:`fuse`.
+        The algorithm and the tolerance are those of :meth:`fuse`. Where the common part is about as thin as this tolerance, the volume can depend on the order of the two shapes, as slivers are left out in one order and not in the other:
+        both answers lie within the bound given there, the gap times the area of the smaller operand.
 
         Examples
         --------
@@ -3188,7 +3189,7 @@ class Shape:
         thickness : float or Expr, optional
             Thickness of a sheet without one. Only needed if `neutral` is not 0.5. That of a solid is measured.
         face : callable, str or list of Face, optional
-            Plane face that stays where it is. Default: the largest one. At a solid it also says which of the two sides is unfolded; they differ at corners that are cut obliquely.
+            Plane face that stays where it is. Default: the largest one that is a skin of the sheet, see Notes. At a solid it also says which of the two sides is unfolded; they differ at corners that are cut obliquely.
 
         Returns
         -------
@@ -3200,6 +3201,7 @@ class Shape:
         ------
         ValueError
             If a face is neither plane nor cylindrical, the bends close a ring, the thickness is not constant in the middle of a face, parts would overlap in the blank, or parts are not reached over smooth bends.
+            Also if no plane face is a skin of the sheet, as at a tube or a rod.
 
         See Also
         --------
@@ -3208,6 +3210,10 @@ class Shape:
         Notes
         -----
         Every plane face is moved as it is, and a bend by the angle :math:`\theta` with the inner radius :math:`R` becomes a strip of the width :math:`\theta\,(R + k t)` with the factor :math:`k` = `neutral`.
+        The thickness of a solid is that behind `face`. A solid can be read in two ways: a short tube is also a plate with the outline of a ring. Without `face` the thinner reading counts: if the walls thinner than the thickness behind
+        the largest plane face have together more area than that plate would have, the largest plane face among them is taken, and without one the part is refused. A washer is thus a plate, and a tube longer than its wall is thick is refused.
+        A given `face` is followed, with a warning in such a case; plates with bars narrower than their thickness, as gratings, need it.
+
         The part may come from any operation or file. Straight edges and arcs stay exact; the edge of a hole in a bend becomes a spline (``info["error"]`` is its largest distance).
         With :math:`k = 1/2` and cuts perpendicular to the sheet, area times thickness is the volume of the part. If it is not, a warning says that bosses, pockets, countersinks or chamfers are left out. DIN 6935 gives factors for steel that depend on :math:`R/t`.
 

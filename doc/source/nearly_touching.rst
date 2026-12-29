@@ -24,6 +24,7 @@ Three answers
 
 The size is the diagonal of the box around both operands. The error of an answer for touching surfaces is at most the gap times the area where
 they touch, so its volume is off by some :math:`10^{-7}` of the whole, at the very most :math:`10^{-6}`. An exact answer is right to rounding.
+Which of the two is given there can depend on the order of the operands: ``a & b`` and ``b & a`` then differ, by no more than this error.
 
 .. code-block:: python
 

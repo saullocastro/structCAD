@@ -434,6 +434,11 @@ class ShellModel:
         ShellMesh
             The mesh; walls that meet have equal nodes.
 
+        Raises
+        ------
+        ValueError
+            If `element` is another one: there are no mixed models of shells and solids.
+
         See Also
         --------
         structcad.api.Shape.mesh
@@ -447,6 +452,8 @@ class ShellModel:
         >>> print(mesh.cells["quad4"].shape, mesh.thickness["quad4"].shape)
         (12, 4) (12, 4)
         """
+        if element not in ("quad", "tri"):
+            raise ValueError(f"ShellModel.mesh: element must be 'quad' or 'tri', not {element!r}: there are no mixed models of shells and solids")
         self.shape._equal = self._borders()
         return ShellMesh(self, self.shape.mesh(size, element=element, **kw))
 

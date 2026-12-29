@@ -2403,7 +2403,7 @@ Parameters:
   thickness : float or Expr, optional
       Thickness of a sheet without one. Only needed if `neutral` is not 0.5. That of a solid is measured.
   face : callable, str or list of Face, optional
-      Plane face that stays where it is. Default: the largest one. At a solid it also says which of the two sides is unfolded; they differ at corners that are cut obliquely.
+      Plane face that stays where it is. Default: the largest one that is a skin of the sheet, see Notes. At a solid it also says which of the two sides is unfolded; they differ at corners that are cut obliquely.
 Returns:
   Shape
       Plane sheet, divided along the bend lines, which have the tag ``"bend"``; ``unify()`` of it gives the outline alone. ``info["bends"]`` has a dictionary for each bend: `angle` in radians
@@ -2411,6 +2411,7 @@ Returns:
 Raises:
   ValueError
       If a face is neither plane nor cylindrical, the bends close a ring, the thickness is not constant in the middle of a face, parts would overlap in the blank, or parts are not reached over smooth bends.
+      Also if no plane face is a skin of the sheet, as at a tube or a rod.
 Examples:
   >>> import structcad as sc
   >>> m = sc.Model(k=0.42)
