@@ -194,6 +194,25 @@
     for (auto &c : Q) { if (!ok) break; const V3 d1 = M.x[c[2]] - M.x[c[0]], d2 = M.x[c[3]] - M.x[c[1]], n = unit(cross(d1, d2)); for (int k = 0; k < 4; k++) { const V3 a = M.x[c[(k + 1) % 4]] - M.x[c[k]], b = M.x[c[(k + 3) % 4]] - M.x[c[k]]; ok = ok && dot(cross(a, b), n) > least * norm(a) * norm(b); } const V2 z = centre(f, c); const double h = std::sqrt(0.5 * norm(cross(d1, d2))); ok = ok && h < 1.45 * std::min({hf, S.type == ST::Plane ? hf : hcurv(f, z), hthin(f, S.eval<double>(z.u, z.v))}); }
     if (!ok) { for (size_t i = n0; i < M.x.size(); i++) U.erase((int)i); M.x.resize(n0); M.own.resize(n0); Q.clear(); } return ok; }
 
+  // ------------------------------------------------------------ equal faces
+  // A plane face whose nodes on the borders are those of an earlier face after a rigid motion gets the mesh of that face. This is decided from the nodes, not from the recipe, so whatever a
+  // neighbour changed on one of two copies is seen. node: the nodes along the loops; at: their places in a frame of the first node, the one farthest from it and the normal; way: which are the same.
+  struct Shape { std::vector<int> node, way; std::vector<V2> at; V3 x, e1, e2; double size = 0, h = 0; };
+  bool outline(int f, Shape &s) {
+    const auto &S = m.ev().surf(m.F[f].surf); if (S.type != ST::Plane || !squares(f) || o.field || (thin && thin->count(f)) || front.count(f) || loose.count(f) || odd.count(f) || (contacts && !contacts->empty()) || !opposed.empty()) return false;
+    std::map<int, int> seen; for (auto &l : loops(f)) { for (int n : l) { s.node.push_back(n); s.way.push_back(seen.insert({n, (int)seen.size()}).first->second); } s.way.push_back(-1); } if (s.node.size() < 3) return false;
+    s.x = M.x[s.node[0]]; s.h = hface(f); V3 far; for (int n : s.node) if (const V3 d = M.x[n] - s.x; norm(d) > s.size * (1 + 1e-6)) s.size = norm(d), far = d; const V2 c = nuv[f].at(s.node[0]); const V3 z = S.normal(c.u, c.v); if (!(s.size > 0)) return false;
+    s.e1 = unit(far - z * dot(z, far)); s.e2 = cross(z, s.e1); for (int n : s.node) { const V3 d = M.x[n] - s.x; s.at.push_back({dot(d, s.e1), dot(d, s.e2)}); } return true; }
+  static bool equal(const Shape &a, const Shape &b) { if (a.h != b.h || a.way != b.way || std::fabs(a.size - b.size) > 1e-10 * a.size) return false; for (size_t i = 0; i < a.at.size(); i++) if (std::fabs(a.at[i].u - b.at[i].u) + std::fabs(a.at[i].v - b.at[i].v) > 1e-10 * a.size) return false; return true; }
+  std::map<int, Shape> outlines; std::map<int, int> twin_of;      // by face; the earlier face that is equal
+  void find_equal(const std::vector<int> &fs) {
+    std::map<std::vector<int>, std::vector<int>> by; for (int f : fs) { if (mapped.count(f)) continue; Shape s; if (!outline(f, s)) continue; auto &q = by[s.way]; size_t k = 0; const size_t most = std::min<size_t>(q.size(), 50); while (k < most && !equal(outlines.at(q[k]), s)) k++; if (k < most) twin_of[f] = q[k]; else q.push_back(f); outlines[f] = std::move(s); } }
+  void copy_face(int f, int g) {      // the mesh of g for f
+    const Shape &a = outlines.at(g), &b = outlines.at(f); const auto &S = m.ev().surf(m.F[f].surf); auto &U = nuv[f]; std::map<int, int> to; for (size_t i = 0; i < a.node.size(); i++) to[a.node[i]] = b.node[i];
+    std::set<int> inner; for (auto &c : M.quad[g]) for (int n : c) if (!to.count(n)) inner.insert(n); for (auto &c : M.tri[g]) for (int n : c) if (!to.count(n)) inner.insert(n);
+    for (int n : inner) { const V3 d = M.x[n] - a.x; const V2 c = project(S, b.x + b.e1 * dot(d, a.e1) + b.e2 * dot(d, a.e2)); const int k = add(S.eval<double>(c.u, c.v), {2, f, c.u, c.v}); U[k] = c; to[n] = k; }
+    for (T4 c : M.quad[g]) { for (int &n : c) n = to.at(n); M.quad[f].push_back(c); } for (T3 c : M.tri[g]) { for (int &n : c) n = to.at(n); M.tri[f].push_back(c); } }
+
   // ------------------------------------------------------------ rows of elements along edges
   // A rowed edge gets a strip: columns of nodes at right angles to the edge, at the given heights. At a corner below 135 degrees a column lies on the next edge, whose division starts with the heights;
   // two strips share the block between them, the later one owns it. At a smooth joint they share a column, at a re-entrant corner a block fills the space between the columns.
