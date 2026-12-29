@@ -62,7 +62,8 @@ What is refused
 ---------------
 
 A deformation that turns material inside out has no shape. The place is in the message. Two cases are not refused but reported as a warning: a tolerance that
-is not reached, and parts that seem to pass through each other. The second test uses triangles and can miss a small overlap.
+is not reached, and parts that pass through each other. The second test starts with triangles and can miss a small overlap; what it reports was found on the exact faces, or with
+finer triangles where one face crosses itself.
 
 The displacements are true positions in space, not only the linear part of a rotation. A linear analysis that turns a part by 30 degrees makes it
 longer, and so does the deformed shape.

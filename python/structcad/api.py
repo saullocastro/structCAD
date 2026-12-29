@@ -4766,7 +4766,7 @@ class Shape:
         Warns
         -----
         UserWarning
-            If the tolerance of the field is not reached, if the shape reaches beyond the mesh, or if parts seem to pass through each other.
+            If the tolerance of the field is not reached, if the shape reaches beyond the mesh, or if parts pass through each other.
 
         See Also
         --------
@@ -4803,7 +4803,7 @@ class Shape:
         :meth:`structcad.mesh.FEMesh.morph` of a mesh of the deformed shape is a linear prediction.
 
         *Folding.* The deformation is refused where the determinant of its gradient is not positive, where an element is turned inside out,
-        or where a face is folded. Parts that pass through each other are found with triangles and only reported.
+        or where a face is folded. Parts that pass through each other are only reported.
 
         References
         ----------
@@ -7775,6 +7775,11 @@ class Model:
             If the sections do not correspond (numbers of holes, open and closed, a point between others), coincide, or have no
             common slope at a corner.
 
+        Warns
+        -----
+        UserWarning
+            If the faces of the loft run through each other, with the place.
+
         See Also
         --------
         Model.sweep, Shape.until
@@ -8325,7 +8330,17 @@ class Model:
     def _extrude_(self, s, d): return self._m.extrude(s._b, d)
     def _revolve_(self, s, o, a, ang, full): return self._m.revolve(s._b, o, a, ang, full)
     def _loft_(self, s, ruled, solid, closed=False, ends=()):
-        return self._m.loft([q._b for q in s], ruled, solid, closed, [tuple(x._b if isinstance(x, Shape) else x for x in e) for e in ends])
+        b = self._m.loft([q._b for q in s], ruled, solid, closed, [tuple(x._b if isinstance(x, Shape) else x for x in e) for e in ends])
+        if getattr(self, "_src", None) is None:                         # not again in every rebuild
+            from .deformed import crossing_place
+            try:
+                x = crossing_place(self._m, b)
+            except RuntimeError:                                        # a section that crosses itself has no triangles
+                x = None
+            if x is not None:
+                _warn(f"loft: the lofted body crosses itself at {_place(x)}: neighbouring sections are turned too far against each other, or differ too much. "
+                      "Start them at corresponding points, or put more sections between them")
+        return b
 
     def _bar_(self, radii, p, **o):
         x, t = self._m.wire_ends(p._b)[0][0]

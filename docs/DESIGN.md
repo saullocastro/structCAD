@@ -422,6 +422,10 @@ and weights by one polynomial (1, 1 + s / 2, 1 in Bernstein form): the same curv
 Angles of circle points are measured from their stored value (`angle_on`), not by a bare atan2: a half circle lies on its cut, where building
 and evaluating could take different branches and give wrong derivatives.
 
+A loft whose sections differ and are turned against each other can cross itself. `crossing_place` (`deformed.py`, also for deformed shapes) looks with triangles first: they missed none of 180 crossings
+known from the sections v = const, which are plane between parallel planes. But they also cross at narrow waists and in thin walls that are sound, so only the exact faces decide (`defects`). It is a warning, as the
+shape can still be wanted, and it is not repeated in `rebuild`.
+
 ## Features
 `wedge()` is a polyhedron. `extrude_to()` builds sides, end edges (intersections of sides and surface) and the end face directly.
 `until()`, `hole()`, `rib()` and `groove()` are recipes of existing operations; numbers that only make a tool long enough come from bounding boxes and do not
