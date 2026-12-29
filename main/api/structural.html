@@ -2206,13 +2206,16 @@ where two points of the edges are equally near.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="structcad.structural.mesh_sets">
-<span class="sig-prename descclassname"><span class="pre">structcad.structural.</span></span><span class="sig-name descname"><span class="pre">mesh_sets</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mesh</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.structural.mesh_sets" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">structcad.structural.</span></span><span class="sig-name descname"><span class="pre">mesh_sets</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mesh</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sets</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'given'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.structural.mesh_sets" title="Link to this definition">#</a></dt>
 <dd><p>Sets of nodes and elements from the tags of faces and edges, and one for every solid.</p>
 <p>See <a class="reference internal" href="../structural.html"><span class="doc">Sections, mid-surfaces and stiffened structures</span></a>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
 <dt><strong>mesh</strong><span class="classifier">FEMesh</span></dt><dd><p>Mesh.</p>
+</dd>
+<dt><strong>sets</strong><span class="classifier">{“given”, “all”}, optional</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">&quot;given&quot;</span></code>, the default: tags that were given by the user or by an imported file, and the names of the sides of a box. <code class="docutils literal notranslate"><span class="pre">&quot;all&quot;</span></code>: also the names <code class="docutils literal notranslate"><span class="pre">&quot;side&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;start&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;end&quot;</span></code> where an extrusion,
+a revolution, a sweep or a loft gave them to its faces. Such a set can go through many parts.</p>
 </dd>
 </dl>
 </dd>
@@ -2239,7 +2242,9 @@ edges stands for the faces, and the edges get the name with <code class="docutil
 <span class="gp">&gt;&gt;&gt; </span><span class="n">mesh</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">mesh</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">element</span><span class="o">=</span><span class="s2">"hex"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">mesh_sets</span><span class="p">(</span><span class="n">mesh</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">s</span><span class="p">)[:</span><span class="mi">2</span><span class="p">],</span> <span class="n">s</span><span class="p">[</span><span class="s2">"zmax"</span><span class="p">][</span><span class="s2">"dim"</span><span class="p">],</span> <span class="nb">len</span><span class="p">(</span><span class="n">s</span><span class="p">[</span><span class="s2">"zmax"</span><span class="p">][</span><span class="s2">"nodes"</span><span class="p">])</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">mesh</span><span class="o">.</span><span class="n">nodes_of</span><span class="p">(</span><span class="s2">"zmax"</span><span class="p">)))</span>
-<span class="go">['end', 'part:0'] 2 True</span>
+<span class="go">['part:0', 'xmax'] 2 True</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">sorted</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">mesh_sets</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span> <span class="n">sets</span><span class="o">=</span><span class="s2">"all"</span><span class="p">))</span> <span class="o">-</span> <span class="nb">set</span><span class="p">(</span><span class="n">s</span><span class="p">))</span>
+<span class="go">['end', 'side', 'start']</span>
 </pre></div>
 </div>
 </dd></dl>

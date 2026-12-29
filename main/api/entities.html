@@ -1779,6 +1779,49 @@ solids of a shape, out of the first one. For a sheet, the direction of <span cla
 </dl>
 </dd>
 </dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.api.Face.point" title="structcad.api.Face.point"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Face.point</span></code></a></dt><dd><p>A point on the face.</p>
+</dd>
+<dt><a class="reference internal" href="#structcad.api.Face.measure" title="structcad.api.Face.measure"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Face.measure</span></code></a></dt><dd><p>The centroid with its derivatives.</p>
+</dd>
+</dl>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.api.Face.measure">
+<span class="sig-prename descclassname"><span class="pre">Face.</span></span><span class="sig-name descname"><span class="pre">measure</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Face.measure" title="Link to this definition">#</a></dt>
+<dd><p>Measure, centroid and second moments of this face or edge, with their derivatives.</p>
+<p>See <a class="reference internal" href="../guide/10_mass_properties.html"><span class="doc">Integration of mass properties</span></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>dict</dt><dd><p>As <a class="reference internal" href="shape.html#structcad.api.Shape.measure" title="structcad.api.Shape.measure"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Shape.measure()</span></code></a>: <code class="docutils literal notranslate"><span class="pre">measure</span></code> is the area of a face or the length of an edge; with <code class="docutils literal notranslate"><span class="pre">centroid</span></code>, <code class="docutils literal notranslate"><span class="pre">moments</span></code>, and <code class="docutils literal notranslate"><span class="pre">d_measure</span></code>,
+<code class="docutils literal notranslate"><span class="pre">d_centroid</span></code>, <code class="docutils literal notranslate"><span class="pre">d_moments</span></code>, whose last axis stands for the parameters in the order of <a class="reference internal" href="model.html#structcad.api.Model.names" title="structcad.api.Model.names"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Model.names</span></code></a>.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="shape.html#structcad.api.Shape.measure" title="structcad.api.Shape.measure"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.measure</span></code></a></dt><dd><p>Theory, and the same for a whole shape.</p>
+</dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>The derivatives hold for the edge or face as it moves with its ends or its outline.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">r</span><span class="o">=</span><span class="mf">2.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">arc</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">arc</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"r"</span><span class="p">],</span> <span class="mi">0</span><span class="p">,</span> <span class="n">sc</span><span class="o">.</span><span class="n">rad</span><span class="p">(</span><span class="mi">180</span><span class="p">))</span><span class="o">.</span><span class="n">edges</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">q</span> <span class="o">=</span> <span class="n">arc</span><span class="o">.</span><span class="n">measure</span><span class="p">()</span>                                   <span class="c1"># the centroid of a half circle is at 2 r / pi</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">arc</span><span class="o">.</span><span class="n">centroid</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="mi">6</span><span class="p">),</span> <span class="n">q</span><span class="p">[</span><span class="s2">"d_centroid"</span><span class="p">][</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">6</span><span class="p">),</span> <span class="n">q</span><span class="p">[</span><span class="s2">"d_measure"</span><span class="p">]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">6</span><span class="p">))</span>
+<span class="go">1.27324 [0.63662] [3.141593]</span>
+</pre></div>
+</div>
 </dd></dl>
 
 <dl class="py method">
@@ -1980,6 +2023,13 @@ of a rebuild; planes that are given as splines are not recognised.</p>
 </dl>
 </dd>
 </dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.api.Edge.centroid" title="structcad.api.Edge.centroid"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Edge.centroid</span></code></a></dt><dd><p>Centre of the length, which on a curved edge is beside the curve.</p>
+</dd>
+</dl>
+</div>
 </dd></dl>
 
 <dl class="py property">
@@ -2004,6 +2054,71 @@ of a rebuild; planes that are given as splines are not recognised.</p>
 <p class="rubric">Notes</p>
 <p>The integral of <span class="math notranslate nohighlight">\(|dx/df|\)</span> over the edge, by the rules described in <a class="reference internal" href="shape.html#structcad.api.Shape.measure" title="structcad.api.Shape.measure"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Shape.measure()</span></code></a>. An intersection edge is integrated on the exact curve
 and not on an approximation.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="structcad.api.Edge.centroid">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">Edge.</span></span><span class="sig-name descname"><span class="pre">centroid</span></span><a class="headerlink" href="#structcad.api.Edge.centroid" title="Link to this definition">#</a></dt>
+<dd><p>Centroid of the length.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>tuple of float</dt><dd><p><code class="docutils literal notranslate"><span class="pre">(x,</span> <span class="pre">y,</span> <span class="pre">z)</span></code>. On a line it is <a class="reference internal" href="#structcad.api.Edge.midpoint" title="structcad.api.Edge.midpoint"><code class="xref py py-attr docutils literal notranslate"><span class="pre">midpoint</span></code></a>; on a curved edge it is in general not a point of the edge.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.api.Edge.midpoint" title="structcad.api.Edge.midpoint"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Edge.midpoint</span></code></a></dt><dd><p>A point on the edge.</p>
+</dd>
+<dt><a class="reference internal" href="#structcad.api.Edge.measure" title="structcad.api.Edge.measure"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Edge.measure</span></code></a></dt><dd><p>The centroid with its derivatives.</p>
+</dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>The integral <span class="math notranslate nohighlight">\(\frac{1}{L} \int x \, ds\)</span> over the edge, by the rules described in <a class="reference internal" href="shape.html#structcad.api.Shape.measure" title="structcad.api.Shape.measure"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Shape.measure()</span></code></a>.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">tuple</span><span class="p">(</span><span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">line</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span><span class="o">.</span><span class="n">edges</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">centroid</span><span class="p">)</span>
+<span class="go">(2.0, 1.0, 0.0)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.api.Edge.measure">
+<span class="sig-prename descclassname"><span class="pre">Edge.</span></span><span class="sig-name descname"><span class="pre">measure</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Edge.measure" title="Link to this definition">#</a></dt>
+<dd><p>Measure, centroid and second moments of this face or edge, with their derivatives.</p>
+<p>See <a class="reference internal" href="../guide/10_mass_properties.html"><span class="doc">Integration of mass properties</span></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>dict</dt><dd><p>As <a class="reference internal" href="shape.html#structcad.api.Shape.measure" title="structcad.api.Shape.measure"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Shape.measure()</span></code></a>: <code class="docutils literal notranslate"><span class="pre">measure</span></code> is the area of a face or the length of an edge; with <code class="docutils literal notranslate"><span class="pre">centroid</span></code>, <code class="docutils literal notranslate"><span class="pre">moments</span></code>, and <code class="docutils literal notranslate"><span class="pre">d_measure</span></code>,
+<code class="docutils literal notranslate"><span class="pre">d_centroid</span></code>, <code class="docutils literal notranslate"><span class="pre">d_moments</span></code>, whose last axis stands for the parameters in the order of <a class="reference internal" href="model.html#structcad.api.Model.names" title="structcad.api.Model.names"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Model.names</span></code></a>.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="shape.html#structcad.api.Shape.measure" title="structcad.api.Shape.measure"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.measure</span></code></a></dt><dd><p>Theory, and the same for a whole shape.</p>
+</dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>The derivatives hold for the edge or face as it moves with its ends or its outline.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">r</span><span class="o">=</span><span class="mf">2.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">arc</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">arc</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"r"</span><span class="p">],</span> <span class="mi">0</span><span class="p">,</span> <span class="n">sc</span><span class="o">.</span><span class="n">rad</span><span class="p">(</span><span class="mi">180</span><span class="p">))</span><span class="o">.</span><span class="n">edges</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">q</span> <span class="o">=</span> <span class="n">arc</span><span class="o">.</span><span class="n">measure</span><span class="p">()</span>                                   <span class="c1"># the centroid of a half circle is at 2 r / pi</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">arc</span><span class="o">.</span><span class="n">centroid</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="mi">6</span><span class="p">),</span> <span class="n">q</span><span class="p">[</span><span class="s2">"d_centroid"</span><span class="p">][</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">6</span><span class="p">),</span> <span class="n">q</span><span class="p">[</span><span class="s2">"d_measure"</span><span class="p">]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">6</span><span class="p">))</span>
+<span class="go">1.27324 [0.63662] [3.141593]</span>
+</pre></div>
+</div>
 </dd></dl>
 
 <dl class="py property">
@@ -2663,6 +2778,7 @@ where the change happens.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Face.edges"><code class="docutils literal notranslate"><span class="pre">Face.edges</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Face.area"><code class="docutils literal notranslate"><span class="pre">Face.area</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Face.centroid"><code class="docutils literal notranslate"><span class="pre">Face.centroid</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Face.measure"><code class="docutils literal notranslate"><span class="pre">Face.measure()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Face.spline"><code class="docutils literal notranslate"><span class="pre">Face.spline()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Face.tag"><code class="docutils literal notranslate"><span class="pre">Face.tag()</span></code></a></li>
 </ul>
@@ -2675,6 +2791,8 @@ where the change happens.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Edge.vertices"><code class="docutils literal notranslate"><span class="pre">Edge.vertices</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Edge.midpoint"><code class="docutils literal notranslate"><span class="pre">Edge.midpoint</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Edge.length"><code class="docutils literal notranslate"><span class="pre">Edge.length</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Edge.centroid"><code class="docutils literal notranslate"><span class="pre">Edge.centroid</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Edge.measure"><code class="docutils literal notranslate"><span class="pre">Edge.measure()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Edge.curvature"><code class="docutils literal notranslate"><span class="pre">Edge.curvature</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Edge.angle"><code class="docutils literal notranslate"><span class="pre">Edge.angle</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Edge.smooth"><code class="docutils literal notranslate"><span class="pre">Edge.smooth</span></code></a></li>

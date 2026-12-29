@@ -1696,6 +1696,12 @@ parameters in one pass <a class="reference internal" href="#r520850f0d33e-1" id=
 <tr class="row-odd"><td><p><a class="reference internal" href="#structcad.api.Model.values" title="structcad.api.Model.values"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Model.values</span></code></a></p></td>
 <td><p>Current values of the parameters.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#structcad.api.Model.gradient" title="structcad.api.Model.gradient"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Model.gradient</span></code></a></p></td>
+<td><p>Derivatives of expressions with respect to all parameters.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#structcad.api.Model.sensitivity" title="structcad.api.Model.sensitivity"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Model.sensitivity</span></code></a></p></td>
+<td><p>Derivatives of expressions with respect to one parameter, or some of them.</p></td>
+</tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#structcad.api.Model.at" title="structcad.api.Model.at"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Model.at</span></code></a></p></td>
 <td><p>Make an empty model with the same parameters at other values.</p></td>
 </tr>
@@ -1772,6 +1778,118 @@ parameters in one pass <a class="reference internal" href="#r520850f0d33e-1" id=
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="structcad.api.Model.gradient">
+<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">gradient</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.gradient" title="Link to this definition">#</a></dt>
+<dd><p>Derivatives of expressions with respect to all parameters.</p>
+<p>See <a class="reference internal" href="../guide/02_parameters.html"><span class="doc">Parameters and expressions</span></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>x</strong><span class="classifier">Expr, float, or nested list, tuple or array of them</span></dt><dd><p>Expressions of this model, e.g. a mass, a thickness or the coordinates of a point. The derivatives of a plain number are zero.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>numpy.ndarray</dt><dd><p>Shape of <span class="math notranslate nohighlight">\(x\)</span> and one more axis at the end for the parameters, in the order of <a class="reference internal" href="#structcad.api.Model.names" title="structcad.api.Model.names"><code class="xref py py-attr docutils literal notranslate"><span class="pre">names</span></code></a>.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>TypeError</dt><dd><p>If something in <span class="math notranslate nohighlight">\(x\)</span> is neither a number nor an expression.</p>
+</dd>
+<dt>ValueError</dt><dd><p>If an expression belongs to another model, or has no derivative at the current values, such as <code class="docutils literal notranslate"><span class="pre">sqrt(a)</span></code> at <code class="docutils literal notranslate"><span class="pre">a</span> <span class="pre">=</span> <span class="pre">0</span></code>.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.api.Model.sensitivity" title="structcad.api.Model.sensitivity"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sensitivity</span></code></a></dt><dd><p>With respect to one parameter, or some of them.</p>
+</dd>
+<dt><a class="reference internal" href="shape.html#structcad.api.Shape.measure" title="structcad.api.Shape.measure"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.measure</span></code></a></dt><dd><p>Derivatives of volumes, areas, lengths and centroids.</p>
+</dd>
+<dt><a class="reference internal" href="mesh.html#structcad.mesh.FEMesh.jacobian" title="structcad.mesh.FEMesh.jacobian"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.mesh.FEMesh.jacobian</span></code></a></dt><dd><p>Of the nodes of a mesh.</p>
+</dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>The expressions are evaluated with dual numbers for eight parameters at a time, together, so that what they have in common is evaluated once <a class="reference internal" href="#ra13f4fc3b7ab-1" id="id3">[1]</a>. The derivatives are exact to rounding.
+Coordinates that were measured on a shape, as <a class="reference internal" href="entities.html#structcad.api.Vertex.expr" title="structcad.api.Vertex.expr"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Vertex.expr</span></code></a>, are included. Where <code class="docutils literal notranslate"><span class="pre">minimum</span></code>, <code class="docutils literal notranslate"><span class="pre">maximum</span></code> or <code class="docutils literal notranslate"><span class="pre">abs</span></code> have a kink, the derivative is that of one side.</p>
+<p class="rubric">References</p>
+<div role="list" class="citation-list">
+<div class="citation" id="ra13f4fc3b7ab-1" role="doc-biblioentry">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id3">1</a><span class="fn-bracket">]</span></span>
+<p>A. Griewank and A. Walther, <em>Evaluating Derivatives: Principles and Techniques of Algorithmic Differentiation</em>,
+2nd ed., SIAM, 2008. doi:10.1137/1.9780898717761</p>
+</div>
+</div>
+<p class="rubric">Examples</p>
+<p>The mass of a tube, by its radius and its thickness:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">r</span><span class="o">=</span><span class="mf">100.0</span><span class="p">,</span> <span class="n">t</span><span class="o">=</span><span class="mf">2.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">mass</span> <span class="o">=</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">pi</span> <span class="o">*</span> <span class="n">m</span><span class="p">[</span><span class="s2">"r"</span><span class="p">]</span> <span class="o">*</span> <span class="n">m</span><span class="p">[</span><span class="s2">"t"</span><span class="p">]</span> <span class="o">*</span> <span class="mi">1500</span> <span class="o">*</span> <span class="mf">2.7e-6</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">mass</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">gradient</span><span class="p">(</span><span class="n">mass</span><span class="p">)</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">6</span><span class="p">))</span>
+<span class="go">&lt;Expr 5.089380099&gt; [0.050894 2.54469 ]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">gradient</span><span class="p">([</span><span class="n">m</span><span class="p">[</span><span class="s2">"r"</span><span class="p">]</span> <span class="o">/</span> <span class="n">m</span><span class="p">[</span><span class="s2">"t"</span><span class="p">],</span> <span class="n">m</span><span class="p">[</span><span class="s2">"r"</span><span class="p">]</span> <span class="o">*</span> <span class="mi">2</span><span class="p">]))</span>
+<span class="go">[[  0.5 -25. ]</span>
+<span class="go"> [  2.    0. ]]</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.api.Model.sensitivity">
+<span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">sensitivity</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.sensitivity" title="Link to this definition">#</a></dt>
+<dd><p>Derivatives of expressions with respect to one parameter, or some of them.</p>
+<p>See <a class="reference internal" href="../guide/02_parameters.html"><span class="doc">Parameters and expressions</span></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>x</strong><span class="classifier">Expr, float, or nested list, tuple or array of them</span></dt><dd><p>Expressions of this model, as for <a class="reference internal" href="#structcad.api.Model.gradient" title="structcad.api.Model.gradient"><code class="xref py py-meth docutils literal notranslate"><span class="pre">gradient()</span></code></a>.</p>
+</dd>
+<dt><strong>name</strong><span class="classifier">str or list of str</span></dt><dd><p>Name of a parameter, or several.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>float or numpy.ndarray</dt><dd><p>For one name an array with the shape of <span class="math notranslate nohighlight">\(x\)</span>, or a float for a single expression. For a list of names one more axis at the end, in the order of the list.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>KeyError</dt><dd><p>If a name is unknown.</p>
+</dd>
+<dt>TypeError, ValueError</dt><dd><p>As for <a class="reference internal" href="#structcad.api.Model.gradient" title="structcad.api.Model.gradient"><code class="xref py py-meth docutils literal notranslate"><span class="pre">gradient()</span></code></a>.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.api.Model.gradient" title="structcad.api.Model.gradient"><code class="xref py py-obj docutils literal notranslate"><span class="pre">gradient</span></code></a></dt><dd><p>All parameters.</p>
+</dd>
+<dt><a class="reference internal" href="mesh.html#structcad.mesh.FEMesh.sensitivity" title="structcad.mesh.FEMesh.sensitivity"><code class="xref py py-obj docutils literal notranslate"><span class="pre">structcad.mesh.FEMesh.sensitivity</span></code></a></dt><dd><p>The same for the nodes of a mesh.</p>
+</dd>
+</dl>
+</div>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">a</span><span class="o">=</span><span class="mf">3.0</span><span class="p">,</span> <span class="n">b</span><span class="o">=</span><span class="mf">4.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">d</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">hypot</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"a"</span><span class="p">],</span> <span class="n">m</span><span class="p">[</span><span class="s2">"b"</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">round</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">sensitivity</span><span class="p">(</span><span class="n">d</span><span class="p">,</span> <span class="s2">"a"</span><span class="p">),</span> <span class="mi">9</span><span class="p">),</span> <span class="n">m</span><span class="o">.</span><span class="n">sensitivity</span><span class="p">(</span><span class="n">d</span><span class="p">,</span> <span class="p">[</span><span class="s2">"b"</span><span class="p">,</span> <span class="s2">"a"</span><span class="p">])</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">9</span><span class="p">)</span>
+<span class="go">(0.6, array([0.8, 0.6]))</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Model.at">
 <span class="sig-prename descclassname"><span class="pre">Model.</span></span><span class="sig-name descname"><span class="pre">at</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">params</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Model.at" title="Link to this definition">#</a></dt>
 <dd><p>Make an empty model with the same parameters at other values.</p>
@@ -1824,19 +1942,22 @@ parameters in one pass <a class="reference internal" href="#r520850f0d33e-1" id=
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>x</strong><span class="classifier">Expr, Shape, Station, Stations, or a tuple, list or dict of them</span></dt><dd><p>Of the model on which <a class="reference internal" href="#structcad.api.Model.at" title="structcad.api.Model.at"><code class="xref py py-meth docutils literal notranslate"><span class="pre">at()</span></code></a> was called. Numbers, texts and None stay as they are; a rule, such as <code class="docutils literal notranslate"><span class="pre">lambda</span> <span class="pre">e:</span> <span class="pre">...</span></code>, sees the new values of the parameters.</p>
+<dt><strong>x</strong><span class="classifier">Expr, Shape, Station, Stations, Model, or a container or dataclass with them</span></dt><dd><p>Of the model on which <a class="reference internal" href="#structcad.api.Model.at" title="structcad.api.Model.at"><code class="xref py py-meth docutils literal notranslate"><span class="pre">at()</span></code></a> was called. Containers are tuples, named tuples, lists, sets, dicts and arrays of objects, also inside each other. Numbers, texts, None and
+objects that hold nothing of a model stay as they are; a rule, such as <code class="docutils literal notranslate"><span class="pre">lambda</span> <span class="pre">e:</span> <span class="pre">...</span></code>, sees the new values of the parameters. The model itself becomes this one.</p>
 </dd>
 </dl>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><dl class="simple">
-<dt>Expr, Shape, Station, Stations, tuple, list or dict</dt><dd><p>The same for this model, with the values of its parameters.</p>
+<dt>object</dt><dd><p>The same for this model, with the values of its parameters. Containers and dataclasses are new ones of the same class.</p>
 </dd>
 </dl>
 </dd>
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt>ValueError</dt><dd><p>If this model was not made by <a class="reference internal" href="#structcad.api.Model.at" title="structcad.api.Model.at"><code class="xref py py-meth docutils literal notranslate"><span class="pre">at()</span></code></a>, if <span class="math notranslate nohighlight">\(x\)</span> belongs to a third model, or for a shape without a recipe and for single faces, edges and vertices, which cannot be repeated.</p>
+<dt>ValueError</dt><dd><p>If this model was not made by <a class="reference internal" href="#structcad.api.Model.at" title="structcad.api.Model.at"><code class="xref py py-meth docutils literal notranslate"><span class="pre">at()</span></code></a>, if <span class="math notranslate nohighlight">\(x\)</span> belongs to a third model, or for a shape without a recipe and for single faces, edges and vertices, which cannot be repeated.
+Also for other objects that hold something of the old model, such as a mesh or an assembly, for iterators, and for a dataclass that cannot be made again. The message
+says where in <span class="math notranslate nohighlight">\(x\)</span> it is.</p>
 </dd>
 </dl>
 </dd>
@@ -1852,6 +1973,8 @@ parameters in one pass <a class="reference internal" href="#r520850f0d33e-1" id=
 <p class="rubric">Notes</p>
 <p><a class="reference internal" href="shape.html#structcad.api.Shape.rebuild" title="structcad.api.Shape.rebuild"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Shape.rebuild()</span></code></a> is <code class="docutils literal notranslate"><span class="pre">shape.model.at(...).carry(shape)</span></code>. With one model for many shapes and expressions, they can be combined afterwards, and what they have in common is made
 once: a shape that is carried twice, or that is a part of two others, is the same object.</p>
+<p>A dataclass is made again from its fields, with its <code class="docutils literal notranslate"><span class="pre">__post_init__</span></code>, so that numbers which it computes there follow the new values. Numbers that were given stay: a <code class="docutils literal notranslate"><span class="pre">float(m[&quot;a&quot;])</span></code>
+in a field is the old value. A <code class="docutils literal notranslate"><span class="pre">functools.cached_property</span></code> is computed again when it is asked for.</p>
 <p class="rubric">Examples</p>
 <p>A description with a plate and the distance of its holes, for another width:</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
@@ -2315,11 +2438,11 @@ with them; the number of edges is decided from the current values.</p>
 </div>
 <p class="rubric">Notes</p>
 <p>With the unit vectors <span class="math notranslate nohighlight">\(e_1\)</span> along the axis and <span class="math notranslate nohighlight">\(e_2\)</span> = normal x axis, the vertex <span class="math notranslate nohighlight">\(q\)</span> and the focal length
-<span class="math notranslate nohighlight">\(f\)</span>, the points are <span class="math notranslate nohighlight">\(q + t^2 / (4 f)\, e_1 + t\, e_2\)</span> for <span class="math notranslate nohighlight">\(t\)</span> from <span class="math notranslate nohighlight">\(start\)</span> to <span class="math notranslate nohighlight">\(end\)</span>. A parabola is a polynomial of degree 2 in <span class="math notranslate nohighlight">\(t\)</span>, so three control points represent it exactly <a class="reference internal" href="#rdf4d0d34c4aa-1" id="id3">[1]</a>.</p>
+<span class="math notranslate nohighlight">\(f\)</span>, the points are <span class="math notranslate nohighlight">\(q + t^2 / (4 f)\, e_1 + t\, e_2\)</span> for <span class="math notranslate nohighlight">\(t\)</span> from <span class="math notranslate nohighlight">\(start\)</span> to <span class="math notranslate nohighlight">\(end\)</span>. A parabola is a polynomial of degree 2 in <span class="math notranslate nohighlight">\(t\)</span>, so three control points represent it exactly <a class="reference internal" href="#rdf4d0d34c4aa-1" id="id5">[1]</a>.</p>
 <p class="rubric">References</p>
 <div role="list" class="citation-list">
 <div class="citation" id="rdf4d0d34c4aa-1" role="doc-biblioentry">
-<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id3">1</a><span class="fn-bracket">]</span></span>
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id5">1</a><span class="fn-bracket">]</span></span>
 <ol class="upperalpha simple" start="12">
 <li><p>Piegl, W. Tiller, The NURBS Book, 2nd ed., Springer, 1997, chapter 7.</p></li>
 </ol>
@@ -2374,11 +2497,11 @@ with them; the number of edges is decided from the current values.</p>
 <p class="rubric">Notes</p>
 <p>The points are <span class="math notranslate nohighlight">\(c + a \cosh t\, e_1 + b \sinh t\, e_2\)</span> with <span class="math notranslate nohighlight">\(b \sinh t\)</span> from <span class="math notranslate nohighlight">\(start\)</span> to <span class="math notranslate nohighlight">\(end\)</span>. An arc from
 <span class="math notranslate nohighlight">\(t_0\)</span> to <span class="math notranslate nohighlight">\(t_1\)</span> is a rational curve of degree 2 with the weights 1, <span class="math notranslate nohighlight">\(\cosh((t_1 - t_0)/2)\)</span>, 1, because of the
-addition theorem of cosh. It is the same construction as for circles with cos <a class="reference internal" href="#red976c17948b-1" id="id5">[1]</a>.</p>
+addition theorem of cosh. It is the same construction as for circles with cos <a class="reference internal" href="#red976c17948b-1" id="id7">[1]</a>.</p>
 <p class="rubric">References</p>
 <div role="list" class="citation-list">
 <div class="citation" id="red976c17948b-1" role="doc-biblioentry">
-<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id5">1</a><span class="fn-bracket">]</span></span>
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id7">1</a><span class="fn-bracket">]</span></span>
 <ol class="upperalpha simple" start="12">
 <li><p>Piegl, W. Tiller, The NURBS Book, 2nd ed., Springer, 1997, chapter 7.</p></li>
 </ol>
@@ -2438,11 +2561,11 @@ addition theorem of cosh. It is the same construction as for circles with cos <a
 <p class="rubric">Notes</p>
 <p>A helix has no rational representation. Every sixth of a turn is a polynomial of degree 9 through ten points at the Chebyshev
 abscissae of the angle. For a segment that turns by <span class="math notranslate nohighlight">\(h = \pi/3\)</span> at the radius <span class="math notranslate nohighlight">\(r\)</span> the remainder of the interpolation is
-<span class="math notranslate nohighlight">\(r\, h^{10} / (10!\; 2^{19}) = 8 \cdot 10^{-13}\, r\)</span> <a class="reference internal" href="#rbefb5c58dffb-1" id="id7">[1]</a>, a little more with the end points included; it does not depend on the pitch.</p>
+<span class="math notranslate nohighlight">\(r\, h^{10} / (10!\; 2^{19}) = 8 \cdot 10^{-13}\, r\)</span> <a class="reference internal" href="#rbefb5c58dffb-1" id="id9">[1]</a>, a little more with the end points included; it does not depend on the pitch.</p>
 <p class="rubric">References</p>
 <div role="list" class="citation-list">
 <div class="citation" id="rbefb5c58dffb-1" role="doc-biblioentry">
-<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id7">1</a><span class="fn-bracket">]</span></span>
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id9">1</a><span class="fn-bracket">]</span></span>
 <ol class="upperalpha simple" start="16">
 <li><ol class="upperalpha simple" start="10">
 <li><p>Davis, Interpolation and Approximation, Dover, 1975, chapter III.</p></li>
@@ -2501,7 +2624,7 @@ direction make a corner.</p>
 <p class="rubric">Notes</p>
 <p>The curve is a B-spline of degree 3, or less if there are less than four points. The parameters of the points follow the
 chord lengths, and the interior knots are averages of consecutive parameters, as in the global interpolation of Piegl and
-Tiller <a class="reference internal" href="#rd56e1067cb78-1" id="id9">[1]</a>. The control points solve a linear system whose matrix depends on the points as well, and its derivatives are
+Tiller <a class="reference internal" href="#rd56e1067cb78-1" id="id11">[1]</a>. The control points solve a linear system whose matrix depends on the points as well, and its derivatives are
 included. With one given tangent the second derivative vanishes at the other end.</p>
 <p>A closed curve is the periodic cubic spline: its first and second derivatives with respect to the chord length are
 continuous at every point, so the curvature is as well. All points enter one cyclic system. With tangents given at the first point,
@@ -2509,7 +2632,7 @@ the curvature may jump there, and only there. The curve is stored as two edges, 
 <p class="rubric">References</p>
 <div role="list" class="citation-list">
 <div class="citation" id="rd56e1067cb78-1" role="doc-biblioentry">
-<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id9">1</a><span class="fn-bracket">]</span></span>
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id11">1</a><span class="fn-bracket">]</span></span>
 <ol class="upperalpha simple" start="12">
 <li><p>Piegl and W. Tiller, <em>The NURBS Book</em>, 2nd ed., Springer, 1997. doi:10.1007/978-3-642-59223-2</p></li>
 </ol>
@@ -2623,13 +2746,13 @@ until it is met.</p>
 </div>
 <p class="rubric">Notes</p>
 <p>The control points minimise the sum of the squared distances at the parameters of the points, with the end points kept
-<a class="reference internal" href="#rea7d97fb46da-1" id="id11">[1]</a>, section 9.4.1. Parameters and knots are expressions of the points, so the derivatives contain their motion too. The
+<a class="reference internal" href="#rea7d97fb46da-1" id="id13">[1]</a>, section 9.4.1. Parameters and knots are expressions of the points, so the derivatives contain their motion too. The
 number of control points is a discrete choice: <span class="math notranslate nohighlight">\(rebuild\)</span> with <span class="math notranslate nohighlight">\(tol\)</span> can choose another one, which changes the curve
 by about <span class="math notranslate nohighlight">\(tol\)</span>. Give <span class="math notranslate nohighlight">\(n_control\)</span> where the shape must depend smoothly on the parameters.</p>
 <p class="rubric">References</p>
 <div role="list" class="citation-list">
 <div class="citation" id="rea7d97fb46da-1" role="doc-biblioentry">
-<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id11">1</a><span class="fn-bracket">]</span></span>
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id13">1</a><span class="fn-bracket">]</span></span>
 <ol class="upperalpha simple" start="12">
 <li><p>Piegl, W. Tiller, The NURBS Book, 2nd ed., Springer, 1997, chapter 9.</p></li>
 </ol>
@@ -3119,12 +3242,12 @@ clamped, if a number is not finite, or if the grid closes or ends in a single po
 </dl>
 </div>
 <p class="rubric">Notes</p>
-<p>Global interpolation with averaged knots, first along the rows and then across them <a class="reference internal" href="#r496dc3527886-1" id="id13">[1]</a>, section 9.2.5. Parameters and
+<p>Global interpolation with averaged knots, first along the rows and then across them <a class="reference internal" href="#r496dc3527886-1" id="id15">[1]</a>, section 9.2.5. Parameters and
 knots are expressions of the points.</p>
 <p class="rubric">References</p>
 <div role="list" class="citation-list">
 <div class="citation" id="r496dc3527886-1" role="doc-biblioentry">
-<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id13">1</a><span class="fn-bracket">]</span></span>
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id15">1</a><span class="fn-bracket">]</span></span>
 <ol class="upperalpha simple" start="12">
 <li><p>Piegl, W. Tiller, The NURBS Book, 2nd ed., Springer, 1997, chapter 9.</p></li>
 </ol>
@@ -3179,12 +3302,12 @@ knots are expressions of the points.</p>
 </dl>
 </div>
 <p class="rubric">Notes</p>
-<p>The curves along the rows are fitted first, then their control points across the rows <a class="reference internal" href="#rb94cf1305576-1" id="id15">[1]</a>, section 9.4.3. With <span class="math notranslate nohighlight">\(tol\)</span>,
+<p>The curves along the rows are fitted first, then their control points across the rows <a class="reference internal" href="#rb94cf1305576-1" id="id17">[1]</a>, section 9.4.3. With <span class="math notranslate nohighlight">\(tol\)</span>,
 control points are added in the direction that reduces the error more. The remark on <span class="math notranslate nohighlight">\(rebuild\)</span> in <span class="math notranslate nohighlight">\(approximate\)</span> holds.</p>
 <p class="rubric">References</p>
 <div role="list" class="citation-list">
 <div class="citation" id="rb94cf1305576-1" role="doc-biblioentry">
-<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id15">1</a><span class="fn-bracket">]</span></span>
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id17">1</a><span class="fn-bracket">]</span></span>
 <ol class="upperalpha simple" start="12">
 <li><p>Piegl, W. Tiller, The NURBS Book, 2nd ed., Springer, 1997, chapter 9.</p></li>
 </ol>
@@ -3238,12 +3361,12 @@ a point between the second and the third.</p>
 </div>
 <p class="rubric">Notes</p>
 <p>With opposite sides C0(u), C1(u) and D0(v), D1(v) the patch is the sum of the two ruled surfaces between them minus the bilinear
-surface of the corners <a class="reference internal" href="#r8b0b43f5a39b-1" id="id17">[1]</a>, all by the arc length of the sides. The result does not depend on how the curves are
+surface of the corners <a class="reference internal" href="#r8b0b43f5a39b-1" id="id19">[1]</a>, all by the arc length of the sides. The result does not depend on how the curves are
 parametrised. Sides that are polynomials of the arc length (lines) are exact, others are interpolated with degree 9 to 1e-11 of the size.</p>
 <p class="rubric">References</p>
 <div role="list" class="citation-list">
 <div class="citation" id="r8b0b43f5a39b-1" role="doc-biblioentry">
-<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id17">1</a><span class="fn-bracket">]</span></span>
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id19">1</a><span class="fn-bracket">]</span></span>
 <ol class="upperalpha simple" start="7">
 <li><p>Farin, Curves and Surfaces for CAGD, 5th ed., Morgan Kaufmann, 2002, chapter 22.</p></li>
 </ol>
@@ -3291,13 +3414,13 @@ between two crossing curves (length).</p>
 </dl>
 </div>
 <p class="rubric">Notes</p>
-<p>The surface is the sum of a loft through each family minus the surface through the crossing points <a class="reference internal" href="#r5251ec5a8e8b-1" id="id19">[1]</a>. The lofts use splines of
+<p>The surface is the sum of a loft through each family minus the surface through the crossing points <a class="reference internal" href="#r5251ec5a8e8b-1" id="id21">[1]</a>. The lofts use splines of
 degree 3 (less for 2 or 3 curves). For the sum to contain the curves, the crossings have to have the same parameters on all curves of
 a family: each curve is run through by arc length with a smooth map that brings its crossings to even spacing.</p>
 <p class="rubric">References</p>
 <div role="list" class="citation-list">
 <div class="citation" id="r5251ec5a8e8b-1" role="doc-biblioentry">
-<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id19">1</a><span class="fn-bracket">]</span></span>
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id21">1</a><span class="fn-bracket">]</span></span>
 <ol class="upperalpha simple" start="12">
 <li><p>Piegl, W. Tiller, The NURBS Book, 2nd ed., Springer, 1997, section 10.5.</p></li>
 </ol>
@@ -3366,9 +3489,9 @@ not lie above the inside of the patch.</p>
 \[S = F + H_0(r)\,(C - F) + H_1(r)\,(D - F_r) + H_2(r)\,(E - F_{rr}) .\]</div>
 <p><span class="math notranslate nohighlight">\(F\)</span> is a polynomial of degree 8 to 15 of two variables that minimises the bending energy
 <span class="math notranslate nohighlight">\(\int |\nabla^2 F|^2 dA\)</span> (third derivatives for <span class="math notranslate nohighlight">\(continuity\)</span> 2) while it follows the boundary data closely, in the manner of
-thin plate splines <a class="reference internal" href="#r72733a1fa893-1" id="id21">[1]</a>. <span class="math notranslate nohighlight">\(C\)</span> is the boundary, <span class="math notranslate nohighlight">\(D\)</span> the derivative of <span class="math notranslate nohighlight">\(F\)</span> across it turned into the tangent plane of
+thin plate splines <a class="reference internal" href="#r72733a1fa893-1" id="id23">[1]</a>. <span class="math notranslate nohighlight">\(C\)</span> is the boundary, <span class="math notranslate nohighlight">\(D\)</span> the derivative of <span class="math notranslate nohighlight">\(F\)</span> across it turned into the tangent plane of
 the neighbour, <span class="math notranslate nohighlight">\(E\)</span> the second derivative with the neighbour’s normal curvature. The Hermite function <span class="math notranslate nohighlight">\(H_i\)</span> has the i-th
-derivative one and the others zero at the boundary <a class="reference internal" href="#r72733a1fa893-2" id="id22">[2]</a> and vanishes with <span class="math notranslate nohighlight">\(r^3\)</span> at the centre, so the faces join there and
+derivative one and the others zero at the boundary <a class="reference internal" href="#r72733a1fa893-2" id="id24">[2]</a> and vanishes with <span class="math notranslate nohighlight">\(r^3\)</span> at the centre, so the faces join there and
 along their common edges as smoothly as <span class="math notranslate nohighlight">\(F\)</span>.</p>
 <p>The curves along the edges are interpolated with degree 9 to about 1e-11 of the size. The conditions are met along the
 whole boundary, up to that error, if the data at the corners agree. With more than 11 corners (10 with <span class="math notranslate nohighlight">\(continuity\)</span> 1)
@@ -3379,12 +3502,12 @@ therefore expressions of the boundary, with exact derivatives.</p>
 <p class="rubric">References</p>
 <div role="list" class="citation-list">
 <div class="citation" id="r72733a1fa893-1" role="doc-biblioentry">
-<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id21">1</a><span class="fn-bracket">]</span></span>
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id23">1</a><span class="fn-bracket">]</span></span>
 <p>J. Duchon, Splines minimizing rotation-invariant semi-norms in Sobolev spaces, Lecture Notes in Mathematics 571, Springer, 1977,
 pp. 85-100.</p>
 </div>
 <div class="citation" id="r72733a1fa893-2" role="doc-biblioentry">
-<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id22">2</a><span class="fn-bracket">]</span></span>
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id24">2</a><span class="fn-bracket">]</span></span>
 <ol class="upperalpha simple" start="7">
 <li><p>Farin, Curves and Surfaces for CAGD, 5th ed., Morgan Kaufmann, 2002, chapter 22.</p></li>
 </ol>
@@ -3942,7 +4065,7 @@ start without <span class="math notranslate nohighlight">\(twist\)</span>, or th
 three points give a parabola.</p>
 <p>Straight parts and circular arcs with a constant section are extrusions and revolutions. All others are interpolated by
 Bezier pieces of degree 9 through ten sections; a piece is halved until the error between the sections is below 1e-11
-of the length. The minimal frame is integrated by double reflections <a class="reference internal" href="#re34dc1c1f0fa-1" id="id25">[1]</a>; its rotation
+of the length. The minimal frame is integrated by double reflections <a class="reference internal" href="#re34dc1c1f0fa-1" id="id27">[1]</a>; its rotation
 was within 1e-8 rad of the solution of the differential equation in the cases checked.</p>
 <p>At a kink each point of the section follows both parts. In a plane these paths meet and the mitre is their locus: the
 bisecting plane between lines, a curved cut next to an arc or a spline. In space they pass each other;
@@ -3953,7 +4076,7 @@ the parts meet. Rounded corners are exact revolutions.</p>
 <p class="rubric">References</p>
 <div role="list" class="citation-list">
 <div class="citation" id="re34dc1c1f0fa-1" role="doc-biblioentry">
-<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id25">1</a><span class="fn-bracket">]</span></span>
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id27">1</a><span class="fn-bracket">]</span></span>
 <p>W. Wang, B. Juettler, D. Zheng, Y. Liu, Computation of rotation minimizing frames, ACM Transactions on Graphics
 27(1), 1-18, 2008. doi:10.1145/1330511.1330513</p>
 </div>
@@ -4037,7 +4160,7 @@ A full circle has no first point of its own and starts opposite to its neighbour
 <p>Closed splines consist of two edges, so the loft through them has two joints. There its faces have common tangent planes: the second
 edge of every section starts at the same share of the length of its chords as in the first section, which can lie between two points. The
 same holds for lofts between closed splines and circles or ellipses.</p>
-<p>Across the sections the surface is a cubic spline <a class="reference internal" href="#r280690a99874-1" id="id27">[1]</a>, C2 at the sections. Its parameters follow the mean distance of
+<p>Across the sections the surface is a cubic spline <a class="reference internal" href="#r280690a99874-1" id="id29">[1]</a>, C2 at the sections. Its parameters follow the mean distance of
 corresponding points and are part of the derivatives. The end slopes are free, given, or periodic for a closed loft.
 Tangency to a face means that the slope lies in its tangent plane, perpendicular to the edge; at a corner of two faces it
 lies in both. In between it is interpolated to 1e-10 of its length along curved edges, exactly for straight edges
@@ -4045,7 +4168,7 @@ of planes.</p>
 <p class="rubric">References</p>
 <div role="list" class="citation-list">
 <div class="citation" id="r280690a99874-1" role="doc-biblioentry">
-<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id27">1</a><span class="fn-bracket">]</span></span>
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id29">1</a><span class="fn-bracket">]</span></span>
 <ol class="upperalpha simple" start="12">
 <li><p>Piegl, W. Tiller, The NURBS Book, 2nd ed., Springer, 1997, Sections 9.2 and 10.3.</p></li>
 </ol>
@@ -4824,11 +4947,11 @@ dimensions, their standard deviations and the doubts about it. <code class="docu
 </div>
 <p class="rubric">Notes</p>
 <p><em>Regions.</em> Facets are plane groups of triangles. From a facet and its neighbours over the longest common sides, a plane, cylinder, cone, sphere and torus are
-estimated from the points and the normals; for the torus the normals are lines that meet the axis, which is a linear problem <a class="reference internal" href="#r8b832f06d15f-1" id="id29">[1]</a>. The surface is then fitted
-by least squares of the true distances of the <em>points</em>, as in <a class="reference internal" href="#r8b832f06d15f-2" id="id30">[2]</a>, and grows over all neighbours whose points lie within <code class="docutils literal notranslate"><span class="pre">tol</span></code>. The surface that covers the largest area
+estimated from the points and the normals; for the torus the normals are lines that meet the axis, which is a linear problem <a class="reference internal" href="#r8b832f06d15f-1" id="id31">[1]</a>. The surface is then fitted
+by least squares of the true distances of the <em>points</em>, as in <a class="reference internal" href="#r8b832f06d15f-2" id="id32">[2]</a>, and grows over all neighbours whose points lie within <code class="docutils literal notranslate"><span class="pre">tol</span></code>. The surface that covers the largest area
 is kept, the simpler one if they are equal. The centres of the triangles are not used, because they lie beside the surface by the deflection of the mesh.</p>
 <p><em>Noise.</em> If <code class="docutils literal notranslate"><span class="pre">tol</span></code> is much larger than the rounding of the points, the order of this search would decide the result. Its regions are then only proposals. Those that give the shortest
-description <a class="reference internal" href="#r8b832f06d15f-4" id="id31">[4]</a> stay: the smallest sum of</p>
+description <a class="reference internal" href="#r8b832f06d15f-4" id="id33">[4]</a> stay: the smallest sum of</p>
 <div class="math notranslate nohighlight">
 \[\frac{1}{2\sigma^2} \sum_{k=1}^{n} d_k^2 + p\,(6 + \ln n)\]</div>
 <p>over the surfaces, each with <span class="math notranslate nohighlight">\(p\)</span> parameters and <span class="math notranslate nohighlight">\(n\)</span> points at the distances <span class="math notranslate nohighlight">\(d_k\)</span>, where <span class="math notranslate nohighlight">\(\sigma\)</span> is estimated from the points. Regions are joined, exchanged for simpler
@@ -4838,7 +4961,7 @@ The two rings of points of a single band of facets on a cylinder or cone lie on 
 <div class="math notranslate nohighlight">
 \[\min_q \tfrac12 \sum_i (q_i - \hat q_i)^T C_i^{-1} (q_i - \hat q_i) \quad\text{with}\quad \sum_i \lambda_i d_i(x, q_i) = 0,\]</div>
 <p>where <span class="math notranslate nohighlight">\(d_i\)</span> are the distances of a point <span class="math notranslate nohighlight">\(x\)</span> from the surfaces that meet there and <span class="math notranslate nohighlight">\(\sum \lambda_i \nabla d_i = 0\)</span>. For two tangent surfaces this is the gap
-between them, for four planes at a corner the amount by which they miss a common point. Fitting under such conditions is described in <a class="reference internal" href="#r8b832f06d15f-3" id="id32">[3]</a>.</p>
+between them, for four planes at a corner the amount by which they miss a common point. Fitting under such conditions is described in <a class="reference internal" href="#r8b832f06d15f-3" id="id34">[3]</a>.</p>
 <p><em>Accuracy.</em> The covariances come from the residuals, and count the rounding of the coordinates as the smallest noise. They do not contain an error of the kind of the
 surface, which <code class="docutils literal notranslate"><span class="pre">doubts</span></code> is for: few facets, angles between facets that fit a prism as well, or neighbours that leave the surface slowly. They are those of the separate
 fits; the conditions make the dimensions more accurate than that.</p>
@@ -4853,23 +4976,23 @@ shape, the plane triangles are returned, with a message: read <code class="docut
 <p class="rubric">References</p>
 <div role="list" class="citation-list">
 <div class="citation" id="r8b832f06d15f-1" role="doc-biblioentry">
-<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id29">1</a><span class="fn-bracket">]</span></span>
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id31">1</a><span class="fn-bracket">]</span></span>
 <ol class="upperalpha simple" start="8">
 <li><p>Pottmann and T. Randrup, “Rotational and helical surface approximation for reverse engineering”, <em>Computing</em> 60, 307-322, 1998. doi:10.1007/BF02684378</p></li>
 </ol>
 </div>
 <div class="citation" id="r8b832f06d15f-2" role="doc-biblioentry">
-<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id30">2</a><span class="fn-bracket">]</span></span>
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id32">2</a><span class="fn-bracket">]</span></span>
 <p>G. Lukacs, R. Martin and D. Marshall, “Faithful least-squares fitting of spheres, cylinders, cones and tori for reliable segmentation”, <em>Computer
 Vision - ECCV’98</em>, LNCS 1406, 671-686, Springer, 1998. doi:10.1007/BFb0055697</p>
 </div>
 <div class="citation" id="r8b832f06d15f-3" role="doc-biblioentry">
-<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id32">3</a><span class="fn-bracket">]</span></span>
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id34">3</a><span class="fn-bracket">]</span></span>
 <p>P. Benko, G. Kos, T. Varady, L. Andor and R. Martin, “Constrained fitting in reverse engineering”, <em>Computer Aided Geometric Design</em> 19(3), 173-205,
 2002. doi:10.1016/S0167-8396(01)00085-1</p>
 </div>
 <div class="citation" id="r8b832f06d15f-4" role="doc-biblioentry">
-<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id31">4</a><span class="fn-bracket">]</span></span>
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id33">4</a><span class="fn-bracket">]</span></span>
 <ol class="upperalpha simple" start="10">
 <li><p>Rissanen, “Modeling by shortest data description”, <em>Automatica</em> 14(5), 465-471, 1978. doi:10.1016/0005-1098(78)90005-5</p></li>
 </ol>
@@ -4944,6 +5067,8 @@ Vision - ECCV’98</em>, LNCS 1406, 671-686, Springer, 1998. doi:10.1007/BFb0055
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Model.param"><code class="docutils literal notranslate"><span class="pre">Model.param()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Model.names"><code class="docutils literal notranslate"><span class="pre">Model.names</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Model.values"><code class="docutils literal notranslate"><span class="pre">Model.values</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Model.gradient"><code class="docutils literal notranslate"><span class="pre">Model.gradient()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Model.sensitivity"><code class="docutils literal notranslate"><span class="pre">Model.sensitivity()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Model.at"><code class="docutils literal notranslate"><span class="pre">Model.at()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Model.carry"><code class="docutils literal notranslate"><span class="pre">Model.carry()</span></code></a></li>
 </ul>

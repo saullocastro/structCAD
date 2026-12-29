@@ -2334,7 +2334,7 @@ use of it an occurrence with an item defined transformation <a class="reference 
 
 <dl class="py function">
 <dt class="sig sig-object py" id="structcad.io.numbering">
-<span class="sig-prename descclassname"><span class="pre">structcad.io.</span></span><span class="sig-name descname"><span class="pre">numbering</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mesh</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">format</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'.inp'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.io.numbering" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">structcad.io.</span></span><span class="sig-name descname"><span class="pre">numbering</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mesh</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">format</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'.inp'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sets</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'given'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">materials</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.io.numbering" title="Link to this definition">#</a></dt>
 <dd><p>Numbers and names that a mesh file gives to nodes, elements and sets.</p>
 <p>For programs that add to such a file, for example loads, sections or ties, or that read results.</p>
 <p>See <a class="reference internal" href="../guide/07_import_export.html"><span class="doc">Import and export</span></a>.</p>
@@ -2345,15 +2345,21 @@ use of it an occurrence with an item defined transformation <a class="reference 
 </dd>
 <dt><strong>format</strong><span class="classifier">{“.inp”, “.bdf”, “.nas”, “.vtk”, “.msh”}, optional</span></dt><dd><p>Kind of file, Abaqus by default.</p>
 </dd>
+<dt><strong>sets</strong><span class="classifier">{“given”, “all”}, optional</span></dt><dd><p>As in <a class="reference internal" href="#structcad.io.write_inp" title="structcad.io.write_inp"><code class="xref py py-func docutils literal notranslate"><span class="pre">write_inp()</span></code></a> and <a class="reference internal" href="#structcad.io.write_msh" title="structcad.io.write_msh"><code class="xref py py-func docutils literal notranslate"><span class="pre">write_msh()</span></code></a>: <code class="docutils literal notranslate"><span class="pre">&quot;all&quot;</span></code> for the file that was written with it.</p>
+</dd>
+<dt><strong>materials</strong><span class="classifier">sequence of str, optional</span></dt><dd><p>Names of materials that you will write into the <code class="docutils literal notranslate"><span class="pre">.inp</span></code> file yourself, as a mesh has none. They come back in the form that Abaqus reads.</p>
+</dd>
 </dl>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><dl>
 <dt>dict</dt><dd><ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">&quot;nodes&quot;</span></code>: number of every node of <code class="docutils literal notranslate"><span class="pre">mesh.nodes</span></code>, shape (n_nodes,); -1 for a node that is not written, as no element uses it;</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">&quot;elements&quot;</span></code>: <code class="docutils literal notranslate"><span class="pre">{type:</span> <span class="pre">numbers}</span></code>, the numbers of the elements in the order of <code class="docutils literal notranslate"><span class="pre">mesh.cells</span></code>. In <code class="docutils literal notranslate"><span class="pre">.msh</span></code> files of solids the types of <code class="docutils literal notranslate"><span class="pre">mesh.surface_cells</span></code> too;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;elements&quot;</span></code>: <code class="docutils literal notranslate"><span class="pre">{type:</span> <span class="pre">numbers}</span></code>, the numbers of the elements in the order of <code class="docutils literal notranslate"><span class="pre">mesh.cells</span></code>. In <code class="docutils literal notranslate"><span class="pre">.msh</span></code> files of solids the types of <code class="docutils literal notranslate"><span class="pre">mesh.surface_cells</span></code> too, and
+those of <code class="docutils literal notranslate"><span class="pre">mesh.line_cells</span></code> if an edge has a tag, with 0 for lines that are not written;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">&quot;node_sets&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;element_sets&quot;</span></code>: <code class="docutils literal notranslate"><span class="pre">{tag:</span> <span class="pre">numbers}</span></code>, ascending;</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">&quot;node_set_names&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;element_set_names&quot;</span></code>: <code class="docutils literal notranslate"><span class="pre">{tag:</span> <span class="pre">name</span> <span class="pre">in</span> <span class="pre">the</span> <span class="pre">file}</span></code>. In <code class="docutils literal notranslate"><span class="pre">.inp</span></code> files a name that needs them has quotation marks.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;node_set_names&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;element_set_names&quot;</span></code>: <code class="docutils literal notranslate"><span class="pre">{tag:</span> <span class="pre">name</span> <span class="pre">in</span> <span class="pre">the</span> <span class="pre">file}</span></code>. In <code class="docutils literal notranslate"><span class="pre">.inp</span></code> files a name that needs them has quotation marks;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;material_names&quot;</span></code>: the same for <span class="math notranslate nohighlight">\(materials\)</span>, <code class="docutils literal notranslate"><span class="pre">{}</span></code> without them.</p></li>
 </ul>
 <p>Abaqus: with the sets that are always there, <code class="docutils literal notranslate"><span class="pre">NALL</span></code> and <code class="docutils literal notranslate"><span class="pre">E_&lt;TYPE&gt;</span></code>. Nastran: the file has no sets; the element sets are those that <code class="docutils literal notranslate"><span class="pre">pid</span></code> of <a class="reference internal" href="#structcad.io.write_bdf" title="structcad.io.write_bdf"><code class="xref py py-func docutils literal notranslate"><span class="pre">write_bdf()</span></code></a> takes.
 VTK: no sets, and all numbers begin at 0. Gmsh: the element sets are the physical groups, with the elements that belong to them.</p>
@@ -2362,7 +2368,10 @@ VTK: no sets, and all numbers begin at 0. Gmsh: the element sets are the physica
 </dd>
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt>ValueError</dt><dd><p>If the format is unknown, or for a tag that the file cannot have as a name.</p>
+<dt>ValueError</dt><dd><p>If the format is unknown, for a tag or a material that the file cannot have as a name, if <span class="math notranslate nohighlight">\(materials\)</span> are given for another format than <code class="docutils literal notranslate"><span class="pre">.inp</span></code>, or
+for elements that Nastran does not have.</p>
+</dd>
+<dt>TypeError</dt><dd><p>If <span class="math notranslate nohighlight">\(mesh\)</span> is no mesh, or <span class="math notranslate nohighlight">\(materials\)</span> is not a list of texts.</p>
 </dd>
 </dl>
 </dd>
@@ -2381,6 +2390,16 @@ VTK: no sets, and all numbers begin at 0. Gmsh: the element sets are the physica
 </div>
 <p class="rubric">Notes</p>
 <p>The numbers follow from the mesh alone and are the same in every file of the same format. In <code class="docutils literal notranslate"><span class="pre">.inp</span></code>, <code class="docutils literal notranslate"><span class="pre">.bdf</span></code> and <code class="docutils literal notranslate"><span class="pre">.msh</span></code> files nodes and elements are counted from 1.</p>
+<p>Abaqus <a class="reference internal" href="#r0aa26ba9a793-1" id="id3">[1]</a> drops the blanks of a name and the case of its letters unless it stands in quotation marks, and a comma ends it. Therefore names with other characters than letters, digits and <code class="docutils literal notranslate"><span class="pre">_</span> <span class="pre">:</span> <span class="pre">-</span></code>
+are quoted, and those that differ by blanks and case only. A quoted name must be written with its quotation marks wherever it is used. Even then a name can have 80 characters at most, that
+of a material must begin with a letter, and only ASCII is supported: a tag with other characters gives a warning, a material is refused.</p>
+<p class="rubric">References</p>
+<div role="list" class="citation-list">
+<div class="citation" id="r0aa26ba9a793-1" role="doc-biblioentry">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id3">1</a><span class="fn-bracket">]</span></span>
+<p>Dassault Systemes, <em>Abaqus Modeling</em>, “Input Syntax Rules”, 2025.</p>
+</div>
+</div>
 <p class="rubric">Examples</p>
 <p>The elements of the face <code class="docutils literal notranslate"><span class="pre">web</span></code> and the name of its set:</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
@@ -2394,6 +2413,12 @@ VTK: no sets, and all numbers begin at 0. Gmsh: the element sets are the physica
 <span class="gp">&gt;&gt;&gt; </span><span class="n">rows</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">rows_of</span><span class="p">(</span><span class="s2">"web no 1"</span><span class="p">)[</span><span class="s2">"quad4"</span><span class="p">]</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">k</span><span class="p">[</span><span class="s2">"elements"</span><span class="p">][</span><span class="s2">"quad4"</span><span class="p">][</span><span class="n">rows</span><span class="p">]</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
 <span class="go">[1, 2, 3, 4]</span>
+</pre></div>
+</div>
+<p>A material for a section of this set:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">steel</span> <span class="o">=</span> <span class="n">numbering</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span> <span class="n">materials</span><span class="o">=</span><span class="p">[</span><span class="s2">"Steel, S355"</span><span class="p">])[</span><span class="s2">"material_names"</span><span class="p">][</span><span class="s2">"Steel, S355"</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"*SHELL SECTION, ELSET=</span><span class="si">{</span><span class="n">k</span><span class="p">[</span><span class="s1">'element_set_names'</span><span class="p">][</span><span class="s1">'web no 1'</span><span class="p">]</span><span class="si">}</span><span class="s2">, MATERIAL=</span><span class="si">{</span><span class="n">steel</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="go">*SHELL SECTION, ELSET="web no 1", MATERIAL="Steel, S355"</span>
 </pre></div>
 </div>
 </dd></dl>
@@ -2416,7 +2441,8 @@ A name with spaces or other special characters, or one that differs from another
 <dt><strong>types</strong><span class="classifier">dict, optional</span></dt><dd><p>Element names that replace the default ones, e.g. <code class="docutils literal notranslate"><span class="pre">{&quot;quad4&quot;:</span> <span class="pre">&quot;S4&quot;}</span></code>. The defaults are B31, B32, S3, STRI65, S4R, S8R,
 S9R5, C3D4, C3D10, C3D8R, C3D20R, C3D6, C3D15 and C3D5; Abaqus has no pyramid with 13 nodes, so these are refused.</p>
 </dd>
-<dt><strong>sets</strong><span class="classifier">bool, optional</span></dt><dd><p>If False, no sets of tags and solids are written. True by default.</p>
+<dt><strong>sets</strong><span class="classifier">bool or {“given”, “all”}, optional</span></dt><dd><p>True, the default, or <code class="docutils literal notranslate"><span class="pre">&quot;given&quot;</span></code> writes the sets of the tags that were given by the user or by an imported file. <code class="docutils literal notranslate"><span class="pre">&quot;all&quot;</span></code> writes also those of the names <code class="docutils literal notranslate"><span class="pre">&quot;side&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;start&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;end&quot;</span></code> that
+extrusions, revolutions, sweeps and lofts give to their faces; one such set can go through many parts. False writes no sets of tags and solids.</p>
 </dd>
 </dl>
 </dd>
@@ -2429,7 +2455,8 @@ Nothing is written then.</p>
 </dd>
 <dt class="field-odd">Warns<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt>UserWarning</dt><dd><p>If a solid lies inside of others and has a tag of theirs on all its faces: its elements are not in the set of this tag.</p>
+<dt>UserWarning</dt><dd><p>If a solid lies inside of others and has a tag of theirs on all its faces: its elements are not in the set of this tag. Also if a tag has characters that are not ASCII, which
+Abaqus does not support; the file has the encoding UTF-8.</p>
 </dd>
 </dl>
 </dd>
@@ -2526,20 +2553,23 @@ written, but choose the property numbers.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="structcad.io.write_msh">
-<span class="sig-prename descclassname"><span class="pre">structcad.io.</span></span><span class="sig-name descname"><span class="pre">write_msh</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mesh</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.io.write_msh" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">structcad.io.</span></span><span class="sig-name descname"><span class="pre">write_msh</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mesh</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sets</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'given'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.io.write_msh" title="Link to this definition">#</a></dt>
 <dd><p>Write a mesh in the format 2.2 of Gmsh, as text.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>mesh</strong><span class="classifier">FEMesh</span></dt><dd><p>Mesh. The elements of the faces are written also for solids.</p>
+<dt><strong>mesh</strong><span class="classifier">FEMesh</span></dt><dd><p>Mesh. The elements of the faces are written also for solids, and line elements on the edges that have a tag, but not for
+<code class="docutils literal notranslate"><span class="pre">&quot;blend&quot;</span></code>, which fillets give to the edges at their ends.</p>
 </dd>
 <dt><strong>path</strong><span class="classifier">str or path-like</span></dt><dd><p>File.</p>
+</dd>
+<dt><strong>sets</strong><span class="classifier">{“given”, “all”}, optional</span></dt><dd><p>Which tags are physical groups. <code class="docutils literal notranslate"><span class="pre">&quot;all&quot;</span></code> includes the names <code class="docutils literal notranslate"><span class="pre">&quot;side&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;start&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;end&quot;</span></code> that the operation gave to a face and not the user, see <a class="reference internal" href="#structcad.io.write_inp" title="structcad.io.write_inp"><code class="xref py py-func docutils literal notranslate"><span class="pre">write_inp()</span></code></a>.</p>
 </dd>
 </dl>
 </dd>
 <dt class="field-even">Raises<span class="colon">:</span></dt>
 <dd class="field-even"><dl class="simple">
-<dt>ValueError</dt><dd><p>If a tag has a quotation mark or a line break, which cannot be written.</p>
+<dt>ValueError</dt><dd><p>If a tag has a quotation mark, a line break or more than 253 bytes, which Gmsh would cut.</p>
 </dd>
 </dl>
 </dd>
@@ -2552,7 +2582,7 @@ written, but choose the property numbers.</p>
 </div>
 <p class="rubric">Notes</p>
 <p>Every tag is a physical group. An element has the group of the first tag of its face or edge only, as the format allows one
-group per element. Solid elements have no group.</p>
+group per element. Solid elements have no group. A tag that faces and edges have is a group of the faces.</p>
 </dd></dl>
 
 </section>

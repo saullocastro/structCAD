@@ -1715,7 +1715,7 @@ Journal for Numerical Methods in Engineering</em> 21(6), 1129-1148, 1985. doi:10
 </dd>
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt>ValueError</dt><dd><p>If <span class="math notranslate nohighlight">\(dX\)</span> does not have three derivatives for every node.</p>
+<dt>ValueError</dt><dd><p>If <span class="math notranslate nohighlight">\(dX\)</span> does not have three derivatives for every node, a type of element is unknown, or a node does not exist.</p>
 </dd>
 </dl>
 </dd>
@@ -1742,6 +1742,49 @@ Journal for Numerical Methods in Engineering</em> 21(6), 1129-1148, 1985. doi:10
 <span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mf">0.</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span> <span class="p">[</span><span class="mi">2</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span> <span class="p">[</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span> <span class="p">[</span><span class="mi">3</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">]])</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">sizes</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="p">{</span><span class="s2">"tri3"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">]]),</span> <span class="s2">"quad4"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">]])})[</span><span class="s2">"quad4"</span><span class="p">]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">9</span><span class="p">)</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
 <span class="go">[2.0]</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="structcad.elements.heights">
+<span class="sig-prename descclassname"><span class="pre">structcad.elements.</span></span><span class="sig-name descname"><span class="pre">heights</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">X</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cells</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.elements.heights" title="Link to this definition">#</a></dt>
+<dd><p>Smallest height of every element.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>X</strong><span class="classifier">numpy.ndarray</span></dt><dd><p>Node coordinates, shape (n_nodes, 3).</p>
+</dd>
+<dt><strong>cells</strong><span class="classifier">dict</span></dt><dd><p>Elements <code class="docutils literal notranslate"><span class="pre">{type:</span> <span class="pre">connectivity}</span></code>.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>dict</dt><dd><p><code class="docutils literal notranslate"><span class="pre">{type:</span> <span class="pre">heights}</span></code> in the order of the connectivity, in the unit of the coordinates.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.elements.sizes" title="structcad.elements.sizes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sizes</span></code></a></dt><dd><p>Length, area or volume.</p>
+</dd>
+<dt><a class="reference internal" href="#structcad.elements.quality" title="structcad.elements.quality"><code class="xref py py-obj docutils literal notranslate"><span class="pre">quality</span></code></a></dt><dd><p>Angles and Jacobians.</p>
+</dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>The height is the smallest distance of a corner node from a side of the element, in solids from a face, that it does not lie on: from the straight line or from the plane parallel to both diagonals
+through the mean of its nodes. For lines it is the length. Nodes in the middle of sides are not used. In explicit dynamics the stable time step is about <span class="math notranslate nohighlight">\(h_\mathrm{min} / c\)</span>, where
+<span class="math notranslate nohighlight">\(c\)</span> is the speed of sound, so that the element with the smallest height sets it for the whole model.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">structcad.elements</span><span class="w"> </span><span class="kn">import</span> <span class="n">heights</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">0</span><span class="p">)],</span> <span class="nb">float</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">heights</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="p">{</span><span class="s2">"quad4"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">)]),</span> <span class="s2">"tri3"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">)])})</span>
+<span class="go">{'quad4': array([3.]), 'tri3': array([2.4])}</span>
 </pre></div>
 </div>
 </dd></dl>
@@ -1789,6 +1832,7 @@ the mean of the smallest angle of each element;</p></li>
 of the straight-sided elements through the corner nodes. In elements of surfaces <span class="math notranslate nohighlight">\(J\)</span> is the area of the normal
 <span class="math notranslate nohighlight">\(x_\xi \times x_\eta\)</span>, negative where this vector points against the exact normal of the surface. Without <code class="docutils literal notranslate"><span class="pre">normals</span></code>, and
 in elements of lines, it is a norm and never negative, so elements that are folded over are not counted as inverted.</p>
+<p>An element whose corners lie on one point or on one line has the Jacobian 0 everywhere. It counts as inverted with the ratio 0; angles between sides of the length zero are nan.</p>
 </dd></dl>
 
 </section>
@@ -1842,6 +1886,7 @@ in elements of lines, it is a norm and never negative, so elements that are fold
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.elements.measure"><code class="docutils literal notranslate"><span class="pre">measure()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.elements.sizes"><code class="docutils literal notranslate"><span class="pre">sizes()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.elements.heights"><code class="docutils literal notranslate"><span class="pre">heights()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.elements.quality"><code class="docutils literal notranslate"><span class="pre">quality()</span></code></a></li>
 </ul>
   </nav></div>

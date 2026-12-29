@@ -114,9 +114,9 @@ moved = part.translate(0, 0, 10).rotate(sc.rad(90), axis=(1, 0, 0))
 - `shape.tag("name")` names all faces and edges of a shape; Booleans and fillets pass the names on. `"color=#6aabf1"` is a colour.
 - Boxes have the tags `xmin`, `xmax`, `ymin`, `ymax`, `zmin`, `zmax`; extrusions and cylinders `start`, `end`, `side`; new faces `fillet`, `chamfer`.
 - Every closed face is divided, so a cylinder has two straight seams and its rim is two half circles.
-- An edge `e` has `type` ("line", "circle", "ellipse", "nurbs"; "intersection" for other curves between two surfaces), `midpoint`, `length`, `tangent`, `vertices`, `faces`, `smooth`, `concave` (inner corner, where a fillet adds material), `convex`, `tags`, and `point_at(f)`, `tangent_at(f)` for fractions f from 0 to 1. The rim of a hole is of the type "circle".
+- An edge `e` has `type` ("line", "circle", "ellipse", "nurbs"; "intersection" for other curves between two surfaces), `midpoint` (on the edge), `centroid` (of its length), `length`, `tangent`, `vertices`, `faces`, `smooth`, `concave` (inner corner, where a fillet adds material), `convex`, `tags`, and `point_at(f)`, `tangent_at(f)` for fractions f from 0 to 1. The rim of a hole is of the type "circle".
 - A face `f` has `type` ("plane", "cylinder", "cone", "sphere", "torus", "nurbs"), `normal`, `centroid`, `area`, `edges`, `tags`.
-- `part.faces_with("hole")` gives the faces with a tag; `part = part.tag("load", lambda f: f.normal[2] > 0.9)` gives a tag to the faces that a rule selects.
+- `part.faces_with("hole")` gives the faces with a tag; `part = part.tag("load", lambda f: f.normal[2] > 0.9)` gives a tag to the faces that a rule selects, `part = part.tag_edges("clamped", lambda e: e.midpoint[0] < 1e-9)` to edges; `edges_with`, `mesh.nodes_of("clamped")`.
 - In a rule, compare with a parameter by `m["t"].value`; it follows `rebuild`.
 
 ## Measures, derivatives and other values of the parameters

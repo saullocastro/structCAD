@@ -1712,11 +1712,62 @@ radius of ring 3                             0.4456           0.4456   0.0e+00
 </pre></div></div>
 </div>
 </section>
+<section id="A-floor-beam-with-a-row-of-holes">
+<h2>A floor beam with a row of holes<a class="headerlink" href="#A-floor-beam-with-a-row-of-holes" title="Link to this heading">#</a></h2>
+<p>In an explicit analysis the element with the smallest height sets the time step. <code class="docutils literal notranslate"><span class="pre">heights()</span></code> lists the heights. They are checked here against their definition, the smallest distance of a node from the two opposite sides. Three options change them: a larger <code class="docutils literal notranslate"><span class="pre">angle</span></code> lets the elements at the holes turn further, <code class="docutils literal notranslate"><span class="pre">effort=2</span></code> tries more connections, and <code class="docutils literal notranslate"><span class="pre">rounding='nearest'</span></code> does not round up the number of elements on every edge.</p>
+<div class="nbinput docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[6]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span>
+<span class="n">beam</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">rect</span><span class="p">(</span><span class="mf">600.</span><span class="p">,</span> <span class="mf">100.</span><span class="p">)</span>
+<span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mf">75.</span><span class="p">,</span> <span class="mf">600.</span><span class="p">,</span> <span class="mf">150.</span><span class="p">):</span>
+    <span class="n">beam</span> <span class="o">=</span> <span class="n">beam</span> <span class="o">-</span> <span class="n">m</span><span class="o">.</span><span class="n">disk</span><span class="p">(</span><span class="mf">25.</span><span class="p">,</span> <span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="mf">50.</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">lowest</span><span class="p">(</span><span class="n">M</span><span class="p">):</span>
+    <span class="n">P</span> <span class="o">=</span> <span class="n">M</span><span class="o">.</span><span class="n">nodes</span><span class="p">[</span><span class="n">M</span><span class="o">.</span><span class="n">cells</span><span class="p">[</span><span class="s1">'quad4'</span><span class="p">]][:,</span> <span class="p">:,</span> <span class="p">:</span><span class="mi">2</span><span class="p">]</span>
+    <span class="n">h</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">P</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">4</span><span class="p">):</span>
+        <span class="n">d</span> <span class="o">=</span> <span class="n">P</span><span class="p">[:,</span> <span class="p">(</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">%</span> <span class="mi">4</span><span class="p">]</span> <span class="o">-</span> <span class="n">P</span><span class="p">[:,</span> <span class="n">i</span><span class="p">]</span>
+        <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">):</span>
+            <span class="n">v</span> <span class="o">=</span> <span class="n">P</span><span class="p">[:,</span> <span class="p">(</span><span class="n">i</span> <span class="o">+</span> <span class="n">j</span><span class="p">)</span> <span class="o">%</span> <span class="mi">4</span><span class="p">]</span> <span class="o">-</span> <span class="n">P</span><span class="p">[:,</span> <span class="n">i</span><span class="p">]</span>
+            <span class="n">h</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">minimum</span><span class="p">(</span><span class="n">h</span><span class="p">,</span> <span class="nb">abs</span><span class="p">(</span><span class="n">d</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span><span class="o">*</span><span class="n">v</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">d</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">]</span><span class="o">*</span><span class="n">v</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">])</span><span class="o">/</span><span class="n">np</span><span class="o">.</span><span class="n">hypot</span><span class="p">(</span><span class="o">*</span><span class="n">d</span><span class="o">.</span><span class="n">T</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">h</span><span class="o">.</span><span class="n">min</span><span class="p">()</span>
+
+
+<span class="n">heights</span> <span class="o">=</span> <span class="p">{}</span>
+<span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">options</span> <span class="ow">in</span> <span class="p">((</span><span class="s1">'default'</span><span class="p">,</span> <span class="p">{}),</span> <span class="p">(</span><span class="s1">'effort=2'</span><span class="p">,</span> <span class="nb">dict</span><span class="p">(</span><span class="n">effort</span><span class="o">=</span><span class="mi">2</span><span class="p">)),</span> <span class="p">(</span><span class="s1">'angle=0.7'</span><span class="p">,</span> <span class="nb">dict</span><span class="p">(</span><span class="n">angle</span><span class="o">=</span><span class="mf">.7</span><span class="p">)),</span>
+                      <span class="p">(</span><span class="s1">'all three'</span><span class="p">,</span> <span class="nb">dict</span><span class="p">(</span><span class="n">angle</span><span class="o">=</span><span class="mf">.7</span><span class="p">,</span> <span class="n">effort</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">rounding</span><span class="o">=</span><span class="s1">'nearest'</span><span class="p">))):</span>
+    <span class="n">M</span> <span class="o">=</span> <span class="n">beam</span><span class="o">.</span><span class="n">mesh</span><span class="p">(</span><span class="mf">15.</span><span class="p">,</span> <span class="n">element</span><span class="o">=</span><span class="s1">'quad'</span><span class="p">,</span> <span class="o">**</span><span class="n">options</span><span class="p">)</span>
+    <span class="n">heights</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">M</span><span class="o">.</span><span class="n">heights</span><span class="p">()[</span><span class="s1">'quad4'</span><span class="p">]</span><span class="o">.</span><span class="n">min</span><span class="p">()</span>
+    <span class="n">compare</span><span class="p">(</span><span class="s1">'smallest height, '</span> <span class="o">+</span> <span class="n">name</span><span class="p">,</span> <span class="n">heights</span><span class="p">[</span><span class="n">name</span><span class="p">],</span> <span class="n">lowest</span><span class="p">(</span><span class="n">M</span><span class="p">),</span> <span class="mf">1e-9</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s1">'</span><span class="si">%50d</span><span class="s1"> quadrilaterals'</span> <span class="o">%</span> <span class="nb">len</span><span class="p">(</span><span class="n">M</span><span class="o">.</span><span class="n">cells</span><span class="p">[</span><span class="s1">'quad4'</span><span class="p">]))</span>
+<span class="k">assert</span> <span class="n">heights</span><span class="p">[</span><span class="s1">'effort=2'</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="n">heights</span><span class="p">[</span><span class="s1">'default'</span><span class="p">]</span> <span class="ow">and</span> <span class="n">heights</span><span class="p">[</span><span class="s1">'all three'</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">heights</span><span class="p">[</span><span class="s1">'default'</span><span class="p">]</span>
+</pre></div>
+</div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area docutils container">
+<div class="highlight"><pre>
+smallest height, default                 5.63589639       5.63589639   3.2e-16
+                                               252 quadrilaterals
+smallest height, effort=2                6.38821754       6.38821754   1.7e-15
+                                               260 quadrilaterals
+smallest height, angle=0.7               7.46406242       7.46406242   3.6e-16
+                                               218 quadrilaterals
+smallest height, all three               8.61685651       8.61685651   2.1e-16
+                                               217 quadrilaterals
+</pre></div></div>
+</div>
+</section>
 <section id="A-flange">
 <h2>A flange<a class="headerlink" href="#A-flange" title="Link to this heading">#</a></h2>
 <p>A pipe on a disk with bolt holes cannot be swept in one direction as a whole. <code class="docutils literal notranslate"><span class="pre">swept_parts</span></code> cuts it along its own faces. The parts share their faces, and the mesh has hexahedra only:</p>
 <div class="nbinput docutils container">
-<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[6]:
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[7]:
 </pre></div>
 </div>
 <div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">t</span><span class="o">=</span><span class="mf">.3</span><span class="p">)</span>
@@ -1754,7 +1805,7 @@ volume of the elements                   5.10536909       5.10351727   3.6e-04
 </pre></div></div>
 </div>
 <div class="nbinput docutils container">
-<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[7]:
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[8]:
 </pre></div>
 </div>
 <div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">T</span> <span class="o">=</span> <span class="n">H</span><span class="o">.</span><span class="n">cells</span><span class="p">[</span><span class="s1">'hex8'</span><span class="p">]</span>
@@ -1773,12 +1824,12 @@ volume of the elements                   5.10536909       5.10351727   3.6e-04
 <div class="prompt empty docutils container">
 </div>
 <div class="output_area docutils container">
-<img alt="../_images/notebooks_ex_quads_and_hexahedra_10_0.png" src="../_images/notebooks_ex_quads_and_hexahedra_10_0.png" />
+<img alt="../_images/notebooks_ex_quads_and_hexahedra_12_0.png" src="../_images/notebooks_ex_quads_and_hexahedra_12_0.png" />
 </div>
 </div>
 <p>The nodes follow the parameters. The derivative of the volume of the elements with respect to the thickness <span class="math notranslate nohighlight">\(t\)</span> of the flange is its area outside the pipe, with the holes made of chords:</p>
 <div class="nbinput docutils container">
-<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[8]:
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[9]:
 </pre></div>
 </div>
 <div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">e</span> <span class="o">=</span> <span class="mf">1e-5</span>
@@ -1850,6 +1901,7 @@ derivative of the volume                 9.00921366       9.00066295   9.5e-04
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#A-stiffened-panel">A stiffened panel</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#A-floor-beam-with-a-row-of-holes">A floor beam with a row of holes</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#A-flange">A flange</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#References">References</a></li>
 </ul>

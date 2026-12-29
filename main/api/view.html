@@ -1777,7 +1777,7 @@ faces the normal part is linear between the points of a triangle, so it is exact
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>mesh</strong><span class="classifier">FEMesh</span></dt><dd><p>Of solids (their surface is shown), sheets or wires.</p>
+<dt><strong>mesh</strong><span class="classifier">FEMesh</span></dt><dd><p>Of solids (their surface is shown), sheets or wires. Also one without a shape, from <a class="reference internal" href="mesh.html#structcad.mesh.from_arrays" title="structcad.mesh.from_arrays"><code class="xref py py-func docutils literal notranslate"><span class="pre">structcad.mesh.from_arrays()</span></code></a>.</p>
 </dd>
 <dt><strong>field</strong><span class="classifier">array (n_nodes,), optional</span></dt><dd><p>Values shown as colours.</p>
 </dd>
@@ -1847,6 +1847,9 @@ faces the normal part is linear between the points of a triangle, so it is exact
 Quadratic elements are divided with their shape functions, so curved sides are drawn curved and the field between the nodes is that of the
 element. Linear quadrilaterals are drawn as two triangles. With <span class="math notranslate nohighlight">\(displacements\)</span> the light still
 comes from the undeformed surface, arrows stay in place, and the positions under the pointer are the undeformed ones.</p>
+<p>In a mesh without a shape, elements that belong to the same named sets take the place of a face, and the names of the sets that of the tags. The outer sides of solid elements are
+shown, and all elements of surfaces and lines. Without <span class="math notranslate nohighlight">\(field\)</span>, <span class="math notranslate nohighlight">\(colors\)</span> and <span class="math notranslate nohighlight">\(color\)</span> each set has a colour, eight at most and the others grey. An element in several sets has that
+of the smallest one. Sets of nodes only are not shown.</p>
 </dd></dl>
 
 </section>

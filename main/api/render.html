@@ -1766,7 +1766,7 @@ darkened by light and shadow; values are read from the colour, not from the brig
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>what</strong><span class="classifier">Shape, Assembly or FEMesh</span></dt><dd><p>Solids, sheets or wires. Of a solid mesh its surface is drawn.</p>
+<dt><strong>what</strong><span class="classifier">Shape, Assembly or FEMesh</span></dt><dd><p>Solids, sheets or wires. Of a solid mesh its surface is drawn. A mesh of <a class="reference internal" href="mesh.html#structcad.mesh.from_arrays" title="structcad.mesh.from_arrays"><code class="xref py py-func docutils literal notranslate"><span class="pre">structcad.mesh.from_arrays()</span></code></a> has the colours of its sets, as in <a class="reference internal" href="view.html#structcad.view.show_mesh" title="structcad.view.show_mesh"><code class="xref py py-func docutils literal notranslate"><span class="pre">structcad.view.show_mesh()</span></code></a>.</p>
 </dd>
 <dt><strong>color</strong><span class="classifier">str or tuple, default light grey</span></dt><dd><p>Colour of faces without another one; of wires the colour of the lines.</p>
 </dd>
@@ -1796,7 +1796,7 @@ darkened by light and shadow; values are read from the colour, not from the brig
 </dd>
 <dt><strong>gloss</strong><span class="classifier">float, default 0.35</span></dt><dd><p>Strength of the highlight, from 0 to 1.</p>
 </dd>
-<dt><strong>faces</strong><span class="classifier">callable, optional</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">rule(face)</span> <span class="pre">-&gt;</span> <span class="pre">bool</span></code>: only these faces and their edges are drawn.</p>
+<dt><strong>faces</strong><span class="classifier">callable, optional</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">rule(face)</span> <span class="pre">-&gt;</span> <span class="pre">bool</span></code>: only these faces and their edges are drawn. In a mesh without a shape a face is what belongs to the same sets, with their names in <code class="docutils literal notranslate"><span class="pre">face.tags</span></code>.</p>
 </dd>
 <dt><strong>clip</strong><span class="classifier">tuple, optional</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">(point,</span> <span class="pre">normal)</span></code>: what lies on the side of the normal is cut away. The cut is open: use a cut with a solid for a closed one.</p>
 </dd>

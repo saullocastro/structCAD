@@ -3,7 +3,8 @@ Expressions
 
 .. currentmodule:: structcad
 
-These names are part of :mod:`structcad.api` and of the ``structcad`` namespace.
+These names are part of :mod:`structcad.api` and of the ``structcad`` namespace. The derivatives of an expression with respect to the parameters are given by
+:meth:`structcad.api.Model.gradient` and :meth:`structcad.api.Model.sensitivity`.
 
 .. autoclass:: Expr
     :members: value, is_constant
