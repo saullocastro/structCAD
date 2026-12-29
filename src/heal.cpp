@@ -231,9 +231,9 @@ void bind_heal(py::module_ &mod) {
     auto angle = [&](int e, double t) { const V3 d = m.epoint(e, t) - o; return std::atan2(dot(d, y), dot(d, x)); };
     for (auto &s : b.solids) for (auto &h : s.shells) for (auto &q : h) { const auto &S = m.ev().surf(m.F[q.f].surf); if (S.type != ST::Cone || norm(cross(S.ez, n)) > 1e-9 || norm(cross(S.o - o, n)) > eps) continue; int k = -1; for (size_t i = 0; i < R.size(); i++) if (S.b == 0 && std::fabs(S.a - R[i]) <= eps) k = (int)i;
       if (k < 0 && (S.b == 0 || !(rim > 0))) continue; for (auto &l : m.F[q.f].loops) for (auto &e : l) { if (k >= 0) { auto &u = use.emplace(e.e, std::make_pair(k, 0)).first->second; u.second++; continue; }
-          bool on = true; for (double t : {0., 0.5, 1.}) { const V3 d = m.epoint(e.e, t) - o; const double z = dot(d, n); on = on && std::fabs(z) <= eps && std::fabs(norm(d) - rim) <= eps; } if (on && arcs.insert(e.e).second) whole += m.E[e.e].len; } }
+          bool on = true; for (double t : {0., 0.5, 1.}) { const V3 d = m.epoint(e.e, t) - o; const double z = dot(d, n); on = on && std::fabs(z) <= eps && std::fabs(norm(d) - rim) <= eps; } if (on && arcs.insert(e.e).second) whole += 2 * std::fabs(std::remainder(angle(e.e, 0.5) - angle(e.e, 0), 2 * PI)); } }
     py::list r; for (auto &q : use) if (q.second.second == 1 && std::fabs(dot(unit(m.etangent(q.first, 0.5)), n)) > 0.9) r.append(py::make_tuple(q.second.first, dot(m.epoint(q.first, 0.5) - o, n), angle(q.first, 0.5)));
-    if (!arcs.empty() && whole < (2 * PI - 1e-9) * rim) for (int e : arcs) r.append(py::make_tuple(-1, angle(e, 0), angle(e, 0.5), angle(e, 1)));
+    if (!arcs.empty() && whole < 2 * PI - 1e-9) for (int e : arcs) r.append(py::make_tuple(-1, angle(e, 0), angle(e, 0.5), angle(e, 1)));
     return r; });
   mod.def("defects", [](const Model &m, const Body &b, double tol, const std::set<int> &kept) { py::list r; for (auto &d : defects(m, b, tol, kept.empty() ? nullptr : &kept)) r.append(py::make_tuple(d.kind, d.f, d.e, d.v, d.value, py::make_tuple(d.at.x, d.at.y, d.at.z))); return r; }, py::arg("model"), py::arg("b"), py::arg("tol"), py::arg("kept") = std::set<int>());
   // pairs of faces of open sheets with their normals on different sides, joined by an edge that no shape before had with this fault: (face, face, a place on the edge)
