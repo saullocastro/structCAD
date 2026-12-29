@@ -849,6 +849,11 @@ class Step:
             Knots in each direction, repeated by their multiplicity. Uniform, quasi-uniform and Bezier splines get theirs here.
         H : numpy.ndarray
             Homogeneous control points :math:`(w x, w)`.
+
+        Raises
+        ------
+        ValueError
+            If the number of knots does not fit the degree and the number of points.
         """
         base = "B_SPLINE_SURFACE" if surface else "B_SPLINE_CURVE"
         if base in d:
