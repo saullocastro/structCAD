@@ -8,6 +8,7 @@ import pytest
 
 import structcad as sc
 from structcad.mesh import swept_parts
+from test_mesh_swept import jacobians
 
 H = math.sqrt(.5)
 PATHS = {                                                                  # length and pieces of each
@@ -228,3 +229,14 @@ def test_holes_that_break_out_of_the_side(size, turn):
              drill(slit, 10, 10), drill(slit, 10, 10, **sink), drill(cut(10, 8, 0, 10, 4, 10), 10, 10), drill(cut(11.5, 9, 0, 9, 2, 10), 10, 10),      # slits, a slot as wide as the hole
              drill(groove, 10, 10), drill(groove, 10, 10, **sink), drill(b - m.cylinder(2 * u, 10 * u, origin=(13.5 * u, 10 * u, 0)), 10, 10)]       # a groove, another hole
     assert quiet == [[]] * len(quiet)
+
+
+def test_hexahedra_in_a_thin_bent_wall():
+    """The nodes of the second side of the wall were set from its outline alone and slid sideways on the torus: the smallest scaled Jacobian was 0.01 to 0.05. Median of a few sizes."""
+    m = sc.Model(r=5.)
+    bar = m.sweep(m.disk(m["r"], normal=(1, 0, 0), xdir=(0, math.cos(.4), math.sin(.4))), m.wire(*PATHS["L"](m)))
+    oval = lambda X: np.c_[0 * X[:, 0], .06 * X[:, 1], -.06 * X[:, 2]]
+    half = bar.sheet([next(f for f in bar.faces if f.type == "torus")])
+    for s in (half.thicken(.5), half.deformed(oval).thicken(.5)):
+        least = [jacobians(s.mesh(h, element="hex")).min() for h in (2., 1.7, 1.4, 1.2, 1.)]
+        assert np.median(least) > .35 and min(least) > 0

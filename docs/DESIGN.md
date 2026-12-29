@@ -131,6 +131,8 @@ volume of each is known.
   one leg helps that leg only and spoiled the rest. Pieces with their seams at different angles have a point of the other piece between two corners of a side: `_along_` draws a line or arc from it to the
   other end, moved as an edge of the side is, and repeats this until all pieces have the same points. A thickened sheet whose ends cannot be joined to one face each (a deformed tube) gets walls between the
   edges of its two sides (`_walls_`, `mk_divide`): Coons patches on the edges of the solid itself, so no surface is cut with a nearly equal one.
+* **Two sides of a wall** (`carried` in `src/sweep.inl`). The nodes of the target face follow in its chart from the outline. If a linear map takes the outline of the source into it within 5 %, only the remainder is
+  carried over this way; before, the nodes of a torus or spline slid sideways, by more than the thickness of a thin wall.
 * **No vertex that no part needs** (`GF::idle` in `src/boolean.cpp`). A cylinder and a torus that continue each other cross in a second curve, which meets their common circle at two points and leaves it on
   each side into one of the faces only. A vertex found there is dropped if all edges through it run on together, and no common curve of any two faces leaves it into both. If the operation fails after that, it
   starts again with all vertices.
