@@ -4,6 +4,7 @@ import dataclasses
 import functools
 import math
 import os
+import re
 import sys
 import time
 import typing
@@ -13,6 +14,7 @@ import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "python"))
 import structcad as sc
+from structcad.io import numbering
 from structcad.mesh import from_arrays
 from structcad.patches import patches
 from structcad.render import Scene
@@ -286,3 +288,59 @@ def test_carry_refuses_what_it_cannot_repeat(make, message):
     m = sc.Model(a=2.0)
     with pytest.raises(ValueError, match=message):
         m.at(a=3.0).carry(make(m))
+
+
+# ---------------------------------------------------------------- names in files
+def _named(*names):
+    return from_arrays([(0, 0, 0), (1, 0, 0), (0, 1, 0), (1, 1, 0)], {"tri3": [(0, 1, 2), (1, 3, 2)]}, {k: {"tri3": [i % 2]} for i, k in enumerate(names)})
+
+
+def _abaqus_reads(text):
+    """Parameters of the keyword lines by the rules of the manual: quotation marks keep blanks, commas and case; without them both are dropped."""
+    out = []
+    for line in text.splitlines():
+        if line.startswith("*"):
+            words = re.findall(r'(?:"[^"]*"|[^,"])+', line[1:])
+            out.append((re.sub(" ", "", words[0]).upper(), dict((k.strip().upper(), v[1:-1] if v.strip().startswith('"') else v.replace(" ", "").upper()) for k, v in (w.split("=", 1) for w in words[1:]))))
+    return out
+
+
+def test_abaqus_reads_every_name_as_it_was_given(tmp_path):
+    names = ["a", "a b", "a,b", "a=b", "a.b", "1a", "_a", "**x", " c", "d ", "B", "bb", "Bb", "it's", "x" * 80, "part:0", "a-b", "nall", "$q", "a\\"]
+    mesh = _named(*names)
+    text = open(mesh.export(str(tmp_path / "a.inp"))).read()
+    got = [v["ELSET"] for k, v in _abaqus_reads(text) if k == "ELSET"]
+    k = numbering(mesh)["element_set_names"]
+    assert len(set(got)) == len(names) and {q.replace(" ", "").upper() for q in got} == {q.replace(" ", "").upper() for q in names}
+    assert all(q in got for q in names if k[q].startswith('"')) and all(k[q] == q for q in ("a", "B", "a-b", "part:0"))
+    with pytest.warns(UserWarning, match="other characters than ASCII"):
+        assert '"\u00e9"' in open(_named("\u00e9").export(str(tmp_path / "c.inp")), encoding="utf-8").read()
+    for bad in ("a\nb", 'a"b', "x" * 81, "__a__", " ", "E_TRI3"):
+        with pytest.raises(ValueError, match="the file was not written"):
+            _named(bad).export(str(tmp_path / "b.inp"))
+        assert not (tmp_path / "b.inp").exists()
+
+
+def test_names_of_materials():
+    mesh = _named("a")
+    k = numbering(mesh, materials=["Steel", "Steel, S355", "Al 7075", "al7075", "T300/914", "Steel"])["material_names"]
+    assert k == {"Steel": "Steel", "Steel, S355": '"Steel, S355"', "Al 7075": '"Al 7075"', "al7075": '"al7075"', "T300/914": '"T300/914"'}
+    assert numbering(mesh)["material_names"] == {} == numbering(mesh, ".bdf")["material_names"]
+    for bad in ("7075", "_a", "", "a.b", "x" * 81, "stahl \u00fc", 'a"', "a\nb"):
+        with pytest.raises(ValueError, match="cannot be the name of a material"):
+            numbering(mesh, materials=[bad])
+    with pytest.raises(ValueError, match="only .inp"):
+        numbering(mesh, ".bdf", materials=["a"])
+    with pytest.raises(TypeError, match="a list of names"):
+        numbering(mesh, materials="Steel")
+
+
+def test_names_in_files_of_gmsh_and_vtk(tmp_path):
+    mesh = _named("x" * 253, "\u00fc" * 126)
+    text = open(mesh.export(str(tmp_path / "a.msh")), encoding="utf-8").read()
+    assert f'"{"x" * 253}"' in text and "\u00fc" * 126 in text
+    for bad in ("x" * 254, "\u00fc" * 127, 'a"', "a\nb"):
+        with pytest.raises(ValueError, match="physical group in Gmsh"):
+            _named(bad).export(str(tmp_path / "b.msh"))
+    with pytest.raises(ValueError, match="not empty"):
+        mesh.export(str(tmp_path / "a.vtk"), point_data={"": np.zeros(4)})

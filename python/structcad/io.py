@@ -746,12 +746,25 @@ def _labels(names, own, what):
     for t in names:
         count[plain(t)] = count.get(plain(t), 0) + 1
     for t in names:
-        if len(t) > 80 or not t.isprintable() or '"' in t or t.startswith("__") and t.endswith("__"):
-            raise ValueError(f"the tag {t!r} cannot be the name of a set in Abaqus, which takes up to 80 characters without quotation marks: the file was not written; use another tag or sets=False")
+        if not t.strip() or len(t) > 80 or not t.isprintable() or '"' in t or t.startswith("__") and t.endswith("__"):
+            raise ValueError(f"the tag {t!r} cannot be the name of a set in Abaqus, which takes 1 to 80 characters without quotation marks and not two underscores at both ends: "
+                             "the file was not written; use another tag or sets=False")
         if t in own:
             raise ValueError(f"the tag {t!r} is the name of the set of all {what} in this file: the file was not written; use another tag or sets=False")
+        if not t.isascii():
+            _warn(f"the tag {t!r} has other characters than ASCII, which Abaqus does not support: it may refuse the file or not find the set; use another tag or sets=False")
         out[t] = t if re.fullmatch(r"[A-Za-z][A-Za-z0-9_:-]*", t) and count[plain(t)] == 1 and plain(t) not in own else f'"{t}"'
     return out
+
+
+def _material_labels(names):
+    """Names of materials as Abaqus reads them. Quotation marks help with blanks and commas, but not with the first character and a period."""
+    if isinstance(names, str) or not all(isinstance(t, str) for t in names):
+        raise TypeError(f"numbering: materials: a list of names is needed, not {names!r}")
+    for t in names:
+        if not re.match("[A-Za-z]", t) or "." in t or len(t) > 80 or not (t.isascii() and t.isprintable()) or '"' in t:
+            raise ValueError(f"numbering: {t!r} cannot be the name of a material in Abaqus, which begins with a letter, also in quotation marks, and has up to 80 characters of ASCII without periods and quotation marks")
+    return _labels(dict.fromkeys(names), set(), "materials")
 
 
 def _num16(x):
@@ -828,8 +841,8 @@ def _named_sets(mesh):
 def _group_names(mesh):
     """Names of the physical groups of Gmsh in their order, with their dimensions."""
     tags = {t: s["dim"] for t, s in mesh._sets.items() if s["dim"]} if mesh._sets is not None else {t: 2 if hasattr(e[0], "normal") else 1 for t, e in _tag_sets(mesh).items()}
-    if bad := [t for t in tags if '"' in t or not t.isprintable()]:
-        raise ValueError(f"the tag {bad[0]!r} cannot be the name of a physical group in Gmsh, which ends at a quotation mark or a line break: the file was not written")
+    if bad := [t for t in tags if '"' in t or not t.isprintable() or len(t.encode()) > 253]:       # Gmsh 4.15 cuts longer ones, and two groups can become one
+        raise ValueError(f"the tag {bad[0]!r} cannot be the name of a physical group in Gmsh, which ends at a quotation mark, a line break or after 253 bytes: the file was not written")
     return tags
 
 
@@ -855,7 +868,7 @@ def _groups(mesh, tags):
         yield from ((t, 0, len(c), 0, 1) for t, c in mesh.solid_cells.items())
 
 
-def numbering(mesh, format=".inp"):
+def numbering(mesh, format=".inp", materials=()):
     """Numbers and names that a mesh file gives to nodes, elements and sets.
 
     For programs that add to such a file, for example loads, sections or ties, or that read results.
@@ -868,6 +881,8 @@ def numbering(mesh, format=".inp"):
         Mesh.
     format : {".inp", ".bdf", ".nas", ".vtk", ".msh"}, optional
         Kind of file, Abaqus by default.
+    materials : sequence of str, optional
+        Names of materials that you will write into the ``.inp`` file yourself, as a mesh has none. They come back in the form that Abaqus reads.
 
     Returns
     -------
@@ -875,7 +890,8 @@ def numbering(mesh, format=".inp"):
         - ``"nodes"``: number of every node of ``mesh.nodes``, shape (n_nodes,); -1 for a node that is not written, as no element uses it;
         - ``"elements"``: ``{type: numbers}``, the numbers of the elements in the order of ``mesh.cells``. In ``.msh`` files of solids the types of ``mesh.surface_cells`` too;
         - ``"node_sets"`` and ``"element_sets"``: ``{tag: numbers}``, ascending;
-        - ``"node_set_names"`` and ``"element_set_names"``: ``{tag: name in the file}``. In ``.inp`` files a name that needs them has quotation marks.
+        - ``"node_set_names"`` and ``"element_set_names"``: ``{tag: name in the file}``. In ``.inp`` files a name that needs them has quotation marks;
+        - ``"material_names"``: the same for `materials`, ``{}`` without them.
 
         Abaqus: with the sets that are always there, ``NALL`` and ``E_<TYPE>``. Nastran: the file has no sets; the element sets are those that ``pid`` of :func:`write_bdf` takes.
         VTK: no sets, and all numbers begin at 0. Gmsh: the element sets are the physical groups, with the elements that belong to them.
@@ -883,7 +899,9 @@ def numbering(mesh, format=".inp"):
     Raises
     ------
     ValueError
-        If the format is unknown, or for a tag that the file cannot have as a name.
+        If the format is unknown, for a tag or a material that the file cannot have as a name, or if `materials` are given for another format than ``.inp``.
+    TypeError
+        If `materials` is not a list of texts.
 
     See Also
     --------
@@ -895,6 +913,14 @@ def numbering(mesh, format=".inp"):
     Notes
     -----
     The numbers follow from the mesh alone and are the same in every file of the same format. In ``.inp``, ``.bdf`` and ``.msh`` files nodes and elements are counted from 1.
+
+    Abaqus [1]_ drops the blanks of a name and the case of its letters unless it stands in quotation marks, and a comma ends it. Therefore names with other characters than letters, digits and ``_ : -``
+    are quoted, and those that differ by blanks and case only. A quoted name must be written with its quotation marks wherever it is used. Even then a name can have 80 characters at most, that
+    of a material must begin with a letter, and only ASCII is supported: a tag with other characters gives a warning, a material is refused.
+
+    References
+    ----------
+    .. [1] Dassault Systemes, *Abaqus Modeling*, "Input Syntax Rules", 2025.
 
     Examples
     --------
@@ -911,14 +937,22 @@ def numbering(mesh, format=".inp"):
     >>> rows = mesh.rows_of("web no 1")["quad4"]
     >>> k["elements"]["quad4"][rows].tolist()
     [1, 2, 3, 4]
+
+    A material for a section of this set:
+
+    >>> steel = numbering(mesh, materials=["Steel, S355"])["material_names"]["Steel, S355"]
+    >>> print(f"*SHELL SECTION, ELSET={k['element_set_names']['web no 1']}, MATERIAL={steel}")
+    *SHELL SECTION, ELSET="web no 1", MATERIAL="Steel, S355"
     """
     if format not in (".inp", ".bdf", ".nas", ".vtk", ".msh"):
         raise ValueError(f"numbering: unknown mesh format {format!r} (use .inp, .bdf, .nas, .vtk or .msh)")
+    if len(materials) and format != ".inp":
+        raise ValueError(f"numbering: materials: {format} files have no names of materials, only .inp files")
     first = 0 if format == ".vtk" else 1
     r = _used(mesh, _every(mesh) if format == ".msh" else None)[1]
     nodes, elements, n = np.where(r < 0, -1, r + first), {}, first
     written = lambda x: (lambda q: q[q >= 0])(nodes[x])
-    out = dict(nodes=nodes, elements=elements, node_sets={}, element_sets={}, node_set_names={}, element_set_names={})
+    out = dict(nodes=nodes, elements=elements, node_sets={}, element_sets={}, node_set_names={}, element_set_names={}, material_names=_material_labels(materials))
     if format == ".msh":
         tags = _group_names(mesh)
         every = _every(mesh)
@@ -974,7 +1008,8 @@ def write_inp(mesh, path, types=None, sets=True):
     Warns
     -----
     UserWarning
-        If a solid lies inside of others and has a tag of theirs on all its faces: its elements are not in the set of this tag.
+        If a solid lies inside of others and has a tag of theirs on all its faces: its elements are not in the set of this tag. Also if a tag has characters that are not ASCII, which
+        Abaqus does not support; the file has the encoding UTF-8.
 
     See Also
     --------
@@ -984,7 +1019,7 @@ def write_inp(mesh, path, types=None, sets=True):
     _known("Abaqus", mesh, ab)
     u, r = _used(mesh)
     nodes, elements, node_name, element_name = _named_sets(mesh) if sets else ({},) * 4
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8") as f:
         f.write("*HEADING\nstructCAD\n*NODE, NSET=NALL\n")
         f.writelines("%d, %.12g, %.12g, %.12g\n" % (i + 1, *mesh.nodes[n]) for i, n in enumerate(u))
         k = 0
@@ -1112,6 +1147,8 @@ def write_vtk(mesh, path, point_data=None):
     fields = {}
     for k, v in (point_data or {}).items():
         v = np.asarray(v)
+        if not str(k):
+            raise ValueError("point_data: a field needs a name that is not empty")
         if v.shape not in ((len(mesh.nodes),), (len(mesh.nodes), 3)):
             raise ValueError(f"point_data: the field {k!r} has the shape {v.shape} instead of ({len(mesh.nodes)},) or ({len(mesh.nodes)}, 3)")
         fields["".join(c if c.isascii() and c.isprintable() and c not in ' "%' else "".join(f"%{b:02X}" for b in c.encode()) for c in str(k))] = v[u]      # as VTK itself writes a name with spaces
@@ -1142,7 +1179,7 @@ def write_msh(mesh, path):
     Raises
     ------
     ValueError
-        If a tag has a quotation mark or a line break, which cannot be written.
+        If a tag has a quotation mark, a line break or more than 253 bytes, which Gmsh would cut.
 
     See Also
     --------
@@ -1161,7 +1198,7 @@ def write_msh(mesh, path):
     for t, a, b, phys, ent in _groups(mesh, tags):
         for row in (r[every[t][a:b]] + 1)[:, _GPERM.get(t, slice(None))]:
             rows.append(f"{_GMSH[t]} 2 {phys} {ent} " + " ".join(map(str, row)))
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8") as f:
         f.write("$MeshFormat\n2.2 0 8\n$EndMeshFormat\n")
         if ids:
             f.write(f"$PhysicalNames\n{len(ids)}\n" + "".join(f'{tags[t]} {i} "{t}"\n' for t, i in ids.items()) + "$EndPhysicalNames\n")
