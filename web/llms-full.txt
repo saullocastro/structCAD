@@ -423,7 +423,7 @@ Returns:
       Sheet of one face.
 Raises:
   ValueError
-      If the points do not form a grid or neighbouring rows coincide.
+      If the points do not form a grid, neighbouring rows coincide, or the grid closes or ends in a single point.
 Examples:
   >>> import structcad as sc
   >>> m = sc.Model()
@@ -451,7 +451,7 @@ Returns:
       Sheet of one face. ``info`` has "error", the largest distance at the points (length), and "n_control".
 Raises:
   ValueError
-      If not exactly one of `tol` and `n_control` is given or the points do not form a grid.
+      If not exactly one of `tol` and `n_control` is given, the points do not form a grid, or the grid closes or ends in a single point.
 Examples:
   >>> grid = [[(x, y, (x * y) ** 0.5) for y in range(1, 9)] for x in range(1, 9)]
   >>> import structcad as sc
@@ -647,7 +647,7 @@ Returns:
 Raises:
   ValueError
       If the numbers of points, knots and weights do not fit, if a weight is not positive, if the knots are not sorted and
-      clamped, or if a number is not finite.
+      clamped, if a number is not finite, or if the grid closes or ends in a single point.
 Examples:
   >>> import structcad as sc
   >>> s = sc.Model().nurbs_face([[(i, j, 0) for j in range(4)] for i in range(4)])
@@ -3296,7 +3296,7 @@ Mesh the shape with finite elements; see `structcad.mesh.mesh_shape`.
 See `/guide/08_meshing`.
 Parameters:
   size : float
-      Largest element size.
+      Largest wanted length of element sides; single ones come out longer.
   **kw
       Other arguments of `structcad.mesh.mesh_shape`, e.g. ``element="hex"`` or ``order=2``.
 Returns:
@@ -4065,7 +4065,8 @@ Parameters:
   shape : Shape
       Solids, sheets or wires. Shared faces and edges get common nodes.
   size : float
-      Largest element size, positive, in the unit of the model. Tetrahedra may be larger inside a solid, see ``inner``.
+      Largest wanted length of element sides, positive, in the unit of the model. Single sides come out longer: up to about 1.4 times in
+      triangles, and 2.5 times in quadrilaterals and inside a solid, see ``inner``.
   element : {"tri", "tet", "quad", "hex", "wedge"} or dict, optional
       ``"tri"``, the default, and ``"tet"`` are the same setting: triangles on sheets and tetrahedra in solids. ``"quad"``
       meshes sheets with quadrilaterals; a few triangles are left only where no convex quadrilateral fits, as in a cusp. ``"hex"`` and ``"wedge"`` fill solids that can be swept from a quadrilateral
@@ -7702,8 +7703,8 @@ Parameters:
   method : {"interpolate", "project"}, optional
       ``"interpolate"``, the default, takes the values at the nodes of the new mesh. ``"project"`` minimises the mean square of the
       difference and keeps the mean value.
-  outside : {"error", "nearest", "nan"}, optional
-      Points farther from this mesh than the size of an element, see `gradient`.
+  outside : {"error", "nearest"}, optional
+      What to do with points farther from this mesh than the size of an element, see `gradient`. A field needs a number at every node, so ``"nan"`` ends with an error if there are such points.
 Returns:
   NodalField
       Field on ``mesh``.

@@ -7242,6 +7242,7 @@ class Model:
 
         over the surfaces, each with :math:`p` parameters and :math:`n` points at the distances :math:`d_k`, where :math:`\sigma` is estimated from the points. Regions are joined, exchanged for simpler
         ones or given up while the sum falls. A cone instead of a cylinder needs evidence of about 4.6 standard deviations.
+        The two rings of points of a single band of facets on a cylinder or cone lie on a sphere as well: such a region is a cylinder or a cone.
 
         *Conditions.* Separate fits are not exactly tangent. The surfaces are changed as little as possible, measured with the inverse covariances :math:`C_i^{-1}` of the fits,
 
