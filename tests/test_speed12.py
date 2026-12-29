@@ -2,7 +2,6 @@
 import os
 import sys
 
-import numpy as np
 import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "python"))
@@ -28,11 +27,10 @@ def test_a_gap_at_the_limit_of_contact_is_judged_in_both_orders():
         assert len(sc.Assembly().add(p, "p").add(q, "q").contacts()) == 1
 
 
-def test_a_coil_is_drawn_the_same_from_far_and_from_the_side():
-    """Rays stop at the first face: visible and hidden lengths of a coil with equal turns grow linearly with the turns."""
-    def lengths(n):
-        m = sc.Model()
-        p = m.sweep(m.circle(.5, center=(5, 0, 0), normal=(0, 1, 0)), m.helix(5, pitch=2, turns=n)).project((1, .4, .3))
-        return np.array([p.length(visible=True), p.length(visible=False)])
-    a, b, c = (lengths(n) for n in (3, 5, 7))
-    assert np.allclose(c - b, b - a, rtol=1e-5)
+@pytest.mark.parametrize("turns, seen, hidden", [(3, 117.0083670518192, 19.545514779735885), (7, 249.8366197699179, 62.67370088326622)])
+def test_rays_that_stop_at_the_first_face_give_the_same_drawing(turns, seen, hidden):
+    """Lengths of the search that went on to the nearest face and tried Newton's method on every piece."""
+    m = sc.Model()
+    p = m.sweep(m.circle(.5, center=(5, 0, 0), normal=(0, 1, 0)), m.helix(5, pitch=2, turns=turns)).project((1, .4, .3))
+    assert p.length(visible=True) == pytest.approx(seen, rel=1e-8)
+    assert p.length(visible=False) == pytest.approx(hidden, rel=1e-8)

@@ -1172,3 +1172,15 @@ It is worked out only where something was taken for the same, so other cuts cost
   its own measured sagitta; what is not apart after eight steps goes to the search as before.
 - *The own end of a cylinder* (`mk_thicken`). The wall of a sheet consists of radial lines there, which meet cylinders about the same axis at their ends only.
 - Tried without gain: a cubic start for points of intersection edges (no Newton step less), and the sums of `moments_of` for spline faces (wings 4 to 7 % slower).
+
+## Pictures, rays and flat crossings (`shade.cpp`, `hlr.cpp`, `distance.cpp`, `offset.cpp`)
+- *Pictures.* The loops over all samples of `render.py` (depth buffer, depth maps of the lights, normals, smoothing) are in `shade.cpp`. They use the same formulas and the same random numbers as numpy did, so a picture keeps its pixels, but
+  for one step of 255 in one of a million.
+- *Rays of a drawing* (`Near::ray`). Whether a face hides a line is known at the first hit, so the search stops there. Newton's method starts only where the ray passes a triangle steeply against its deviation, or from the smallest pieces, which are all asked:
+  along a surface it creeps to the point where the outline itself touches, hundreds of times for each ray.
+- *Points of other outlines* (`cuts`). A root farther from an outline than four of its steps is not on it, and is not searched.
+- *Flat crossings* (`search`). Two parts that overlap by 3e-6 have faces that stay near each other for a long way. The search raises its tolerance after every 5000 steps, passed its own bound and reported "nothing near", or the depth of the
+  overlap, in one order of the parts. Where it ends without a proof it now asks `contact`, which finds the crossing itself. This costs time only there.
+- *Chords beside a common corner* (`beside` in `meets_itself`). They were left out, which was mostly hidden because other near chords led to the exact search. Two arcs from one corner lie in cones about their chords, with four times the sagitta over
+  the length as the angle. Cones that are apart prove it; else both arcs are halved towards the corner, and what is still open after eight steps goes to the exact search.
+- *Solver of the notebooks* (`notebooks/solid_fem.py`). Factors by nested dissection with dense matrices in single precision, as preconditioner of conjugate gradients that end at 1e-10.
