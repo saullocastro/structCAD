@@ -275,8 +275,9 @@ struct SplineNet {
 
 template <class P> struct Proj {
   static Vec3<P> fixed(const Surf<P> &s, const V2 &c) { if (s.type != ST::Nurbs) return s.template eval<P>(P(c.u), P(c.v)); Vec3<P> X, a, b; s.d1_fixed(c.u, c.v, X, a, b); return X; }
-  static void uv(const Surf<P> &s, const Surf<double> &s0, const Vec3<P> &X, const V2 *guess, P &u, P &v) {
-    V2 c = project(s0, val(X), guess); V3 x, a, b; s0.d1(c.u, c.v, x, a, b);
+  static void uv(const Surf<P> &s, const Surf<double> &s0, const Vec3<P> &X, const V2 *guess, P &u, P &v) { at(s, s0, X, project(s0, val(X), guess), u, v); }
+  static void at(const Surf<P> &s, const Surf<double> &s0, const Vec3<P> &X, const V2 &c, P &u, P &v) {      // c: the known place of the point
+    V3 x, a, b; s0.d1(c.u, c.v, x, a, b);
     if (s0.type == ST::Apex && c.u == 0 && c.v == 0) { u = v = P(0.0); return; }
     double aa = dot(a, a), ab = dot(a, b), bb = dot(b, b), D = aa * bb - ab * ab; if (!(D > 0)) { u = c.u; v = c.v; return; }
     Vec3<P> r = X - fixed(s, c); P ra = dot(Vec3<P>(a), r), rb = dot(Vec3<P>(b), r);
@@ -288,6 +289,7 @@ template <class P> struct Proj {
 template <> struct Proj<double> {
   static V3 fixed(const Surf<double> &s, const V2 &c) { return s.eval<double>(c.u, c.v); }
   static void uv(const Surf<double> &s, const Surf<double> &, const V3 &X, const V2 *g, double &u, double &v) { V2 c = project(s, X, g); u = c.u; v = c.v; }
+  static void at(const Surf<double> &, const Surf<double> &, const V3 &, const V2 &c, double &u, double &v) { u = c.u; v = c.v; }
   static double t(const Curve<double> &c, const Curve<double> &, const V3 &X, const double *g) { return project(c, X, g); }
 };
 }  // namespace sc

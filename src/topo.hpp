@@ -44,7 +44,7 @@ struct Model {
   Eval<double> &ev() const;                                  // evaluation at the current parameters
   std::vector<double> pvals() const; std::vector<double> basep;
   mutable std::unique_ptr<Eval<double>> ev_; mutable std::unordered_map<int, std::shared_ptr<Facets>> fc; mutable std::unordered_map<int, BBox> fbc; struct Outline { std::vector<std::pair<V2, V2>> seg; double a2 = 0;      /* twice the area in the chart */ mutable bool sound = false; BoxTree segs; mutable BoxTree edges; mutable std::vector<HE> he; mutable std::vector<double> reach; }; mutable std::unordered_map<int, std::shared_ptr<const Outline>> uvc;
-  struct Integral { std::array<double, 10> q; std::array<int, 2> fine; double L; V3 O; std::vector<double> ub; std::map<int, int> once; }; mutable std::unordered_map<int, Integral> fint[3];      // integrals of faces (volume, area) and edges at the current parameters: faces and edges never change; once: edges of a face that need fewer panels than fine[0]
+  struct Integral { std::array<double, 10> q; std::array<int, 2> fine; double L; V3 O; std::vector<double> ub; std::map<int, int> once; std::map<int, std::vector<double>> cut; }; mutable std::unordered_map<int, Integral> fint[3];      // integrals of faces (volume, area) and edges at the current parameters: faces and edges never change; once: edges of a face that need fewer panels than fine[0]; cut: the panels of each edge, if halving all alike is not enough
   mutable std::vector<std::shared_ptr<Facets>> oldf; mutable std::vector<std::shared_ptr<const Outline>> oldo; void refine(const std::map<int, std::set<double>> &at) const; bool untangle(int f) const;
   // construction
   Expr param(const std::string &name, double v);

@@ -543,6 +543,10 @@ because faces never change.
 - *Closest points on spline surfaces* (`project` in `src/geom.cpp`) start from the three nearest of up to 3721 seeds. The seeds lie in tiles with a ball around each, so most are never looked at. A second seed
   next to the point found is left out where the distance is proven to be convex in that patch: it would lead to the same point.
 
+Where the normal of a spline patch nearly vanishes at a point, as in twisted lofts, its length is as sharp as the tip of a cone. Halving all panels along the edges gains little there; after three rounds only
+those with a large error are halved, and each edge keeps its own (`Integral::cut`). An edge along a side of its patch takes its places in the chart from the parameter: the search from the neighbouring point
+could end elsewhere beside such a point. Twisted lofts were wrong by up to 1e-4 and are right to 1e-10 against two other rules, in 0.6 times the time.
+
 *Guide points of intersection edges* (`Model::add_isect`). A piece that turns by more than some 35 degrees is halved, whoever gives the points: an edge made again with equal steps missed the tip of an ellipse 0.02 wide, and a volume was wrong by 2.4e-8. Not beside a contact, where the Boolean has set the points.
 
 ## Closed form of intersection edges (`Model::closed_form`)
