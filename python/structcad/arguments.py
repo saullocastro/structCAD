@@ -294,7 +294,7 @@ MODEL = dict(
     wire={"*": wire}, face={"outer": wire, "*": wire}, coons={"*": wire}, gordon=dict(us=several(wire, 1, "curves"), vs=several(wire, 1, "curves")),
     fill=dict(boundary=wire, support=some, points=points(), continuity=either(lambda x, what: None, whole(0))), rect=dict(a=positive, b=positive, origin=point, center=point, **frame), box=dict(a=positive, b=positive, c=positive, origin=point, center=point),
     involute_spline=dict(size=tag, center=point, teeth=whole(1), module=positive, diameter=positive, internal=flag, allowance=not_negative, **frame),
-    polyhedron=dict(points=points(0), faces=several(several(whole(0), 3, "numbers of points"), 4, "faces")), wedge=dict(a=number, b=number, c=number, top=either(together(4, number, "the four limits (xmin, ymin, xmax, ymax)"), not_negative), origin=point),
+    polyhedron=dict(points=points(0), faces=several(several(whole(0), 3, "numbers of points"), 4, "faces")), wedge=dict(a=number, b=number, c=number, top=either(together(4, number, "the four limits (xmin, xmax, ymin, ymax)"), not_negative), origin=point),
     cylinder=dict(radius=positive, height=not_zero, diameter=positive, center=point, **turned), cone=dict(r1=not_negative, r2=not_negative, diameters=together(2, not_negative, "two diameters"), height=not_zero, **turned), sphere=dict(radius=positive, diameter=positive, center=point),
     torus=dict(R=positive, r=positive, center=point, axis=direction, xdir=direction), extrude=dict(shape=content, vector=move),
     revolve=dict(shape=content, angle=not_zero, axis=direction, origin=point), loft=dict(sections=several(content, 2, "sections"), ruled=flag, solid=flag, closed=flag, tangents=several(lambda x, what: None, 0, "tangents")),

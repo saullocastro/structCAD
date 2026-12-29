@@ -74,7 +74,7 @@ bent = m.polyline([(0, 0, 0), (w, 0, 0), (w, h, 0)]).fillet_corners(5).thicken(2
 fairing = m.loft([m.rect(40, 20), m.rect(30, 15, origin=(5, 2.5, 50)), m.rect(10, 5, origin=(15, 7.5, 90))])
 ```
 
-- Other curves: `m.polyline(points, closed=True)`, `m.circle(radius, center, normal)`, `m.arc(radius, start, end, center)`, `m.ellipse(a, b, center)`, `m.spline(points)`, `m.bspline(control, degree)`, `m.helix(radius, pitch=..., turns=...)`.
+- Other curves: `m.polyline(points, closed=True)`, `m.circle(radius, center, normal)`, `m.arc3(start, middle, end)` through three points, `m.arc(radius, start, end, center)` between two angles (not points), `m.ellipse(a, b, center)`, `m.spline(points)`, `m.bspline(control, degree)`, `m.helix(radius, pitch=..., turns=...)`.
 - `m.loft` and `m.sweep` of closed wires or sheets give solids. For the skin only: `m.loft(wires, solid=False)`, or `part.sheet(lambda f: ...)` for some faces of a solid. `ruled=True` joins the sections by straight lines.
 - `m.rect(a, b, origin, normal)` and `m.disk(radius, center, normal)` are plane sheets. Holes in a sheet: `m.face(outer, *holes)`, or subtract sheets.
 - `+` of sheets in one plane keeps the edges between them, and an extrusion then gives several solids. `(a + b).unify()` makes one face.

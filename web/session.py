@@ -81,6 +81,7 @@ def run(source, values=None):
     dict
         ``printed``, ``error`` (or None), ``results`` (titles) and ``values`` (parameters as the script gives them).
     """
+    before = _shown[:]
     _shown.clear()
     _declared.clear()
     _overrides.clear()
@@ -109,7 +110,10 @@ def run(source, values=None):
         error = _error(e)
     finally:
         api.Model.param, api.Model.at = _param, _at
-    return dict(printed=out.getvalue(), error=error, missing=missing, values=dict(_declared), results=[v.data.get("name") or f"result {i + 1}" for i, v in enumerate(_shown)])
+    results = [v.data.get("name") or f"result {i + 1}" for i, v in enumerate(_shown)]
+    if error or not results:                                # the page goes on showing the results from before
+        _shown[:] = before
+    return dict(printed=out.getvalue(), error=error, missing=missing, values=dict(_declared), results=results)
 
 
 def _error(e):
@@ -122,6 +126,7 @@ def _error(e):
 
 def read(path, kind, name=""):
     """Read a STEP or IGES file; the result is like that of a script."""
+    before = _shown[:]
     _shown.clear()
     try:
         with warnings.catch_warnings(record=True) as notes:
@@ -131,7 +136,9 @@ def read(path, kind, name=""):
             s.show(name=name, units="mm")
         return dict(printed="\n".join(str(w.message) for w in notes)[:PRINTED], error=None, results=[name])
     except Exception as e:
-        return dict(printed="", error=_error(e), results=[])
+        _shown[:] = before
+        t = str(e)                                          # what the parser says about numbers and lists of Python is no help here
+        return dict(printed="", error=t if t.startswith(("STEP", "IGES", "import", "not a")) else f"the file is damaged, or has something that is not supported ({type(e).__name__}: {t[:200]})", results=[])
 
 
 def scene(number=0):

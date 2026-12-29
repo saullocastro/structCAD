@@ -70,9 +70,16 @@ def test_export_knows_the_extension(tmp_path):
     assert (d["version"], d["units"], d["script"], d["faces"]) == (1, "mm", "x = 1", 8) and [p["name"] for p in d["params"]] == ["a", "r"]
 
 
+def _scene(text, binary=b""):
+    text += b" " * (-len(text) % 8)
+    return b"SCVIEW1\n" + np.array([len(text), len(binary)], "<u4").tobytes() + text + binary
+
+
 def test_damaged_files_are_refused():
     b = viewfile.write_scene(part().show().data, compress=False)
-    for bad, why in [(b"", "not a .scview"), (b"solid x", "not a .scview"), (b.replace(b"SCVIEW1", b"SCVIEW9"), "version"), (b[:-8], "bytes instead of"), (gzip.compress(b)[:100], "damaged"), (b.replace(b'"f4"', b'"O8"'), "unknown type")]:
+    for bad, why in [(b"", "not a .scview"), (b"solid x", "not a .scview"), (b.replace(b"SCVIEW1", b"SCVIEW9"), "version"), (b[:-8], "bytes instead of"), (gzip.compress(b)[:100], "damaged"), (b.replace(b'"f4"', b'"O8"'), "unknown type"),
+                     (b[:13], "bytes instead of"), (_scene(b"[" * 10**5 + b"]" * 10**5), "RecursionError"), (_scene(b"{x"), "damaged"), (_scene(b"[1]"), "not an object"), (_scene(b"\xff\xfe"), "damaged"),
+                     *((_scene(json.dumps(dict(x=dict(at=at, n=n, type="f4"))).encode(), bytes(8)), "outside") for at, n in ((-8, 1), (0, -1), (0, 3), (8, 1), ("0", 1), (0, 1e9), (True, 1)))]:
         with pytest.raises(ValueError, match=why):
             viewfile.read_scene(bad)
 
@@ -125,6 +132,32 @@ def test_measuring_with_the_kernel(tmp_path, page):
     assert json.loads(r)["error"] and scene is None
 
 
+def test_a_failed_run_keeps_the_results_before(tmp_path, page):
+    ok = session.run("import structcad as sc\nm = sc.Model()\nm.box(1, 2, 3).show(name='one')\nm.box(1, 1, 1).show(name='two')")
+    assert ok["results"] == ["one", "two"]
+    for bad in ("m.box(1, 1, 1)", "x = (", "1 + 1", "import structcad as sc\nsc.Model().box(1, 1, 1).show()\n1 / 0"):
+        r = session.run(bad)
+        assert r["error"] or not r["results"]
+        assert viewfile.read_scene(session.scene(1))["name"] == "two"
+    f = tmp_path / "a.iges"
+    part().export(str(f))
+    f.write_text(f.read_text().replace("D      1", "D  '   1"))
+    e = session.read(str(f), "iges")["error"]
+    assert e and not re.search("^  line|Traceback", e) and viewfile.read_scene(session.scene(1))["name"] == "two"
+
+
+@pytest.mark.parametrize("name", ["fan_blade", "plate", "cast_bracket"])
+def test_sliders_of_examples_can_go_to_their_ends(name):
+    with open(os.path.join(WEB, "examples", name + ".py"), encoding="utf-8") as f:
+        source = f.read()
+    session.run(source)
+    params = session._shown[0].data["params"]
+    for k in ("min", "max"):
+        assert all(k in p for p in params), "a slider without a range of its own goes from half to twice the value"
+        r = session.run(source, {p["name"]: p[k] for p in params})
+        assert r["error"] is None and r["results"], (k, r["error"])
+
+
 def blocks():
     with open(os.path.join(WEB, "llms.txt"), encoding="utf-8") as f:
         return re.findall(r"```python\n(.*?)```", f.read(), re.S)
@@ -152,8 +185,9 @@ def test_application_without_the_kernel(tmp_path):
     env = dict(os.environ, PYTHONPATH=os.pathsep.join([os.path.dirname(os.path.dirname(sc.__file__)), os.environ.get("PYTHONPATH", "")]))
     subprocess.run([sys.executable, os.path.join(WEB, "build.py"), str(out)], check=True, capture_output=True, env=env)
     t = {n: (out / n).read_text(encoding="utf-8") for n in ("index.html", "kernel.html", "llms.html", "sw.js", "app.js", "viewer.js", "files.js")}
-    kept = json.loads(re.search(r"FILES = (\[.*?\])", t["sw.js"])[1])
-    assert "__" not in t["sw.js"].split("\n")[1] and all((out / n).is_file() for n in kept if n != "./") and "examples/plate.scview" in kept
+    kept = json.loads(re.search(r"FILES = (\{.*?\})", t["sw.js"])[1])
+    assert not re.search("__(VERSION|FILES)__", t["sw.js"]) and {"index.html", "examples/plate.scview", "app.js"} <= set(kept) and "sw.js" not in kept
+    assert all(hashlib.sha256((out / n).read_bytes()).hexdigest() == q for n, q in kept.items())             # the page keeps no file with another sum
     # the policy is there, fits the inner script, and nothing would need a hole in it
     inner = re.search(r"<template><script>(.*?)</script>", t["kernel.html"], re.S)[1]
     assert "sha256-" + base64.b64encode(hashlib.sha256(inner.encode()).digest()).decode() in t["kernel.html"] and "connect-src 'none'" in t["kernel.html"]
