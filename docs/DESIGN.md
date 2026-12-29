@@ -1237,3 +1237,13 @@ It is worked out only where something was taken for the same, so other cuts cost
   `ShellModel.mesh(element="tet")` silently gave triangles and is refused.
 - *Three calls that became 3 to 12 % slower.* Points inside and distances of points: the sharper bound of the second derivatives (`SecondBound`, commit c812d87) summed over the spans of a knot row also where a piece lies within one, and the sums then never win; it is left out there.
   A coil read from STEP does the same work as before (839.0 and 839.2 million instructions for 5 turns). The time follows the place of the functions in the library: the older objects linked in the reverse order take 0.71 instead of 0.60 s. Differences of this size between two builds say nothing.
+
+## Places along wires, copies, sides of sheets (`stations.cpp`, `stations.py`, `reshape.py`)
+- *Two kinds of expressions.* `Arclen::at` is a series of second order about the present design, enough for shapes that a rebuild makes again. A user keeps the point of a station and builds on it, so `along` records four Newton steps
+  in the expression: it finds the root S(x) = l again for other parameters. The polynomials reach half a piece beyond their piece; without this a place that left its piece by a morph was off by 1e-8 to 1e-7 of the size (rounding, amplified by the extrapolation).
+- *Rebuild.* `Replay` copies expressions node by node. Coordinates measured on an edge cannot be copied, and polynomials fitted at the old values should not be. So the expressions of a station are nodes of their own, listed in `Anchors`; at such a node
+  `Replay` asks Python, which rebuilds the wire and finds the places anew. Everything that hangs on them is copied as before. A model without stations has an empty list and pays nothing.
+- *Speed of the curve.* `Arclen` halves its pieces until the points are exact. The speed converges later, at 1e-8 for an ellipse 2050 x 1200, so stations ask for `fine`. The other users keep their pieces, and their results every bit.
+- *Copies* (`copies`). One pass over the frames with `mk_transform`; no Python object per copy and no growing copy of the list of bodies, as `collect` has. The first copy of a row without names is the shape itself.
+- *Sides* (`orient`). The sign of n . v is looked at in all points of a triangulation, on plane faces its corners, where a linear function has its extremes. For whole sheets the integral over the triangles decides: for a direction it depends on the boundary only, so
+  it is zero to rounding for a tube seen from the side.

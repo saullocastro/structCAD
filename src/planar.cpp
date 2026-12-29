@@ -213,6 +213,7 @@ Body mk_offset_wire(Model &m, const Body &w, const Expr &d, int joint, const E3 
 Body mk_corners(Model &m, const Body &w, const std::vector<int> &verts, const Expr &a, const Expr &b, bool chamfer) { Plane2 p(m); p.read(w, nullptr); Body r; r.edges = p.corners(verts, a, b, chamfer); return r; }
 Body mk_trim(Model &m, const Body &w, const Expr *a, const Expr *b, const Body *wa, const Body *wb) { Plane2 p(m); p.read(w, nullptr, wa ? wa : wb, true); Body r; r.edges = p.cut_ends(a, b, wa, wb); return r; }
 Body mk_extend(Model &m, const Body &w, const Expr *a, const Expr *b, const Body *wa, const Body *wb, bool natural) { Plane2 p(m); p.read(w, nullptr, wa ? wa : wb, true, !wa && !wb); Body r; r.edges = p.extend(a, b, wa, wb, natural); return r; }
+E3 wire_normal(Model &m, const Body &w, const E3 *normal, double &area) { Plane2 p(m); p.read(w, normal); area = p.closed ? p.area() : 0; return p.n; }
 // The loops of a planar face: in its plane, simple, apart from each other, and the holes inside the outline but not inside each other.
 void check_loops(Model &m, int s, const std::vector<std::vector<HE>> &L) {
   const Surf<double> S = m.ev().surf(s); Plane2 p(m); p.N = S.normal(0, 0); BBox bx; for (auto &h : L[0]) bx.add(m.E[h.e].box);

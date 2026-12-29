@@ -2093,6 +2093,98 @@ Raises:
   TypeError
       If numbers are given besides a vector.
 
+### Shape.repeat(n=None, step=None, at=None, name=None)
+Copies of the shape as one shape: in a row, or at stations of a wire and turned with it.
+
+See `/stations`.
+Parameters:
+  n : int, optional
+      Number of copies, the shape itself included.
+  step : tuple, optional
+      Vector from one copy to the next, not zero (length).
+  at : structcad.stations.Stations, Station or list of them, optional
+      Places from `stations`, instead of `n` and `step`. The shape is drawn at the origin: its x axis goes along the tangent, its y axis along the normal and
+      its z axis along the binormal of every place.
+  name : str or list of str, optional
+      Tags the copies: with ``name="rib"`` all faces of copy k have the tag ``"rib0"``, ``"rib1"``, ... as well; a list has one tag for each copy. Shapes
+      without faces get the tags on their edges.
+Returns:
+  Shape
+      All copies side by side and not joined, copy after copy: with k solids in the shape, ``solids[i * k:(i + 1) * k]`` are those of copy i; the same holds for sheets
+      and wires. Tags are kept.
+Raises:
+  TypeError
+      If neither `n` with `step` nor `at` is given, or both.
+  ValueError
+      If a station has no normal, the shape has nothing to tag, or the number of names is not the number of copies.
+Examples:
+  Four upright plates in a row, and the second of them by its name:
+  >>> import structcad as sc
+  >>> m = sc.Model(t=2.0, d=500.0)
+  >>> r = m.box(m["t"], 30, 40).repeat(4, (m["d"], 0, 0), name="frame")
+  >>> len(r.solids), round(min(f.centroid[0] for f in r.faces_with("frame1")), 9)
+  (4, 500.0)
+  Blades that stand on a circle, along its axis; the section is drawn in the plane of tangent and normal:
+  >>> ring = m.circle(100)
+  >>> blade = m.rect(m["t"], 10, origin=(-m["t"] / 2, 0, 0)).extrude(50)
+  >>> b = blade.repeat(at=ring.stations(12), name="blade")
+  >>> len(b.solids), round(b.volume, 6)
+  (12, 12000.0)
+
+### Shape.stations(n=None, start=None, end=None, spacing=None, side=None, normal=None, face=None, up=None, corner='after', edges=None)
+Places at equal lengths along a wire, with point, tangent and normal as expressions.
+
+See `/stations`.
+Parameters:
+  n : int or list of float or Expr, optional
+      Number of places, at equal lengths from `start` to `end` with both included; a single one lies halfway. All around a closed wire the start is taken once, so the
+      distance is the length divided by n. Or a list of fractions, from 0 at `start` to 1 at `end`.
+  start, end : float, Expr or tuple, optional
+      Where the places begin and end: a length from the start of the wire, or a point ``(x, y, z)`` on it. Default: the whole wire. On a closed wire an end that
+      is not after the start is reached through the start of the wire; with the start alone, or if both are the same, the places go once around.
+  spacing : float or Expr, optional
+      Distance between the places along the wire (length), instead of `n`: places at `start`, `start` + `spacing`, ... as many as there is room for.
+  side : str, optional
+      Side of the normals. Plane wire: ``"left"`` (default) or ``"right"`` of an open one, looking along it with the normal of the plane upwards;
+      ``"outside"`` (default) or ``"inside"`` of a closed one. With `face`: ``"above"`` (default), along the normal of the face, or ``"below"``.
+  normal : tuple, optional
+      Normal of the plane of the wire; needed for a straight wire that is not in a plane z = const. Default: the normal with a positive largest component, as in `offset_wire`.
+  face : Shape or Face, optional
+      Sheet or solid with the face on which the wire lies: the normals are those of the face. A single `Face` cannot be rebuilt, ``shape.sheet("tag")`` can.
+  up : tuple, optional
+      For any wire: the normal is the part of this direction at right angles to the tangent.
+  corner : {"after", "before", "mean"}, optional
+      Tangent at a place that lies in a corner of the wire: that of the edge after it (default), of the edge before it, or the mean direction of both. ``Station.turn`` is
+      the angle of the corner. At the ends of an open wire there is one edge only.
+  edges : str or callable, optional
+      Tag or rule ``edge -> bool`` that chooses the edges of a solid or a sheet; they must form one wire.
+Returns:
+  structcad.stations.Stations
+      A sequence of `structcad.stations.Station`; slices are possible, ``stations[1:-1]``.
+Raises:
+  TypeError
+      If not exactly one of `n` and `spacing` is given.
+  ValueError
+      If a length or a point is not on the wire (the message has its distance), the end lies before the start on an open wire, the edges are no single wire, or `side` does not fit.
+      A normal that does not exist is refused when it is asked for.
+Examples:
+  An ellipse divided into parts of the same length, while its half axes are parameters:
+  >>> import structcad as sc
+  >>> m = sc.Model(a=3.0, b=2.0)
+  >>> w = m.ellipse(m["a"], m["b"])
+  >>> s = w.stations(8)
+  >>> round(float(s[2].point[1]), 9), round(float(s[1].distance) * 8 / w.length, 9)
+  (2.0, 1.0)
+  From a point to another one, and every 1.5 from a length on:
+  >>> len(w.stations(5, start=(m["a"], 0, 0), end=(0, m["b"], 0))), len(w.stations(spacing=1.5, start=1.0, end=6.0))
+  (5, 4)
+  Pins at right angles to a sheet, along one of its edges:
+  >>> tube = m.circle(m["a"]).extrude(5)
+  >>> rim = tube.stations(6, edges=lambda e: e.midpoint[2] > 4.9, face=tube)
+  >>> pins = m.cylinder(0.1, 1, axis=(0, 1, 0)).repeat(at=rim)
+  >>> len(pins.solids)
+  6
+
 ### Shape.rotate(angle, axis=(0, 0, 1), origin=(0, 0, 0))
 Turn the shape about an axis.
 Parameters:
@@ -3076,6 +3168,37 @@ Examples:
   >>> closed.info["changes"][-1], round(closed.volume, 6)
   ('a closed part became a solid', 6.283185)
 
+### Shape.orient(direction=None, away=None, towards=None, faces=None, whole=False)
+Turn the faces of open sheets so that their normals point to a chosen side.
+
+See `/stations`.
+Parameters:
+  direction : tuple, optional
+      Direction to which the normals shall point: the angle between them is less than a right angle.
+  away, towards : tuple, optional
+      Instead of a direction: a point ``(x, y, z)``, or an axis ``(point, direction)``. The normals point away from it, or towards it.
+  faces : callable, str or list of Face, optional
+      Rule ``face -> bool``, a tag, or faces. The other faces keep their normals. By default all faces of the sheets.
+  whole : bool, default False
+      False: every face is decided by itself, and refused if it has no clear side. True: connected faces are first turned to one side
+      together, and each connected sheet is then decided as a whole by its projected area.
+Returns:
+  Shape
+      The shape with turned faces; their places, tags and expressions stay. ``info["turned"]`` is the list of the faces that were turned, as faces of the new shape,
+      ``info["changes"]`` says it in words, also if nothing was turned.
+Raises:
+  TypeError
+      If not exactly one of `direction`, `away` and `towards` is given.
+  ValueError
+      If a face or a sheet has no clear side: the message names it. If there is no open sheet, or a sheet has only one side, like a Moebius strip.
+Examples:
+  >>> import structcad as sc
+  >>> m = sc.Model(r=2.0)
+  >>> tube = m.circle(m["r"]).extrude(5)
+  >>> inside = tube.orient(towards=((0, 0, 0), (0, 0, 1)))
+  >>> [round(sum(a * b for a, b in zip(f.point, f.normal)), 9) for f in inside.faces], inside.info["changes"]
+  ([-2.0, -2.0], ['2 of 2 faces were turned'])
+
 ### Shape.crossings()
 Curves in which faces of the shape run through each other.
 
@@ -3693,6 +3816,35 @@ Parameters:
 Returns:
   tuple of Expr
       ``(x, y, z)``, usable to define further geometry.
+
+### Edge.stations(n=None, start=None, end=None, spacing=None, side=None, normal=None, face=None, up=None)
+Places at equal lengths along the edge, from its start to its end; see `Shape.stations` for the arguments.
+
+See `/stations`.
+Parameters:
+  n : int or list of float or Expr, optional
+      Number of places, both ends included, or fractions of the length from 0 to 1.
+  start, end : float, Expr or tuple, optional
+      First and last place: a length from the start of the edge, or a point on it. Default: the whole edge.
+  spacing : float or Expr, optional
+      Distance between the places along the edge (length), instead of `n`.
+  side : {"left", "right", "above", "below"}, optional
+      Side of the normals.
+  normal : tuple, optional
+      Normal of the plane of the edge.
+  face : Face or Shape, optional
+      Sheet on which the edge lies.
+  up : tuple, optional
+      Direction whose part at right angles to the edge is the normal.
+Returns:
+  structcad.stations.Stations
+      Places with points, tangents and normals as expressions.
+Examples:
+  >>> import structcad as sc
+  >>> m = sc.Model(a=3.0)
+  >>> e = m.box(m["a"], 1, 1).edges[0]
+  >>> [round(s.distance.value / e.length, 9) for s in e.stations(3)]
+  [0.0, 0.5, 1.0]
 
 ### Edge.tag(name)
 Add a tag to the edge.

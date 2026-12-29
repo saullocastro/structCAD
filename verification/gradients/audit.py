@@ -852,6 +852,25 @@ C.update({
 })
 
 
+def _rib_section(m):
+    return m.polyline([(.1, 0, 0), (0, 0, 0), (0, m["h"], 0)]).extrude((0, 0, 1))
+
+
+def _slanted_tube(m):
+    return m.cylinder(m["r"], 4) - m.box(9, 9, 9, origin=(-4.5, -4.5, 0)).rotate(m["q"], X).translate(0, 0, 2)
+
+
+C.update({
+    "stations-ellipse": (lambda m: _rib_section(m).repeat(at=m.ellipse(m["a"], m["b"]).stations(7)), dict(a=3., b=2., h=.3)),
+    "stations-between-points": (lambda m: _rib_section(m).repeat(at=m.ellipse(m["a"], 2).stations(5, start=(0, 2, 0), end=(0, -2, 0), side="inside")[1:-1]), dict(a=3., h=.3)),
+    "stations-spline": (lambda m: _rib_section(m).repeat(at=m.spline([(0, 0, 0), (1, m["b"], 0), (2, 0, 1), (4, 1, 0)]).stations([.2, .45, .9], up=(0, 0, 1))), dict(b=1., h=.3)),
+    "stations-intersection": (lambda m: _rib_section(m).repeat(at=_slanted_tube(m).stations(5, edges=lambda e: e.type == "intersection", face=_slanted_tube(m).sheet(lambda f: f.type == "cylinder"))), dict(r=1., q=.5, h=.3)),
+    "stations-point": (lambda m: m.box(9, 9, 1, center=(0, 0, 0)) - m.cylinder(.3, 3, center=m.ellipse(m["a"], m["b"]).stations(7)[1].point), dict(a=3., b=2.)),
+    "repeat-row": (lambda m: m.cylinder(m["r"], 1).repeat(4, (m["d"], 0, m["d"] / 9)), dict(r=1., d=3.)),
+    "orient": (lambda m: m.circle(m["r"]).extrude(3).orient(towards=((0, 0, 0), Z)).thicken(m["t"], "above"), dict(r=2., t=.2)),
+})
+
+
 def run(k):
     f, p = C[k]
     t = time.time()
