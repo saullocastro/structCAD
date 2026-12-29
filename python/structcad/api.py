@@ -5050,7 +5050,7 @@ class Shape:
         Parameters
         ----------
         size : float
-            Largest element size.
+            Largest wanted length of element sides; single ones come out longer.
         **kw
             Other arguments of :func:`structcad.mesh.mesh_shape`, e.g. ``element="hex"`` or ``order=2``.
 

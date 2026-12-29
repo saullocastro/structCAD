@@ -140,3 +140,14 @@ def test_triangles_of_one_band_and_flat_ends_with_a_tolerance(name):
             continue
         assert sorted({f.type for f in q.faces}) == kinds, noise
         assert q.volume == pytest.approx(s.volume, rel=max(1e-6, 60 * noise))
+
+
+def test_sizes_grow_from_a_vertex_along_a_straight_edge():
+    # ten samples along the edge missed the growth: 14 equal elements of 0.088, then one of 0.507; three to six times too many nodes
+    m = sc.Model()
+    s = m.rect(20, 4)
+    e = next(q for q in s.edges if q.midpoint[1] == 0)
+    v = next(q for q in e.vertices if q.point[0] == 0)
+    M = s.mesh(2., sizes={v: .05})
+    d = np.diff(np.sort(M.nodes[M.nodes_of(e)][:, 0]))
+    assert d[0] < .07 and (d[1:] / d[:-1]).max() < 1.8 and len(d) == 18          # the integral of ds / h is 17.7

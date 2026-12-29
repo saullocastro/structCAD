@@ -81,6 +81,10 @@ struct Mesher {
   static double at_length(const std::vector<double> &x, const std::vector<double> &y, double z) { size_t k = std::upper_bound(x.begin(), x.end(), z) - x.begin(); k = std::min(x.size() - 1, std::max<size_t>(1, k)); const double d = x[k] - x[k - 1]; return d > 0 ? y[k - 1] + (y[k] - y[k - 1]) * (z - x[k - 1]) / d : y[k]; }      // y(z), linear between the values
   // Sizes at points of an edge: its fractions, lengths and places.
   struct Tab { std::vector<double> f, s, h; std::vector<V3> x; };
+  // Between two samples whose sizes differ by more than a factor of two, as beside a vertex with a small size on a long straight edge, more samples: else all elements there get the same length.
+  void steep(int e, Tab &t) { bool any = false; for (size_t i = 1; i < t.h.size(); i++) any = any || std::max(t.h[i], t.h[i - 1]) > 2 * std::min(t.h[i], t.h[i - 1]); if (!any) return; Tab r; for (size_t i = 0; i < t.h.size(); i++) {
+      if (i) { const double a = t.h[i - 1], b = t.h[i], z = std::log(b / a); if (std::fabs(z) > std::log(2.0)) { const int k = (int)std::ceil(std::fabs(z) / 0.2); for (int j = 1; j < k; j++) { const double h = a * std::exp(z * j / k), w = (h - a) / (b - a), f = t.f[i - 1] + w * (t.f[i] - t.f[i - 1]); r.f.push_back(f); r.s.push_back(t.s[i - 1] + w * (t.s[i] - t.s[i - 1])); r.h.push_back(h); r.x.push_back(m.epoint(e, f)); } } }
+      r.f.push_back(t.f[i]); r.s.push_back(t.s[i]); r.h.push_back(t.h[i]); r.x.push_back(t.x[i]); } t = r; }
   // The size grows across a face as it does along its edges. Without it the coarse edge of a narrow ring lies beside a fine one, as at a shoulder with a small fillet, and all triangles
   // between them are flat. An edge hands its smaller sizes on to its other face, so it is repeated until little changes.
   void across(const std::vector<int> &fs, std::map<int, Tab> &tab) {
@@ -111,7 +115,7 @@ struct Mesher {
       for (size_t i = n - 1; i-- > 0;) t.h[i] = std::min(t.h[i], t.h[i + 1] + g * (t.s[i + 1] - t.s[i])); }
     if (!o.quads) across(fs, tab);
     if (!o.rows.empty()) { std::set<int> known(es.begin(), es.end()); for (auto &r : o.rows) if (!known.count(r.first)) throw std::invalid_argument("rows: the shape has no edge " + std::to_string(r.first)); row_heights(fs, [&](int e) { const Tab &t = tab.at(e); double z = 0; for (double h : t.h) z += h; return z / t.h.size(); }); }
-    for (int e : es) { Tab &t = tab[e]; const Edge &E = m.E[e]; const size_t n = t.f.size(); auto &q = I[e];
+    for (int e : es) { Tab &t = tab[e]; const Edge &E = m.E[e]; steep(e, t); const size_t n = t.f.size(); auto &q = I[e]; q.assign(n, 0);
       for (size_t i = 1; i < n; i++) q[i] = q[i - 1] + (t.s[i] - t.s[i - 1]) * 0.5 * (1 / t.h[i] + 1 / t.h[i - 1]);
       if (!(q[n - 1] < 1e7)) throw std::runtime_error("mesh: edge " + std::to_string(e) + " would need more than ten million elements: the geometry has no usable curvature there");
       double span = q[n - 1]; int first = 0; if (auto z = starts.find(e); z != starts.end()) { auto &a = z->second[0], &b = z->second[1]; const double L = t.s.back(), s0 = a.empty() ? 0 : a.back(), s1 = b.empty() ? 0 : b.back(); first = std::max(0, (int)a.size() - 1) + std::max(0, (int)b.size() - 1); if (!(s0 + s1 < 0.9 * L)) { char c[200]; std::snprintf(c, sizeof c, "rows: edge %d is %.6g long and has no room for rows of the height %.6g at its ends", e, L, s0 + s1); throw std::invalid_argument(c); } span = at_length(t.s, q, L - s1) - at_length(t.s, q, s0); }

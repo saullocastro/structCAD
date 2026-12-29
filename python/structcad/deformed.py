@@ -508,8 +508,8 @@ class NodalField:
         method : {"interpolate", "project"}, optional
             ``"interpolate"``, the default, takes the values at the nodes of the new mesh. ``"project"`` minimises the mean square of the
             difference and keeps the mean value.
-        outside : {"error", "nearest", "nan"}, optional
-            Points farther from this mesh than the size of an element, see :meth:`gradient`.
+        outside : {"error", "nearest"}, optional
+            What to do with points farther from this mesh than the size of an element, see :meth:`gradient`. A field needs a number at every node, so ``"nan"`` ends with an error if there are such points.
 
         Returns
         -------

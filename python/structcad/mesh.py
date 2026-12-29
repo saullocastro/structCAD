@@ -326,7 +326,8 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     shape : Shape
         Solids, sheets or wires. Shared faces and edges get common nodes.
     size : float
-        Largest element size, positive, in the unit of the model. Tetrahedra may be larger inside a solid, see ``inner``.
+        Largest wanted length of element sides, positive, in the unit of the model. Single sides come out longer: up to about 1.4 times in
+        triangles, and 2.5 times in quadrilaterals and inside a solid, see ``inner``.
     element : {"tri", "tet", "quad", "hex", "wedge"} or dict, optional
         ``"tri"``, the default, and ``"tet"`` are the same setting: triangles on sheets and tetrahedra in solids. ``"quad"``
         meshes sheets with quadrilaterals; a few triangles are left only where no convex quadrilateral fits, as in a cusp. ``"hex"`` and ``"wedge"`` fill solids that can be swept from a quadrilateral
