@@ -41,7 +41,7 @@ Geometry
       - walls that are normal to the pull direction somewhere, upright steps in the parting line, walls that run into a hole, a boss or another wall, angles at which an edge vanishes
       - :doc:`../draft`
     * - Sweeps, lofts
-      - Frenet frames at an inflection; sections with corners at a kink that leaves its plane; kinks with several sections. No end slopes for lofts of sections with holes
+      - Frenet frames at an inflection; sections with corners at a kink that leaves its plane; kinks with several sections. No end slopes for lofts of sections with holes. ``loft`` warns when the body crosses itself, but can miss a crossing that is hardly there: ``check()`` finds it
       - :doc:`../sweeps_lofts_features`
     * - Threads
       - :meth:`.Shape.thread` marks them or cuts them; no rounded roots, tolerances or tapered threads
