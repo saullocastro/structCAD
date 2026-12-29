@@ -234,8 +234,14 @@ def swept_parts(shape, cuts=None):
 
     def straight_through(s, at):
         """Those of the planes that are square to the path: the surfaces and the other edges leave them at right angles. The seams along a bend can lie in one plane as well."""
-        E, out = [(e, *(np.array(e.point_at(q)) for q in (0.0, 1e-3, 0.999, 1.0))) for e in s.edges], []
-        for k, n, x in at:
+        E, out, one = [(e, *(np.array(e.point_at(q)) for q in (0.0, 1e-3, 0.999, 1.0))) for e in s.edges], [], []
+        for k, n, x in at:                                                  # solids beside each other have edges in the same plane
+            q = next((q for q in one if abs(abs(q[1] @ n) - 1) < 1e-9 and abs((x - q[2]) @ n) < 1e-7 * size), None)
+            if q:
+                q[0].extend(i for i in k if i not in q[0])
+            else:
+                one.append((list(k), n, x))
+        for k, n, x in one:
             own, F = set(k), [f for i in k for f in E[i][0].faces]
             X = np.array([p for i in k for p in (E[i][1], E[i][4])])
             ways = [q - p for i, (_, a, b, c, d) in enumerate(E) if i not in own for p, q in ((a, b), (d, c)) if (np.linalg.norm(X - p, axis=1) < 1e-7 * size).any()]
@@ -257,6 +263,59 @@ def swept_parts(shape, cuts=None):
             if not on or not np.any(on, axis=0).all():
                 return False
         return True
+
+    def lines(s, ids):
+        """Lines still to be drawn along the sides of the solids: a side with four corners has a point of a neighbour between two of them, as where the seams of two pieces are at
+        different angles. Each entry: edge and its end at the point, edge along the piece and its end on the same side."""
+        out, solids, number, seen = [], s.solids, {e.index: i for i, e in enumerate(s.edges)}, set()
+        for f in {f.index: f for i in ids for f in solids[i].faces}.values():
+            left = [(number[e.index], *(np.array(e.point_at(q)) for q in (0.0, 1e-3, 0.999, 1.0))) for e in f.edges]
+            loop, near = [(*left.pop(0), 0)], 1e-7 * size
+            while left:                                                      # in the order of the outline: the last entry says if an edge runs backwards
+                end = loop[-1][1 if loop[-1][5] else 4]
+                k = next(((i, w) for i, e in enumerate(left) for w in (0, 1) if np.linalg.norm(e[4 if w else 1] - end) < near), None)
+                if k is None:
+                    break
+                loop.append((*left.pop(k[0]), k[1]))
+            if left or len(loop) < 5:
+                continue
+            go = [((c - d), (a - b)) if w else (b - a, d - c) for _, a, b, c, d, w in loop]
+            turn = [np.linalg.norm(np.cross(go[i - 1][1], go[i][0])) > 1e-2 * np.linalg.norm(go[i - 1][1]) * np.linalg.norm(go[i][0]) or go[i - 1][1] @ go[i][0] < 0 for i in range(len(loop))]
+            if sum(turn) != 4:
+                continue
+            k = turn.index(True)
+            loop, turn, sides = loop[k:] + loop[:k], turn[k:] + turn[:k], []
+            for e, c in zip(loop, turn):
+                if c:
+                    sides.append([])
+                sides[-1].append(e)
+            for i in range(4):
+                along = sides[(i + 1) % 4]
+                if len(sides[i]) < 2 or len(along) != 1:
+                    continue
+                for e in sides[i][:-1]:
+                    key = (e[0], along[0][0])
+                    if key not in seen:
+                        seen.add(key)
+                        out.append((e[0], 0.0 if e[5] else 1.0, along[0][0], 1.0 if along[0][5] else 0.0))
+        return out
+
+    def aligned(s, now):
+        """The solids with lines along their sides from the points of their neighbours, until all have the same; None if this does not help."""
+        said = []
+        for _ in range(len(s.solids) + 1):
+            job = lines(s, now[2]) if now[2] else ()
+            if not job:
+                break
+            with warnings.catch_warnings(record=True) as w:
+                warnings.simplefilter("always")
+                try:
+                    s = m._new("_along", s, job, len(s.edges))
+                except (ValueError, RuntimeError):
+                    return None
+            said += w
+            now = rate(s)
+        return None if now[2] else (s, now, said)
 
     s = shape.unify()
     if cuts is not None:
@@ -303,14 +362,15 @@ def swept_parts(shape, cuts=None):
                 if q[1][0] < now[0]:
                     break
             else:
-                return None
+                q = aligned(s, now)
+                return q and (*q[:2], said + q[2])
             s, now, at = q[0], q[1], None
             said += q[2]
         return s, now, said
 
     now, least, idle = rate(s), None, 0
     if now[2]:
-        whole = pieces(s, now)                                              # the cylinder of a face can help one piece and spoil the next
+        whole = aligned(s, now) or pieces(s, now)                           # the cylinder of a face can help one piece and spoil the next
         if whole:
             for w in whole[2]:
                 _warn(str(w.message))

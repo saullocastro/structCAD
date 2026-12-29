@@ -8780,6 +8780,30 @@ class Model:
         o, a, b = (at[i][0].expr_at(at[i][1]) for i in (0, j, k))
         return self.cylinder(size, size, origin=o, axis=_cross(_vsub(a, o), _vsub(b, o)))._b
 
+    def _along_(self, s, at, n):
+        """The shape with lines on its faces: from the end q of the edge k in the way in which the edge j runs from its end w, straight or on an arc (mesh.swept_parts)."""
+        if len(s.edges) != n:
+            raise ValueError(f"swept_parts: the shape has {len(s.edges)} edges for these parameters instead of {n}: divide it again")
+        E, tools = s.edges, []
+        for k, q, j, w in at:
+            p, (a, b, c) = E[k].expr_at(q), (E[j].expr_at(x) for x in (w, 0.5, 1.0 - w))
+            if E[j].type == "line":
+                tools.append(self.line(p, tuple(x + z - y for x, y, z in zip(p, a, c))))
+                continue
+            u, v = _vsub(b, a), _vsub(c, a)                               # the arc turns about the centre o of the circle through a, b and c
+            z = _cross(u, v)
+            uu, vv, zz = _dot(u, u), _dot(v, v), _dot(z, z)
+            o = tuple(x + y / (2 * zz) for x, y in zip(a, _cross(tuple(uu * g - vv * h for g, h in zip(v, u)), z)))
+            z = tuple(x / sqrt(zz) for x in z)
+            r, x = _vsub(a, o), _vsub(p, o)
+            up, side = tuple(_dot(x, z) * y for y in z), _cross(z, x)
+            turned = []
+            for g in (_vsub(b, o), _vsub(c, o)):
+                cs, sn = _dot(r, g) / _dot(r, r), _dot(z, _cross(r, g)) / _dot(r, r)
+                turned.append(tuple(i + h + (y - h) * cs + t * sn for i, h, y, t in zip(o, up, x, side)))
+            tools.append(self.arc3(p, *turned))
+        return s.fragment(*tools)._b
+
     def _halves_(self, s, a, b):
         """The two parts a and b of a divided shape s with their common faces (mesh.swept_parts).
 
