@@ -1913,6 +1913,9 @@ class Shape:
         """
         if self._b.free_edges and start is None and end is None:
             raise ValueError("between(): give a start, an end or both")
+        for q, what in ((start, "start"), (end, "end")):
+            if isinstance(q, Station) and q._root.model is not self.model:
+                raise ValueError(f"between(): the {what} is a station of another model: build both in one model, or carry() them")
         return self.model._new("_between", self, *(tuple(q) if q is not None and hasattr(q, "__len__") else q for q in (start, end)))
 
     def extend(self, start=None, end=None, natural=False):

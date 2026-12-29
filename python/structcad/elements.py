@@ -125,6 +125,26 @@ def _jac(name, X, c, xi):
     return solid_jacobians(X, c, D)
 
 
+_TYPES = {"line2": 2, "line3": 3, "tri3": 3, "tri6": 6, "quad4": 4, "quad8": 8, "quad9": 9, "tet4": 4, "tet10": 10, "hex8": 8, "hex20": 20, "wedge6": 6, "wedge15": 15, "pyramid5": 5, "pyramid13": 13}
+
+
+def _checked(X, cells, name):
+    """Nodes and elements as arrays. A negative number would silently be a node counted from the end."""
+    X, out = np.asarray(X, float), {}
+    if X.ndim != 2 or X.shape[1] != 3:
+        raise ValueError(f"{name}: X: node coordinates of the shape (n, 3) are needed, not {X.shape}")
+    for k, c in cells.items():
+        if k not in _TYPES:
+            raise ValueError(f"{name}: unknown type of element {k!r}; there are {', '.join(_TYPES)}")
+        c = np.asarray(c)
+        if c.ndim != 2 or c.shape[1] != _TYPES[k] or c.dtype.kind not in "iu":
+            raise ValueError(f"{name}: {k!r} needs whole numbers of the shape (n, {_TYPES[k]}), not {c.dtype} {c.shape}")
+        if c.size and not 0 <= c.min() <= c.max() < len(X):
+            raise ValueError(f"{name}: {k!r} has the node {c.min() if c.min() < 0 else c.max()}, but the {len(X)} nodes are numbered from 0 to {len(X) - 1}")
+        out[k] = c
+    return X, out
+
+
 def measure(X, cells):
     r"""Length, area or volume of finite elements.
 
@@ -170,6 +190,7 @@ def measure(X, cells):
     >>> print(round(measure(X, {"quad4": np.array([[0, 1, 2, 3]])}), 9))
     2.0
     """
+    X, cells = _checked(X, cells, "measure")
     t = 0.0
     for k, c in cells.items():
         p, w = _rule(k.rstrip("0123456789"))
@@ -210,7 +231,7 @@ def sizes(X, cells, dX=None):
     Raises
     ------
     ValueError
-        If `dX` does not have three derivatives for every node.
+        If `dX` does not have three derivatives for every node, a type of element is unknown, or a node does not exist.
 
     See Also
     --------
@@ -236,6 +257,7 @@ def sizes(X, cells, dX=None):
     >>> sizes(X, {"tri3": np.array([[1, 4, 2]]), "quad4": np.array([[0, 1, 2, 3]])})["quad4"].round(9).tolist()
     [2.0]
     """
+    X, cells = _checked(X, cells, "sizes")
     if dX is not None:
         dX = np.asarray(dX, float)
         if dX.ndim != 3 or dX.shape[:2] != (len(X), 3):
@@ -306,27 +328,35 @@ def quality(X, cells, normals=None):
     of the straight-sided elements through the corner nodes. In elements of surfaces :math:`J` is the area of the normal
     :math:`x_\xi \times x_\eta`, negative where this vector points against the exact normal of the surface. Without ``normals``, and
     in elements of lines, it is a norm and never negative, so elements that are folded over are not counted as inverted.
+
+    An element whose corners lie on one point or on one line has the Jacobian 0 everywhere. It counts as inverted with the ratio 0; angles between sides of the length zero are nan.
     """
+    X, cells = _checked(X, cells, "quality")
     out = {}
     for k, c in cells.items():
+        if not len(c):
+            continue
         kind, nodes, _ = _poly(k)
         pts = np.vstack([nodes, _rule(kind)[0]])
         J = _jac(k, X, c, pts)
         if normals and k in normals:
             D = np.einsum("ank,eni->eaik", _dN(k, pts), X[c])
             J = J * _signs(X, c, _N(k, pts), np.cross(D[..., 0], D[..., 1]), *normals[k])
-        r = {"n": len(c), "min_jacobian_ratio": float((J.min(1) / np.abs(J).max(1)).min()), "inverted": int((J.min(1) <= 0).sum())}
+        big = np.abs(J).max(1)
+        r = {"n": len(c), "min_jacobian_ratio": float((J.min(1) / np.where(big > 0, big, 1)).min()), "inverted": int((J.min(1) <= 0).sum())}
         if kind in ("tri", "quad"):
             n = 3 if kind == "tri" else 4
             A = []
             for i in range(n):
                 a, b = X[c[:, (i + 1) % n]] - X[c[:, i]], X[c[:, (i - 1) % n]] - X[c[:, i]]
-                A.append(np.degrees(np.arccos(np.clip((a * b).sum(1) / np.linalg.norm(a, axis=1) / np.linalg.norm(b, axis=1), -1, 1))))
+                with np.errstate(invalid="ignore", divide="ignore"):
+                    A.append(np.degrees(np.arccos(np.clip((a * b).sum(1) / np.linalg.norm(a, axis=1) / np.linalg.norm(b, axis=1), -1, 1))))
             r["min_angle"], r["max_angle"] = float(np.min(A)), float(np.max(A))
             r["mean_min_angle"] = float(np.min(A, axis=0).mean())
         if kind == "tet":
             f = [np.cross(X[c[:, a]] - X[c[:, d]], X[c[:, b]] - X[c[:, d]]) for a, b, d in ((1, 3, 2), (0, 2, 3), (0, 3, 1), (0, 1, 2))]
-            f = [q / np.linalg.norm(q, axis=1)[:, None] for q in f]
+            with np.errstate(invalid="ignore", divide="ignore"):
+                f = [q / np.linalg.norm(q, axis=1)[:, None] for q in f]
             A = [np.degrees(np.arccos(np.clip(-(f[i] * f[j]).sum(1), -1, 1))) for i in range(4) for j in range(i)]
             r["min_dihedral"], r["max_dihedral"] = float(np.min(A)), float(np.max(A))
         out[k] = r

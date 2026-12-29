@@ -14,6 +14,7 @@ import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "python"))
 import structcad as sc
+from structcad import elements
 from structcad.io import numbering
 from structcad.mesh import from_arrays
 from structcad.patches import patches
@@ -344,3 +345,48 @@ def test_names_in_files_of_gmsh_and_vtk(tmp_path):
             _named(bad).export(str(tmp_path / "b.msh"))
     with pytest.raises(ValueError, match="not empty"):
         mesh.export(str(tmp_path / "a.vtk"), point_data={"": np.zeros(4)})
+
+
+# ---------------------------------------------------------------- input that was answered wrongly without a word
+def test_sizes_look_at_their_input():
+    X = np.array([(0, 0, 0), (1, 0, 0), (0, 1, 0), (5, 5, 0.0)])
+    for f in (elements.sizes, elements.measure, elements.quality):
+        f(X.tolist(), {"tri3": [(0, 1, 2)]})                          # lists too
+        for cells, message in (({"tri3": [(0, 1, -1)]}, "the node -1, but the 4 nodes"), ({"tri3": [(0, 1, 9)]}, "the node 9"), ({"tri7": [(0, 1, 2)]}, "unknown type of element 'tri7'"),
+                               ({"tri3": [(0, 1, 2, 3)]}, r"\(n, 3\), not int64 \(1, 4\)"), ({"tri3": [(0, 1, 2.0)]}, "whole numbers")):
+            with pytest.raises(ValueError, match=message):
+                f(X, cells)
+        with pytest.raises(ValueError, match=r"\(n, 3\) are needed, not \(4, 2\)"):
+            f(X[:, :2], {"tri3": [(0, 1, 2)]})
+
+
+@pytest.mark.filterwarnings("error")
+def test_quality_of_elements_without_an_area():
+    b = from_arrays([(0, 0, 0), (1, 0, 0), (0, 1, 0)], {"tri3": [(0, 0, 1), (0, 1, 2)]})
+    q = b.quality()["tri3"]
+    assert q["min_jacobian_ratio"] == 0 and q["inverted"] == 1 and math.isnan(q["min_angle"])
+    c = b.cells["tri3"]
+    c[:] = 0                                                           # a copy, as from other meshes
+    assert b.measure() == pytest.approx(0.5)
+    with pytest.raises(TypeError, match="set 'a' is None"):
+        from_arrays(b.nodes, b.cells, {"a": None})
+
+
+def test_other_input_that_is_refused():
+    m = sc.Model(a=2.0)
+    mesh = m.box(m["a"], 1, 1).mesh(1.0)
+    with pytest.raises(ValueError, match="no surface for the parameters a=0"):
+        mesh.normals_at(mesh.shape.faces_with("ymax")[0], [(0, 0, 0)], a=0.0)
+    s = mesh.shape.solids[0]
+    assert np.array_equal(mesh.rows_of(m.collect(s, s))["tet4"], np.arange(len(mesh.cells["tet4"])))
+    with pytest.raises(TypeError, match=r"^cells_of\(\)"):
+        mesh.cells_of(3)
+    line = m.line((0, 0, 0), (m["a"], 0, 0))
+    other = sc.Model(a=2.0)
+    with pytest.raises(ValueError, match="start is a station of another model"):
+        line.between(other.line((0, 0, 0), (2, 0, 0)).stations(3)[1])
+    with pytest.raises(TypeError, match="a mesh is needed, not Shape"):
+        numbering(line)
+    assert numbering(mesh, ".INP")["nodes"][0] == 1
+    with pytest.raises(ValueError, match="no Nastran element for quad9"):
+        numbering(from_arrays(np.eye(9, 3), {"quad9": [range(9)]}), ".bdf")

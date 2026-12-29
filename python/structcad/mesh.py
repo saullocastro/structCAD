@@ -1319,7 +1319,7 @@ class FEMesh:
         for k in own:
             if k not in mine:
                 raise ValueError(f"{entity!r} is no solid of the meshed shape, which has {len(mine)}: take it from mesh.shape.solids")
-        return [mine[k] for k in own]
+        return sorted({mine[k] for k in own})
 
     def rows_of(self, entity):
         """Which elements belong to a part of the shape, as rows of the arrays of elements.
@@ -1385,7 +1385,7 @@ class FEMesh:
         elif isinstance(entity, (Edge, Face)):
             dim, own = 1 if isinstance(entity, Edge) else 2, [_on(self.shape, type(entity), entity)]
         else:
-            raise TypeError(f"rows_of(): a Face, an Edge, a solid or a tag is needed, not {type(entity).__name__}")
+            raise TypeError(f"{_asked('rows_of')}(): a Face, an Edge, a solid or a tag is needed, not {type(entity).__name__}")
         out = {}
         for i in own:
             for k, a, b in self._places[dim - 1].get(i, ()):
@@ -1423,7 +1423,7 @@ class FEMesh:
         KeyError
             If a parameter is unknown.
         ValueError
-            If the face does not belong to the meshed shape.
+            If the face does not belong to the meshed shape, or has no surface for these parameters.
         TypeError
             If `face` is not a face.
 
@@ -1443,6 +1443,7 @@ class FEMesh:
           is measured to it and the normal is that of the surface there, so the way from the surface to the point does not follow the normal. `feet` shows this: beyond the end, and only there,
           ``x - feet`` is not parallel to the normal.
 
+        The surface is that of the shape for the parameters: in a mesh from :meth:`deformed` that before the deformation, so the distances of its nodes are not zero.
         A list of points that follow each other closely is the fastest, as each search begins at the last result.
 
         Examples
@@ -1473,6 +1474,8 @@ class FEMesh:
         if X.ndim != 2:
             raise ValueError(f"normals_at(): X: points of the shape (n, 3) are needed, not {X.shape}")
         n, d, S = self._m.normals(i, X, p)
+        if not np.isfinite(d).all():
+            raise ValueError(f"normals_at(): {face!r} has no surface for the parameters {', '.join(f'{k}={v:g}' for k, v in zip(self.names, p))}: it has collapsed")
         n = n if face._side > 0 else 0.0 - n
         return (n, d, S) if feet else (n, d)
 
@@ -2276,6 +2279,8 @@ class ArrayMesh(FEMesh):
         for name, s in (sets or {}).items():
             if not isinstance(name, str) or not name:
                 raise TypeError(f"from_arrays(): sets: the name of a set is a text that is not empty, not {name!r}")
+            if s is None:
+                raise TypeError(f"from_arrays(): the set {name!r} is None: numbers of nodes or a dict of elements are needed; an empty list makes an empty set")
             if not isinstance(s, dict):
                 s = {"nodes": s}
             elif not set(s) & {"nodes", "elements"}:
@@ -2295,15 +2300,15 @@ class ArrayMesh(FEMesh):
             self._sets[name] = {"dim": dims.pop() if dims else 0, "nodes": n, "elements": rows}
 
     _m, _e, _t, _q, _v, _places, shape, model = (_needs_shape(k) for k in ("_m", "_e", "_t", "_q", "_v", "_places", "shape", "model"))
-    solid_cells = property(lambda self: dict(self._cells[2]), doc=FEMesh.solid_cells.__doc__)
-    surface_cells = property(lambda self: dict(self._cells[1]), doc="""Elements of surfaces that were given; see :attr:`FEMesh.surface_cells`.
+    solid_cells = property(lambda self: _copied(self._cells[2]), doc=FEMesh.solid_cells.__doc__)
+    surface_cells = property(lambda self: _copied(self._cells[1]), doc="""Elements of surfaces that were given; see :attr:`FEMesh.surface_cells`.
 
         Returns
         -------
         dict
             ``{type: connectivity}``.
         """)
-    line_cells = property(lambda self: dict(self._cells[0]), doc="""Elements of lines that were given; see :attr:`FEMesh.line_cells`.
+    line_cells = property(lambda self: _copied(self._cells[0]), doc="""Elements of lines that were given; see :attr:`FEMesh.line_cells`.
 
         Returns
         -------
@@ -2405,6 +2410,11 @@ class ArrayMesh(FEMesh):
         raise ValueError("deformed: this mesh was made by from_arrays() and has no shape, which is needed here; for moved nodes use from_arrays(mesh.nodes + U, mesh.cells, sets)")
 
 
+def _copied(cells):
+    """New arrays, as every other mesh gives them: who changes them does not change the mesh."""
+    return {k: c.copy() for k, c in cells.items()}
+
+
 def _numbers(x, n, what):
     """Sorted numbers from 0 to n - 1, each once."""
     x = np.ravel(np.asarray(x))
@@ -2441,7 +2451,7 @@ def from_arrays(nodes, cells, sets=None):
     ValueError
         If an array has the wrong shape, a type of element is unknown, or a number does not exist.
     TypeError
-        If the name of a set is not a text.
+        If the name of a set is not a text, or a set is None.
 
     See Also
     --------

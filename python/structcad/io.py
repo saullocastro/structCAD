@@ -899,9 +899,10 @@ def numbering(mesh, format=".inp", materials=()):
     Raises
     ------
     ValueError
-        If the format is unknown, for a tag or a material that the file cannot have as a name, or if `materials` are given for another format than ``.inp``.
+        If the format is unknown, for a tag or a material that the file cannot have as a name, if `materials` are given for another format than ``.inp``, or
+        for elements that Nastran does not have.
     TypeError
-        If `materials` is not a list of texts.
+        If `mesh` is no mesh, or `materials` is not a list of texts.
 
     See Also
     --------
@@ -944,10 +945,16 @@ def numbering(mesh, format=".inp", materials=()):
     >>> print(f"*SHELL SECTION, ELSET={k['element_set_names']['web no 1']}, MATERIAL={steel}")
     *SHELL SECTION, ELSET="web no 1", MATERIAL="Steel, S355"
     """
+    from .mesh import FEMesh
+    if not isinstance(mesh, FEMesh):
+        raise TypeError(f"numbering: a mesh is needed, not {type(mesh).__name__}")
+    format = format.lower() if isinstance(format, str) else format                # as the extension of a file
     if format not in (".inp", ".bdf", ".nas", ".vtk", ".msh"):
         raise ValueError(f"numbering: unknown mesh format {format!r} (use .inp, .bdf, .nas, .vtk or .msh)")
     if len(materials) and format != ".inp":
         raise ValueError(f"numbering: materials: {format} files have no names of materials, only .inp files")
+    if format in (".bdf", ".nas"):
+        _known("Nastran", mesh, _NASTRAN)
     first = 0 if format == ".vtk" else 1
     r = _used(mesh, _every(mesh) if format == ".msh" else None)[1]
     nodes, elements, n = np.where(r < 0, -1, r + first), {}, first
@@ -1040,6 +1047,10 @@ def write_inp(mesh, path, types=None, sets=True):
             f.writelines(", ".join(map(str, n[i:i + 12] + 1)) + "\n" for i in range(0, len(n), 12))
 
 
+_NASTRAN = {"line2": "CBAR", "tri3": "CTRIA3", "tri6": "CTRIA6", "quad4": "CQUAD4", "quad8": "CQUAD8", "tet4": "CTETRA", "tet10": "CTETRA",
+            "hex8": "CHEXA", "hex20": "CHEXA", "wedge6": "CPENTA", "wedge15": "CPENTA", "pyramid5": "CPYRAM", "pyramid13": "CPYRAM"}
+
+
 def write_bdf(mesh, path, pid=1):
     """Write a mesh as bulk data of Nastran.
 
@@ -1084,10 +1095,8 @@ def write_bdf(mesh, path, pid=1):
     >>> [sum(r[2] == k for r in rows) for k in ("1", "2")]
     [8, 4]
     """
-    nm = {"line2": "CBAR", "tri3": "CTRIA3", "tri6": "CTRIA6", "quad4": "CQUAD4", "quad8": "CQUAD8", "tet4": "CTETRA", "tet10": "CTETRA",
-          "hex8": "CHEXA", "hex20": "CHEXA", "wedge6": "CPENTA", "wedge15": "CPENTA", "pyramid5": "CPYRAM", "pyramid13": "CPYRAM"}
     pm = {"hex20": [*range(12), 16, 17, 18, 19, 12, 13, 14, 15], "wedge15": [*range(9), 12, 13, 14, 9, 10, 11]}
-    _known("Nastran", mesh, nm)
+    _known("Nastran", mesh, _NASTRAN)
     u, r = _used(mesh)
     own = None
     if isinstance(pid, dict):
@@ -1116,7 +1125,7 @@ def write_bdf(mesh, path, pid=1):
                     d = mesh.nodes[u[row[1] - 1]] - mesh.nodes[u[row[0] - 1]]
                     w += ["0.", "0.", "1."] if np.hypot(d[0], d[1]) > 1e-3 * abs(d[2]) else ["1.", "0.", "0."]
                 L = [w[i:i + 8] for i in range(0, len(w), 8)]
-                f.write(f"{nm[t]:<8}" + "\n        ".join("".join(f"{q:>8}" for q in l) for l in L) + "\n")
+                f.write(f"{_NASTRAN[t]:<8}" + "\n        ".join("".join(f"{q:>8}" for q in l) for l in L) + "\n")
         f.write("ENDDATA\n")
 
 
