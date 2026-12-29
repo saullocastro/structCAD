@@ -287,6 +287,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../stations.html">
+    Places along a wire, copies, and the side of sheets
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../blends.html">
     Fillets and chamfers
   </a>
@@ -986,6 +993,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../curves_fill.html">
     Curves from points, planar wires and filling
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../stations.html">
+    Places along a wire, copies, and the side of sheets
   </a>
 </li>
 
@@ -2949,6 +2963,19 @@ say that the largest plane face is a cut face. The next candidate is the largest
 A coil read from STEP does the same work as before (839.0 and 839.2 million instructions for 5 turns). The time follows the place of the functions in the library: the older objects linked in the reverse order take 0.71 instead of 0.60 s. Differences of this size between two builds say nothing.</p></li>
 </ul>
 </section>
+<section id="places-along-wires-copies-sides-of-sheets-stations-cpp-stations-py-reshape-py">
+<h2>Places along wires, copies, sides of sheets (<code class="docutils literal notranslate"><span class="pre">stations.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">stations.py</span></code>, <code class="docutils literal notranslate"><span class="pre">reshape.py</span></code>)<a class="headerlink" href="#places-along-wires-copies-sides-of-sheets-stations-cpp-stations-py-reshape-py" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><em>Two kinds of expressions.</em> <code class="docutils literal notranslate"><span class="pre">Arclen::at</span></code> is a series of second order about the present design, enough for shapes that a rebuild makes again. A user keeps the point of a station and builds on it, so <code class="docutils literal notranslate"><span class="pre">along</span></code> records four Newton steps
+in the expression: it finds the root S(x) = l again for other parameters. The polynomials reach half a piece beyond their piece; without this a place that left its piece by a morph was off by 1e-8 to 1e-7 of the size (rounding, amplified by the extrapolation).</p></li>
+<li><p><em>Rebuild.</em> <code class="docutils literal notranslate"><span class="pre">Replay</span></code> copies expressions node by node. Coordinates measured on an edge cannot be copied, and polynomials fitted at the old values should not be. So the expressions of a station are nodes of their own, listed in <code class="docutils literal notranslate"><span class="pre">Anchors</span></code>; at such a node
+<code class="docutils literal notranslate"><span class="pre">Replay</span></code> asks Python, which rebuilds the wire and finds the places anew. Everything that hangs on them is copied as before. A model without stations has an empty list and pays nothing.</p></li>
+<li><p><em>Speed of the curve.</em> <code class="docutils literal notranslate"><span class="pre">Arclen</span></code> halves its pieces until the points are exact. The speed converges later, at 1e-8 for an ellipse 2050 x 1200, so stations ask for <code class="docutils literal notranslate"><span class="pre">fine</span></code>. The other users keep their pieces, and their results every bit.</p></li>
+<li><p><em>Copies</em> (<code class="docutils literal notranslate"><span class="pre">copies</span></code>). One pass over the frames with <code class="docutils literal notranslate"><span class="pre">mk_transform</span></code>; no Python object per copy and no growing copy of the list of bodies, as <code class="docutils literal notranslate"><span class="pre">collect</span></code> has. The first copy of a row without names is the shape itself.</p></li>
+<li><p><em>Sides</em> (<code class="docutils literal notranslate"><span class="pre">orient</span></code>). The sign of n . v is looked at in all points of a triangulation, on plane faces its corners, where a linear function has its extremes. For whole sheets the integral over the triangles decides: for a direction it depends on the boundary only, so
+it is zero to rounding for a tube seen from the side.</p></li>
+</ul>
+</section>
 </section>
 
 
@@ -3068,6 +3095,7 @@ A coil read from STEP does the same work as before (839.0 and 839.2 million inst
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#faces-that-fit-and-edges-that-are-far-distance-cpp-props-cpp-offset-cpp">Faces that fit, and edges that are far (<code class="docutils literal notranslate"><span class="pre">distance.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">props.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">offset.cpp</span></code>)</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#pictures-rays-and-flat-crossings-shade-cpp-hlr-cpp-distance-cpp-offset-cpp">Pictures, rays and flat crossings (<code class="docutils literal notranslate"><span class="pre">shade.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">hlr.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">distance.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">offset.cpp</span></code>)</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#near-fits-blanks-and-eight-corners-repairs1-december-2026">Near fits, blanks and eight corners (repairs1, December 2026)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#places-along-wires-copies-sides-of-sheets-stations-cpp-stations-py-reshape-py">Places along wires, copies, sides of sheets (<code class="docutils literal notranslate"><span class="pre">stations.cpp</span></code>, <code class="docutils literal notranslate"><span class="pre">stations.py</span></code>, <code class="docutils literal notranslate"><span class="pre">reshape.py</span></code>)</a></li>
 </ul>
   </nav></div>
 

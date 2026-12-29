@@ -290,6 +290,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../stations.html">
+    Places along a wire, copies, and the side of sheets
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../blends.html">
     Fillets and chamfers
   </a>
@@ -994,6 +1001,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../stations.html">
+    Places along a wire, copies, and the side of sheets
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../blends.html">
     Fillets and chamfers
   </a>
@@ -1521,6 +1535,7 @@
 <li class="toctree-l1"><a class="reference internal" href="model.html">Parameters and constructions (<code class="docutils literal notranslate"><span class="pre">Model</span></code>)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="shape.html">Operations and measures (<code class="docutils literal notranslate"><span class="pre">Shape</span></code>)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="entities.html">Faces, edges and vertices</a></li>
+<li class="toctree-l1"><a class="reference internal" href="stations.html">Places along a wire (<code class="docutils literal notranslate"><span class="pre">structcad.stations</span></code>)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="expressions.html">Expressions</a></li>
 </ul>
 <p aria-level="2" class="caption" role="heading"><span class="caption-text">Meshes and results</span></p>
@@ -1727,6 +1742,43 @@
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="structcad.reshape.orient">
+<span class="sig-prename descclassname"><span class="pre">structcad.reshape.</span></span><span class="sig-name descname"><span class="pre">orient</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">model</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">s</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">how</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">to</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">chosen</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">whole</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.reshape.orient" title="Link to this definition">#</a></dt>
+<dd><p>Turn faces of open sheets to a chosen side, see <a class="reference internal" href="shape.html#structcad.api.Shape.orient" title="structcad.api.Shape.orient"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.api.Shape.orient()</span></code></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>model</strong><span class="classifier">Model</span></dt><dd><p>Model of the shape.</p>
+</dd>
+<dt><strong>s</strong><span class="classifier">Shape</span></dt><dd><p>Shape with open sheets.</p>
+</dd>
+<dt><strong>how</strong><span class="classifier">{“direction”, “away”, “towards”}</span></dt><dd><p>Meaning of <span class="math notranslate nohighlight">\(to\)</span>.</p>
+</dd>
+<dt><strong>to</strong><span class="classifier">tuple</span></dt><dd><p>Direction, point, or axis as a pair (point, direction).</p>
+</dd>
+<dt><strong>chosen</strong><span class="classifier">list of int or None</span></dt><dd><p>Numbers of the faces to look at; None: all faces of the sheets.</p>
+</dd>
+<dt><strong>whole</strong><span class="classifier">bool</span></dt><dd><p>Decide connected sheets as a whole.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt><strong>body</strong><span class="classifier">_core.Body</span></dt><dd></dd>
+<dt><strong>info</strong><span class="classifier">dict</span></dt><dd><p><code class="docutils literal notranslate"><span class="pre">&quot;turned&quot;</span></code>, the new faces, and <code class="docutils literal notranslate"><span class="pre">&quot;changes&quot;</span></code>, in words.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>ValueError</dt><dd><p>If a face or a sheet has no clear side.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="structcad.reshape.fill_holes">
 <span class="sig-prename descclassname"><span class="pre">structcad.reshape.</span></span><span class="sig-name descname"><span class="pre">fill_holes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">model</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">b</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">how</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tol</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.reshape.fill_holes" title="Link to this definition">#</a></dt>
 <dd><p>Close the holes of open sheets.</p>
@@ -1852,6 +1904,7 @@
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.reshape.dimension"><code class="docutils literal notranslate"><span class="pre">dimension()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.reshape.defeature"><code class="docutils literal notranslate"><span class="pre">defeature()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.reshape.same_side"><code class="docutils literal notranslate"><span class="pre">same_side()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.reshape.orient"><code class="docutils literal notranslate"><span class="pre">orient()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.reshape.fill_holes"><code class="docutils literal notranslate"><span class="pre">fill_holes()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.reshape.trim"><code class="docutils literal notranslate"><span class="pre">trim()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.reshape.crossings"><code class="docutils literal notranslate"><span class="pre">crossings()</span></code></a></li>

@@ -43,6 +43,7 @@ Edge
 .. automethod:: Edge.curvature_at
 .. automethod:: Edge.curvature_expr_at
 .. automethod:: Edge.expr_at
+.. automethod:: Edge.stations
 .. automethod:: Edge.tag
 
 Vertex

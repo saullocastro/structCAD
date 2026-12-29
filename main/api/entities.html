@@ -54,7 +54,7 @@
     <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
-    <link rel="next" title="Expressions" href="expressions.html" />
+    <link rel="next" title="Places along a wire (structcad.stations)" href="stations.html" />
     <link rel="prev" title="Operations and measures (Shape)" href="shape.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
@@ -285,6 +285,13 @@
 <li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../curves_fill.html">
     Curves from points, planar wires and filling
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../stations.html">
+    Places along a wire, copies, and the side of sheets
   </a>
 </li>
 
@@ -994,6 +1001,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../stations.html">
+    Places along a wire, copies, and the side of sheets
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../blends.html">
     Fillets and chamfers
   </a>
@@ -1521,6 +1535,7 @@
 <li class="toctree-l1"><a class="reference internal" href="model.html">Parameters and constructions (<code class="docutils literal notranslate"><span class="pre">Model</span></code>)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="shape.html">Operations and measures (<code class="docutils literal notranslate"><span class="pre">Shape</span></code>)</a></li>
 <li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Faces, edges and vertices</a></li>
+<li class="toctree-l1"><a class="reference internal" href="stations.html">Places along a wire (<code class="docutils literal notranslate"><span class="pre">structcad.stations</span></code>)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="expressions.html">Expressions</a></li>
 </ul>
 <p aria-level="2" class="caption" role="heading"><span class="caption-text">Meshes and results</span></p>
@@ -2210,6 +2225,8 @@ edges at a face that two solids share.</p>
 <dl class="simple">
 <dt><a class="reference internal" href="#structcad.api.Edge.expr_at" title="structcad.api.Edge.expr_at"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Edge.expr_at</span></code></a></dt><dd><p>The same point as expressions.</p>
 </dd>
+<dt><a class="reference internal" href="#structcad.api.Edge.stations" title="structcad.api.Edge.stations"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Edge.stations</span></code></a></dt><dd><p>Places at equal lengths.</p>
+</dd>
 </dl>
 </div>
 <p class="rubric">Notes</p>
@@ -2356,11 +2373,66 @@ curvature of the surface <span class="math notranslate nohighlight">\(i\)</span>
 <dl class="simple">
 <dt><a class="reference internal" href="#structcad.api.Vertex.expr" title="structcad.api.Vertex.expr"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Vertex.expr</span></code></a></dt><dd><p>Coordinates of a vertex; the same limit holds for <a class="reference internal" href="shape.html#structcad.api.Shape.rebuild" title="structcad.api.Shape.rebuild"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Shape.rebuild()</span></code></a>.</p>
 </dd>
+<dt><a class="reference internal" href="#structcad.api.Edge.stations" title="structcad.api.Edge.stations"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Edge.stations</span></code></a></dt><dd><p>Places at fractions of the length, without this limit.</p>
+</dd>
 </dl>
 </div>
 <p class="rubric">Notes</p>
 <p>The derivatives follow a place on the curve. On an interpolating spline whose points move it keeps its fraction between two of these points,
 not the fraction <span class="math notranslate nohighlight">\(f\)</span> of the whole range; the two differ along the curve only.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.api.Edge.stations">
+<span class="sig-prename descclassname"><span class="pre">Edge.</span></span><span class="sig-name descname"><span class="pre">stations</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">n</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">start</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">end</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">spacing</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">side</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">normal</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">face</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">up</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Edge.stations" title="Link to this definition">#</a></dt>
+<dd><p>Places at equal lengths along the edge, from its start to its end; see <a class="reference internal" href="shape.html#structcad.api.Shape.stations" title="structcad.api.Shape.stations"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Shape.stations()</span></code></a> for the arguments.</p>
+<p>See <a class="reference internal" href="../stations.html"><span class="doc">Places along a wire, copies, and the side of sheets</span></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>n</strong><span class="classifier">int or list of float or Expr, optional</span></dt><dd><p>Number of places, both ends included, or fractions of the length from 0 to 1.</p>
+</dd>
+<dt><strong>start, end</strong><span class="classifier">float, Expr or tuple, optional</span></dt><dd><p>First and last place: a length from the start of the edge, or a point on it. Default: the whole edge.</p>
+</dd>
+<dt><strong>spacing</strong><span class="classifier">float or Expr, optional</span></dt><dd><p>Distance between the places along the edge (length), instead of <span class="math notranslate nohighlight">\(n\)</span>.</p>
+</dd>
+<dt><strong>side</strong><span class="classifier">{“left”, “right”, “above”, “below”}, optional</span></dt><dd><p>Side of the normals.</p>
+</dd>
+<dt><strong>normal</strong><span class="classifier">tuple, optional</span></dt><dd><p>Normal of the plane of the edge.</p>
+</dd>
+<dt><strong>face</strong><span class="classifier">Face or Shape, optional</span></dt><dd><p>Sheet on which the edge lies.</p>
+</dd>
+<dt><strong>up</strong><span class="classifier">tuple, optional</span></dt><dd><p>Direction whose part at right angles to the edge is the normal.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>structcad.stations.Stations</dt><dd><p>Places with points, tangents and normals as expressions.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="shape.html#structcad.api.Shape.stations" title="structcad.api.Shape.stations"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.stations</span></code></a></dt><dd><p>Along a whole wire.</p>
+</dd>
+<dt><a class="reference internal" href="#structcad.api.Edge.expr_at" title="structcad.api.Edge.expr_at"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Edge.expr_at</span></code></a></dt><dd><p>A place at a fraction of the parameter, which is in general not a fraction of the length.</p>
+</dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>The direction is that of the edge, from <code class="docutils literal notranslate"><span class="pre">vertices[0]</span></code> to <code class="docutils literal notranslate"><span class="pre">vertices[1]</span></code>. For <a class="reference internal" href="shape.html#structcad.api.Shape.rebuild" title="structcad.api.Shape.rebuild"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Shape.rebuild()</span></code></a> the edge must come from <a class="reference internal" href="shape.html#structcad.api.Shape.edges" title="structcad.api.Shape.edges"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Shape.edges</span></code></a> of a
+shape with a recipe; it is found again on the rebuilt curve as the tags are. If this is not clear, it is refused, and <a class="reference internal" href="shape.html#structcad.api.Shape.stations" title="structcad.api.Shape.stations"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Shape.stations()</span></code></a> with <code class="docutils literal notranslate"><span class="pre">edges=</span></code> is the way.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">a</span><span class="o">=</span><span class="mf">3.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">e</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"a"</span><span class="p">],</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">edges</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="nb">round</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">distance</span><span class="o">.</span><span class="n">value</span> <span class="o">/</span> <span class="n">e</span><span class="o">.</span><span class="n">length</span><span class="p">,</span> <span class="mi">9</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">e</span><span class="o">.</span><span class="n">stations</span><span class="p">(</span><span class="mi">3</span><span class="p">)]</span>
+<span class="go">[0.0, 0.5, 1.0]</span>
+</pre></div>
+</div>
 </dd></dl>
 
 <dl class="py method">
@@ -2555,11 +2627,11 @@ where the change happens.</p>
       </div>
     </a>
     <a class="right-next"
-       href="expressions.html"
+       href="stations.html"
        title="next page">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">next</p>
-        <p class="prev-next-title">Expressions</p>
+        <p class="prev-next-title">Places along a wire (<code class="docutils literal notranslate"><span class="pre">structcad.stations</span></code>)</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>
@@ -2614,6 +2686,7 @@ where the change happens.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Edge.curvature_at"><code class="docutils literal notranslate"><span class="pre">Edge.curvature_at()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Edge.curvature_expr_at"><code class="docutils literal notranslate"><span class="pre">Edge.curvature_expr_at()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Edge.expr_at"><code class="docutils literal notranslate"><span class="pre">Edge.expr_at()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Edge.stations"><code class="docutils literal notranslate"><span class="pre">Edge.stations()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Edge.tag"><code class="docutils literal notranslate"><span class="pre">Edge.tag()</span></code></a></li>
 </ul>
 </li>

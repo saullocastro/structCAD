@@ -290,6 +290,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../stations.html">
+    Places along a wire, copies, and the side of sheets
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../blends.html">
     Fillets and chamfers
   </a>
@@ -994,6 +1001,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../stations.html">
+    Places along a wire, copies, and the side of sheets
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../blends.html">
     Fillets and chamfers
   </a>
@@ -1521,6 +1535,7 @@
 <li class="toctree-l1"><a class="reference internal" href="model.html">Parameters and constructions (<code class="docutils literal notranslate"><span class="pre">Model</span></code>)</a></li>
 <li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Operations and measures (<code class="docutils literal notranslate"><span class="pre">Shape</span></code>)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="entities.html">Faces, edges and vertices</a></li>
+<li class="toctree-l1"><a class="reference internal" href="stations.html">Places along a wire (<code class="docutils literal notranslate"><span class="pre">structcad.stations</span></code>)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="expressions.html">Expressions</a></li>
 </ul>
 <p aria-level="2" class="caption" role="heading"><span class="caption-text">Meshes and results</span></p>
@@ -2777,7 +2792,9 @@ solid or cut from it, and the shells whose distance from the original is less th
 <p>If this fails as well and the joints are sharp, only the moved surfaces are used. They are continued, divided by each
 other, and a piece is kept if the offset lies on one side of it only. A point belongs to the space swept by a face if its
 foot is on the face, nearer than the distance. At an edge or a corner, it must lie between the normals there, nearer to
-every continued face than the distance of that face. So any number of faces may vanish, split or meet for the first time.</p>
+every continued face than the distance of that face. So any number of faces may vanish, split or meet for the first time.
+Where such a joint ends without a surface, or the moved surface of another face cuts it off, this leaves a choice, and the solid ends
+at a moved surface.</p>
 <p>Refused, each with its place: offsets inwards that leave nothing; round joints where faces curved more than
 <span class="math notranslate nohighlight">\(1 / |d|\)</span> end at a sharp edge, or at edges that change from convex to concave; spline faces and inward and outward
 distances together, where the topology changes; different distances for faces that join smoothly; parts whose moved faces
@@ -4149,6 +4166,9 @@ The edges of the end are intersections of the side surfaces with that surface, n
 <tr class="row-even"><td><p><a class="reference internal" href="#structcad.api.Shape.scale" title="structcad.api.Shape.scale"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.scale</span></code></a></p></td>
 <td><p>Scale the shape about a point.</p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#structcad.api.Shape.repeat" title="structcad.api.Shape.repeat"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.repeat</span></code></a></p></td>
+<td><p>Copies of the shape as one shape: in a row, or at stations of a wire and turned with it.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -4295,6 +4315,82 @@ scaled differently along two axes is no longer a circle, which is why such shape
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">round</span><span class="p">(</span><span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">()</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">scale</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">volume</span><span class="p">,</span> <span class="mi">9</span><span class="p">)</span>
 <span class="go">48.0</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.api.Shape.repeat">
+<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">repeat</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">n</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">step</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">at</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.repeat" title="Link to this definition">#</a></dt>
+<dd><p>Copies of the shape as one shape: in a row, or at stations of a wire and turned with it.</p>
+<p>See <a class="reference internal" href="../stations.html"><span class="doc">Places along a wire, copies, and the side of sheets</span></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>n</strong><span class="classifier">int, optional</span></dt><dd><p>Number of copies, the shape itself included.</p>
+</dd>
+<dt><strong>step</strong><span class="classifier">tuple, optional</span></dt><dd><p>Vector from one copy to the next, not zero (length).</p>
+</dd>
+<dt><strong>at</strong><span class="classifier">structcad.stations.Stations, Station or list of them, optional</span></dt><dd><p>Places from <a class="reference internal" href="#structcad.api.Shape.stations" title="structcad.api.Shape.stations"><code class="xref py py-meth docutils literal notranslate"><span class="pre">stations()</span></code></a>, instead of <span class="math notranslate nohighlight">\(n\)</span> and <span class="math notranslate nohighlight">\(step\)</span>. The shape is drawn at the origin: its x axis goes along the tangent, its y axis along the normal and
+its z axis along the binormal of every place.</p>
+</dd>
+<dt><strong>name</strong><span class="classifier">str or list of str, optional</span></dt><dd><p>Tags the copies: with <code class="docutils literal notranslate"><span class="pre">name=&quot;rib&quot;</span></code> all faces of copy k have the tag <code class="docutils literal notranslate"><span class="pre">&quot;rib0&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;rib1&quot;</span></code>, … as well; a list has one tag for each copy. Shapes
+without faces get the tags on their edges.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Shape</dt><dd><p>All copies side by side and not joined, copy after copy: with k solids in the shape, <code class="docutils literal notranslate"><span class="pre">solids[i</span> <span class="pre">*</span> <span class="pre">k:(i</span> <span class="pre">+</span> <span class="pre">1)</span> <span class="pre">*</span> <span class="pre">k]</span></code> are those of copy i; the same holds for sheets
+and wires. Tags are kept.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>TypeError</dt><dd><p>If neither <span class="math notranslate nohighlight">\(n\)</span> with <span class="math notranslate nohighlight">\(step\)</span> nor <span class="math notranslate nohighlight">\(at\)</span> is given, or both.</p>
+</dd>
+<dt>ValueError</dt><dd><p>If a station has no normal, the shape has nothing to tag, or the number of names is not the number of copies.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.api.Shape.stations" title="structcad.api.Shape.stations"><code class="xref py py-obj docutils literal notranslate"><span class="pre">stations</span></code></a></dt><dd></dd>
+<dt><a class="reference internal" href="#structcad.api.Shape.translate" title="structcad.api.Shape.translate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">translate</span></code></a>, <a class="reference internal" href="#structcad.api.Shape.rotate" title="structcad.api.Shape.rotate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rotate</span></code></a></dt><dd><p>One copy.</p>
+</dd>
+<dt><a class="reference internal" href="model.html#structcad.api.Model.collect" title="structcad.api.Model.collect"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Model.collect</span></code></a></dt><dd><p>Different shapes as one.</p>
+</dd>
+<dt><a class="reference internal" href="#structcad.api.Shape.faces_with" title="structcad.api.Shape.faces_with"><code class="xref py py-obj docutils literal notranslate"><span class="pre">faces_with</span></code></a>, <a class="reference internal" href="#structcad.api.Shape.sheet" title="structcad.api.Shape.sheet"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sheet</span></code></a></dt><dd><p>The faces of one copy, <code class="docutils literal notranslate"><span class="pre">r.sheet(&quot;rib3&quot;)</span></code>, or some of them, <code class="docutils literal notranslate"><span class="pre">r.faces_with(&quot;rib3</span> <span class="pre">&amp;</span> <span class="pre">zmax&quot;)</span></code>.</p>
+</dd>
+<dt><a class="reference internal" href="#structcad.api.Shape.fuse" title="structcad.api.Shape.fuse"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fuse</span></code></a>, <a class="reference internal" href="#structcad.api.Shape.fragment" title="structcad.api.Shape.fragment"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fragment</span></code></a></dt><dd><p>Join a skin with all copies in one step.</p>
+</dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>A copy at a place with the point <span class="math notranslate nohighlight">\(c\)</span>, the unit tangent <span class="math notranslate nohighlight">\(t\)</span> and the unit normal <span class="math notranslate nohighlight">\(n\)</span> has the points</p>
+<div class="math notranslate nohighlight">
+\[X = c + x\,t + y\,n + z\,(t \times n) .\]</div>
+<p>This is a rotation and a translation, never a reflection. The curves and surfaces are moved by their defining data, as in <a class="reference internal" href="#structcad.api.Shape.rotate" title="structcad.api.Shape.rotate"><code class="xref py py-meth docutils literal notranslate"><span class="pre">rotate()</span></code></a>, so nothing is
+approximated and the derivatives are exact. The curvature of the wire does not bend the shape. Copies may overlap; <span class="math notranslate nohighlight">\(interferes\)</span> and <span class="math notranslate nohighlight">\(check\)</span> do not look at that here.</p>
+<p>In a rebuild the copies are made again at the new places, and their number follows that of the stations. Weld seams in <code class="docutils literal notranslate"><span class="pre">info[&quot;welds&quot;]</span></code> are not copied.</p>
+<p class="rubric">Examples</p>
+<p>Four upright plates in a row, and the second of them by its name:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">t</span><span class="o">=</span><span class="mf">2.0</span><span class="p">,</span> <span class="n">d</span><span class="o">=</span><span class="mf">500.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">r</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">box</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"t"</span><span class="p">],</span> <span class="mi">30</span><span class="p">,</span> <span class="mi">40</span><span class="p">)</span><span class="o">.</span><span class="n">repeat</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"d"</span><span class="p">],</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">name</span><span class="o">=</span><span class="s2">"frame"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">solids</span><span class="p">),</span> <span class="nb">round</span><span class="p">(</span><span class="nb">min</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">centroid</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">r</span><span class="o">.</span><span class="n">faces_with</span><span class="p">(</span><span class="s2">"frame1"</span><span class="p">)),</span> <span class="mi">9</span><span class="p">)</span>
+<span class="go">(4, 500.0)</span>
+</pre></div>
+</div>
+<p>Blades that stand on a circle, along its axis; the section is drawn in the plane of tangent and normal:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">ring</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">circle</span><span class="p">(</span><span class="mi">100</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">blade</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">rect</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"t"</span><span class="p">],</span> <span class="mi">10</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="o">-</span><span class="n">m</span><span class="p">[</span><span class="s2">"t"</span><span class="p">]</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span><span class="o">.</span><span class="n">extrude</span><span class="p">(</span><span class="mi">50</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">b</span> <span class="o">=</span> <span class="n">blade</span><span class="o">.</span><span class="n">repeat</span><span class="p">(</span><span class="n">at</span><span class="o">=</span><span class="n">ring</span><span class="o">.</span><span class="n">stations</span><span class="p">(</span><span class="mi">12</span><span class="p">),</span> <span class="n">name</span><span class="o">=</span><span class="s2">"blade"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">b</span><span class="o">.</span><span class="n">solids</span><span class="p">),</span> <span class="nb">round</span><span class="p">(</span><span class="n">b</span><span class="o">.</span><span class="n">volume</span><span class="p">,</span> <span class="mi">6</span><span class="p">)</span>
+<span class="go">(12, 12000.0)</span>
 </pre></div>
 </div>
 </dd></dl>
@@ -4582,19 +4678,200 @@ is the crossing of both curves, with exact derivatives.</p>
 </dd></dl>
 
 </section>
+<section id="places-along-a-wire">
+<h2>Places along a wire<a class="headerlink" href="#places-along-a-wire" title="Link to this heading">#</a></h2>
+<p>See <a class="reference internal" href="../stations.html"><span class="doc">Places along a wire, copies, and the side of sheets</span></a>; the classes of the result are in <a class="reference internal" href="stations.html"><span class="doc">Places along a wire (structcad.stations)</span></a>.</p>
+<div class="pst-scrollable-table-container"><table class="autosummary longtable table">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#structcad.api.Shape.stations" title="structcad.api.Shape.stations"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.stations</span></code></a></p></td>
+<td><p>Places at equal lengths along a wire, with point, tangent and normal as expressions.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.api.Shape.stations">
+<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">stations</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">n</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">start</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">end</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">spacing</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">side</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">normal</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">face</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">up</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">corner</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'after'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">edges</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.stations" title="Link to this definition">#</a></dt>
+<dd><p>Places at equal lengths along a wire, with point, tangent and normal as expressions.</p>
+<p>See <a class="reference internal" href="../stations.html"><span class="doc">Places along a wire, copies, and the side of sheets</span></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>n</strong><span class="classifier">int or list of float or Expr, optional</span></dt><dd><p>Number of places, at equal lengths from <span class="math notranslate nohighlight">\(start\)</span> to <span class="math notranslate nohighlight">\(end\)</span> with both included; a single one lies halfway. All around a closed wire the start is taken once, so the
+distance is the length divided by n. Or a list of fractions, from 0 at <span class="math notranslate nohighlight">\(start\)</span> to 1 at <span class="math notranslate nohighlight">\(end\)</span>.</p>
+</dd>
+<dt><strong>start, end</strong><span class="classifier">float, Expr or tuple, optional</span></dt><dd><p>Where the places begin and end: a length from the start of the wire, or a point <code class="docutils literal notranslate"><span class="pre">(x,</span> <span class="pre">y,</span> <span class="pre">z)</span></code> on it. Default: the whole wire. On a closed wire an end that
+is not after the start is reached through the start of the wire; with the start alone, or if both are the same, the places go once around.</p>
+</dd>
+<dt><strong>spacing</strong><span class="classifier">float or Expr, optional</span></dt><dd><p>Distance between the places along the wire (length), instead of <span class="math notranslate nohighlight">\(n\)</span>: places at <span class="math notranslate nohighlight">\(start\)</span>, <span class="math notranslate nohighlight">\(start\)</span> + <span class="math notranslate nohighlight">\(spacing\)</span>, … as many as there is room for.</p>
+</dd>
+<dt><strong>side</strong><span class="classifier">str, optional</span></dt><dd><p>Side of the normals. Plane wire: <code class="docutils literal notranslate"><span class="pre">&quot;left&quot;</span></code> (default) or <code class="docutils literal notranslate"><span class="pre">&quot;right&quot;</span></code> of an open one, looking along it with the normal of the plane upwards;
+<code class="docutils literal notranslate"><span class="pre">&quot;outside&quot;</span></code> (default) or <code class="docutils literal notranslate"><span class="pre">&quot;inside&quot;</span></code> of a closed one. With <span class="math notranslate nohighlight">\(face\)</span>: <code class="docutils literal notranslate"><span class="pre">&quot;above&quot;</span></code> (default), along the normal of the face, or <code class="docutils literal notranslate"><span class="pre">&quot;below&quot;</span></code>.</p>
+</dd>
+<dt><strong>normal</strong><span class="classifier">tuple, optional</span></dt><dd><p>Normal of the plane of the wire; needed for a straight wire that is not in a plane z = const. Default: the normal with a positive largest component, as in <a class="reference internal" href="#structcad.api.Shape.offset_wire" title="structcad.api.Shape.offset_wire"><code class="xref py py-meth docutils literal notranslate"><span class="pre">offset_wire()</span></code></a>.</p>
+</dd>
+<dt><strong>face</strong><span class="classifier">Shape or Face, optional</span></dt><dd><p>Sheet or solid with the face on which the wire lies: the normals are those of the face. A single <span class="math notranslate nohighlight">\(Face\)</span> cannot be rebuilt, <code class="docutils literal notranslate"><span class="pre">shape.sheet(&quot;tag&quot;)</span></code> can.</p>
+</dd>
+<dt><strong>up</strong><span class="classifier">tuple, optional</span></dt><dd><p>For any wire: the normal is the part of this direction at right angles to the tangent.</p>
+</dd>
+<dt><strong>corner</strong><span class="classifier">{“after”, “before”, “mean”}, optional</span></dt><dd><p>Tangent at a place that lies in a corner of the wire: that of the edge after it (default), of the edge before it, or the mean direction of both. <code class="docutils literal notranslate"><span class="pre">Station.turn</span></code> is
+the angle of the corner. At the ends of an open wire there is one edge only.</p>
+</dd>
+<dt><strong>edges</strong><span class="classifier">str or callable, optional</span></dt><dd><p>Tag or rule <code class="docutils literal notranslate"><span class="pre">edge</span> <span class="pre">-&gt;</span> <span class="pre">bool</span></code> that chooses the edges of a solid or a sheet; they must form one wire.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>structcad.stations.Stations</dt><dd><p>A sequence of <a class="reference internal" href="stations.html#structcad.stations.Station" title="structcad.stations.Station"><code class="xref py py-class docutils literal notranslate"><span class="pre">structcad.stations.Station</span></code></a>; slices are possible, <code class="docutils literal notranslate"><span class="pre">stations[1:-1]</span></code>.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>TypeError</dt><dd><p>If not exactly one of <span class="math notranslate nohighlight">\(n\)</span> and <span class="math notranslate nohighlight">\(spacing\)</span> is given.</p>
+</dd>
+<dt>ValueError</dt><dd><p>If a length or a point is not on the wire (the message has its distance), the end lies before the start on an open wire, the edges are no single wire, or <span class="math notranslate nohighlight">\(side\)</span> does not fit.
+A normal that does not exist is refused when it is asked for.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Warns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>DegenerateTopologyWarning</dt><dd><p>If a place lies in a corner only for the present values, and a parameter takes it to one of the two edges.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.api.Shape.repeat" title="structcad.api.Shape.repeat"><code class="xref py py-obj docutils literal notranslate"><span class="pre">repeat</span></code></a></dt><dd><p>Copies of a shape at the places.</p>
+</dd>
+<dt><a class="reference internal" href="entities.html#structcad.api.Edge.stations" title="structcad.api.Edge.stations"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Edge.stations</span></code></a>, <a class="reference internal" href="entities.html#structcad.api.Edge.point_at" title="structcad.api.Edge.point_at"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Edge.point_at</span></code></a></dt><dd></dd>
+<dt><a class="reference internal" href="#structcad.api.Shape.trim" title="structcad.api.Shape.trim"><code class="xref py py-obj docutils literal notranslate"><span class="pre">trim</span></code></a></dt><dd><p>Cut a wire at a length.</p>
+</dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>The wire runs in the direction of its first edge if it is closed or this edge begins at a free end, and from its other free end else; <code class="docutils literal notranslate"><span class="pre">stations(2)</span></code> shows where.</p>
+<p>A place at the length <span class="math notranslate nohighlight">\(l\)</span> is the root <span class="math notranslate nohighlight">\(u\)</span> of</p>
+<div class="math notranslate nohighlight">
+\[S(u) = \int_0^u |x'(v)|\,dv = l, \qquad \frac{du}{dp} = \frac{1}{|x'|}\left(\frac{dl}{dp} - \frac{\partial S}{\partial p}\right) ,\]</div>
+<p>the second equation by the implicit function theorem. With <span class="math notranslate nohighlight">\(n\)</span> places <span class="math notranslate nohighlight">\(l_i = l_a + (l_b - l_a)\,i / (n - 1)\)</span>, where the length of the wire depends on the parameters as well.
+On lines and circles all this is a formula. On other curves the points and the speed are Chebyshev polynomials of degree 16 on pieces that
+are halved until the last coefficients of both are below 1e-12, relative to the length and to the mean speed, and <span class="math notranslate nohighlight">\(S\)</span> is the exact integral of the polynomial of the speed.</p>
+<p>The expressions hold for other values of the parameters too, for <a class="reference internal" href="mesh.html#structcad.mesh.FEMesh.morph" title="structcad.mesh.FEMesh.morph"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.mesh.FEMesh.morph()</span></code></a> for instance, as long as every place stays on its edge: on an ellipse whose axes change by
+30 % they are exact to 1e-10 of the size. On an intersection of two surfaces this holds near the present values only. <a class="reference internal" href="#structcad.api.Shape.rebuild" title="structcad.api.Shape.rebuild"><code class="xref py py-meth docutils literal notranslate"><span class="pre">rebuild()</span></code></a> finds the places anew, whatever the change. The number of places by <span class="math notranslate nohighlight">\(spacing\)</span> is a whole number and has no derivative.</p>
+<p>On a plane wire with the plane normal <span class="math notranslate nohighlight">\(m\)</span> the normal to the right is <span class="math notranslate nohighlight">\(t \times m\)</span>. The binormal <span class="math notranslate nohighlight">\(t \times n\)</span> is then <span class="math notranslate nohighlight">\(m\)</span> for normals to the left, and for those
+outside a wire that runs clockwise about <span class="math notranslate nohighlight">\(m\)</span>; else it is <span class="math notranslate nohighlight">\(-m\)</span>.</p>
+<p class="rubric">Examples</p>
+<p>An ellipse divided into parts of the same length, while its half axes are parameters:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">a</span><span class="o">=</span><span class="mf">3.0</span><span class="p">,</span> <span class="n">b</span><span class="o">=</span><span class="mf">2.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">w</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">ellipse</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"a"</span><span class="p">],</span> <span class="n">m</span><span class="p">[</span><span class="s2">"b"</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">w</span><span class="o">.</span><span class="n">stations</span><span class="p">(</span><span class="mi">8</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">round</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">s</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="o">.</span><span class="n">point</span><span class="p">[</span><span class="mi">1</span><span class="p">]),</span> <span class="mi">9</span><span class="p">),</span> <span class="nb">round</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">s</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">distance</span><span class="p">)</span> <span class="o">*</span> <span class="mi">8</span> <span class="o">/</span> <span class="n">w</span><span class="o">.</span><span class="n">length</span><span class="p">,</span> <span class="mi">9</span><span class="p">)</span>
+<span class="go">(2.0, 1.0)</span>
+</pre></div>
+</div>
+<p>From a point to another one, and every 1.5 from a length on:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">w</span><span class="o">.</span><span class="n">stations</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="n">start</span><span class="o">=</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"a"</span><span class="p">],</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">end</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">m</span><span class="p">[</span><span class="s2">"b"</span><span class="p">],</span> <span class="mi">0</span><span class="p">))),</span> <span class="nb">len</span><span class="p">(</span><span class="n">w</span><span class="o">.</span><span class="n">stations</span><span class="p">(</span><span class="n">spacing</span><span class="o">=</span><span class="mf">1.5</span><span class="p">,</span> <span class="n">start</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">end</span><span class="o">=</span><span class="mf">6.0</span><span class="p">))</span>
+<span class="go">(5, 4)</span>
+</pre></div>
+</div>
+<p>Pins at right angles to a sheet, along one of its edges:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">tube</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">circle</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"a"</span><span class="p">])</span><span class="o">.</span><span class="n">extrude</span><span class="p">(</span><span class="mi">5</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">rim</span> <span class="o">=</span> <span class="n">tube</span><span class="o">.</span><span class="n">stations</span><span class="p">(</span><span class="mi">6</span><span class="p">,</span> <span class="n">edges</span><span class="o">=</span><span class="k">lambda</span> <span class="n">e</span><span class="p">:</span> <span class="n">e</span><span class="o">.</span><span class="n">midpoint</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mf">4.9</span><span class="p">,</span> <span class="n">face</span><span class="o">=</span><span class="n">tube</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">pins</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">cylinder</span><span class="p">(</span><span class="mf">0.1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span><span class="o">.</span><span class="n">repeat</span><span class="p">(</span><span class="n">at</span><span class="o">=</span><span class="n">rim</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">pins</span><span class="o">.</span><span class="n">solids</span><span class="p">)</span>
+<span class="go">6</span>
+</pre></div>
+</div>
+</dd></dl>
+
+</section>
 <section id="open-sheets">
 <h2>Open sheets<a class="headerlink" href="#open-sheets" title="Link to this heading">#</a></h2>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#structcad.api.Shape.outline" title="structcad.api.Shape.outline"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.outline</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#structcad.api.Shape.orient" title="structcad.api.Shape.orient"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.orient</span></code></a></p></td>
+<td><p>Turn the faces of open sheets so that their normals point to a chosen side.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#structcad.api.Shape.outline" title="structcad.api.Shape.outline"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.outline</span></code></a></p></td>
 <td><p>Wire of the free edges of a sheet: those with a single face.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#structcad.api.Shape.fill_hole" title="structcad.api.Shape.fill_hole"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.fill_hole</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#structcad.api.Shape.fill_hole" title="structcad.api.Shape.fill_hole"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Shape.fill_hole</span></code></a></p></td>
 <td><p>Close a hole of a sheet with a smooth patch.</p></td>
 </tr>
 </tbody>
 </table>
 </div>
+<dl class="py method">
+<dt class="sig sig-object py" id="structcad.api.Shape.orient">
+<span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">orient</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">direction</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">away</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">towards</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">faces</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">whole</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.orient" title="Link to this definition">#</a></dt>
+<dd><p>Turn the faces of open sheets so that their normals point to a chosen side.</p>
+<p>See <a class="reference internal" href="../stations.html"><span class="doc">Places along a wire, copies, and the side of sheets</span></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>direction</strong><span class="classifier">tuple, optional</span></dt><dd><p>Direction to which the normals shall point: the angle between them is less than a right angle.</p>
+</dd>
+<dt><strong>away, towards</strong><span class="classifier">tuple, optional</span></dt><dd><p>Instead of a direction: a point <code class="docutils literal notranslate"><span class="pre">(x,</span> <span class="pre">y,</span> <span class="pre">z)</span></code>, or an axis <code class="docutils literal notranslate"><span class="pre">(point,</span> <span class="pre">direction)</span></code>. The normals point away from it, or towards it.</p>
+</dd>
+<dt><strong>faces</strong><span class="classifier">callable, str or list of Face, optional</span></dt><dd><p>Rule <code class="docutils literal notranslate"><span class="pre">face</span> <span class="pre">-&gt;</span> <span class="pre">bool</span></code>, a tag, or faces. The other faces keep their normals. By default all faces of the sheets.</p>
+</dd>
+<dt><strong>whole</strong><span class="classifier">bool, default False</span></dt><dd><p>False: every face is decided by itself, and refused if it has no clear side. True: connected faces are first turned to one side
+together, and each connected sheet is then decided as a whole by its projected area.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>Shape</dt><dd><p>The shape with turned faces; their places, tags and expressions stay. <code class="docutils literal notranslate"><span class="pre">info[&quot;turned&quot;]</span></code> is the list of the faces that were turned, as faces of the new shape,
+<code class="docutils literal notranslate"><span class="pre">info[&quot;changes&quot;]</span></code> says it in words, also if nothing was turned.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>TypeError</dt><dd><p>If not exactly one of <span class="math notranslate nohighlight">\(direction\)</span>, <span class="math notranslate nohighlight">\(away\)</span> and <span class="math notranslate nohighlight">\(towards\)</span> is given.</p>
+</dd>
+<dt>ValueError</dt><dd><p>If a face or a sheet has no clear side: the message names it. If there is no open sheet, or a sheet has only one side, like a Moebius strip.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#structcad.api.Shape.heal" title="structcad.api.Shape.heal"><code class="xref py py-obj docutils literal notranslate"><span class="pre">heal</span></code></a></dt><dd><p><code class="docutils literal notranslate"><span class="pre">heal(orient=True)</span></code> makes neighbours agree, but does not choose the side.</p>
+</dd>
+<dt><a class="reference internal" href="#structcad.api.Shape.thicken" title="structcad.api.Shape.thicken"><code class="xref py py-obj docutils literal notranslate"><span class="pre">thicken</span></code></a>, <a class="reference internal" href="#structcad.api.Shape.offset" title="structcad.api.Shape.offset"><code class="xref py py-obj docutils literal notranslate"><span class="pre">offset</span></code></a></dt><dd><p>Their sides are those of the normals.</p>
+</dd>
+<dt><a class="reference internal" href="entities.html#structcad.api.Face.normal" title="structcad.api.Face.normal"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Face.normal</span></code></a></dt><dd></dd>
+</dl>
+</div>
+<p class="rubric">Notes</p>
+<p>With the unit normal <span class="math notranslate nohighlight">\(n\)</span> and the wanted unit direction <span class="math notranslate nohighlight">\(v\)</span> at every point, <span class="math notranslate nohighlight">\(c = n \cdot v\)</span> must have one sign on the whole face. <span class="math notranslate nohighlight">\(v\)</span> is <span class="math notranslate nohighlight">\(direction\)</span>; for a
+point <span class="math notranslate nohighlight">\(q\)</span> it is that of <span class="math notranslate nohighlight">\(x - q\)</span>, for an axis that of its part at right angles to the axis. The sign is looked at in the points of a fine triangulation. A face is refused if <span class="math notranslate nohighlight">\(|c|\)</span> stays below
+1e-6 (at right angles to the direction, or a plane through the point), or if there are points with <span class="math notranslate nohighlight">\(c &gt; 10^{-6}\)</span> and others with <span class="math notranslate nohighlight">\(c &lt; -10^{-6}\)</span> (a half
+cylinder about an axis that is not its own, a sphere around a point outside of it).</p>
+<p>With <span class="math notranslate nohighlight">\(whole\)</span> the sign of <span class="math notranslate nohighlight">\(\int c\,dA\)</span> over the connected sheet decides, for a direction the difference of the areas that are seen from both sides. It is refused if it is
+less than 1e-3 of the area. Faces are connected by edges that belong to two faces: where three meet, as at a stiffener on a skin after <span class="math notranslate nohighlight">\(fragment\)</span>, the sheet ends.</p>
+<p>Faces of solids are not touched: their normals point outwards. A rebuild decides again, so a normal can change its side against the first shape only together
+with the geometry. The thickness of a shell with an offset, contact and pressure in a finite element model depend on the side.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">structcad</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sc</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">m</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">Model</span><span class="p">(</span><span class="n">r</span><span class="o">=</span><span class="mf">2.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tube</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">circle</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"r"</span><span class="p">])</span><span class="o">.</span><span class="n">extrude</span><span class="p">(</span><span class="mi">5</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">inside</span> <span class="o">=</span> <span class="n">tube</span><span class="o">.</span><span class="n">orient</span><span class="p">(</span><span class="n">towards</span><span class="o">=</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">)))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="nb">round</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="n">a</span> <span class="o">*</span> <span class="n">b</span> <span class="k">for</span> <span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">point</span><span class="p">,</span> <span class="n">f</span><span class="o">.</span><span class="n">normal</span><span class="p">)),</span> <span class="mi">9</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">inside</span><span class="o">.</span><span class="n">faces</span><span class="p">],</span> <span class="n">inside</span><span class="o">.</span><span class="n">info</span><span class="p">[</span><span class="s2">"changes"</span><span class="p">]</span>
+<span class="go">([-2.0, -2.0], ['2 of 2 faces were turned'])</span>
+</pre></div>
+</div>
+</dd></dl>
+
 <dl class="py method">
 <dt class="sig sig-object py" id="structcad.api.Shape.outline">
 <span class="sig-prename descclassname"><span class="pre">Shape.</span></span><span class="sig-name descname"><span class="pre">outline</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">edges</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#structcad.api.Shape.outline" title="Link to this definition">#</a></dt>
@@ -6379,6 +6656,7 @@ National Conference, 1967, pp. 387-393.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Shape.rotate"><code class="docutils literal notranslate"><span class="pre">Shape.rotate()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Shape.mirror"><code class="docutils literal notranslate"><span class="pre">Shape.mirror()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Shape.scale"><code class="docutils literal notranslate"><span class="pre">Shape.scale()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Shape.repeat"><code class="docutils literal notranslate"><span class="pre">Shape.repeat()</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#planar-wires">Planar wires</a><ul class="nav section-nav flex-column">
@@ -6389,7 +6667,12 @@ National Conference, 1967, pp. 387-393.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Shape.extend"><code class="docutils literal notranslate"><span class="pre">Shape.extend()</span></code></a></li>
 </ul>
 </li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#places-along-a-wire">Places along a wire</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Shape.stations"><code class="docutils literal notranslate"><span class="pre">Shape.stations()</span></code></a></li>
+</ul>
+</li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#open-sheets">Open sheets</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Shape.orient"><code class="docutils literal notranslate"><span class="pre">Shape.orient()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Shape.outline"><code class="docutils literal notranslate"><span class="pre">Shape.outline()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#structcad.api.Shape.fill_hole"><code class="docutils literal notranslate"><span class="pre">Shape.fill_hole()</span></code></a></li>
 </ul>

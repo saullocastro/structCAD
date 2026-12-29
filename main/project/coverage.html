@@ -288,6 +288,13 @@
 
 
 <li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="../stations.html">
+    Places along a wire, copies, and the side of sheets
+  </a>
+</li>
+
+
+<li class=" ">
   <a class="nav-link dropdown-item nav-internal" href="../blends.html">
     Fillets and chamfers
   </a>
@@ -992,6 +999,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../stations.html">
+    Places along a wire, copies, and the side of sheets
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../blends.html">
     Fillets and chamfers
   </a>
@@ -1667,7 +1681,7 @@
 </tr>
 <tr class="row-odd"><td><p>Offset and shelling of solids</p></td>
 <td><p>partial</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">offset()</span></code>, <code class="docutils literal notranslate"><span class="pre">shell()</span></code>: all face types, a distance per face, sharp or round joints (<code class="docutils literal notranslate"><span class="pre">offset</span></code>), tips of cones, openings at any angle to their neighbours (side of a cone or a cylinder), corners of any number of faces up to 8, change of topology (faces that vanish, gaps that close, parts that separate, round joints around holes narrower than the distance), without a Boolean where only seams or small blends are in the way. Refused with a message: round joints at edges that end smoothly or change from convex to concave; with a change of topology also round joints at faces with a radius below the distance, spline faces that are more than the neighbour of a slot or hole that closes, inward and outward distances mixed, moved faces that do not close; several open faces that join a blend smoothly and meet other faces at a slant. With sharp joints faces may vanish, split or meet for the first time, at corners of any number of faces. Random parts of 2 to 4 primitives, distances up to 5 at sizes of 20 to 40 (<code class="docutils literal notranslate"><span class="pre">verification/offsets/rule.py</span></code>, 900 parts with the seeds 953000 to 953899): 66 refused, 15 of them because nothing is left; most others have round joints along curves that bend as sharply as the distance. Structural parts (<code class="docutils literal notranslate"><span class="pre">verification/offsets/structural.py</span></code>, 300): 18 refused, nearly all because nothing is left. OCCT solves some requests with round joints that are refused here, so the row is not done. About 5 in 1000 random parts had a wrong result without a message until December 2026; every new topology is now compared with the definition, and 3100 requests gave one result that is in doubt (seed 1101189). One known shell is still wrong (seed 1105747: openings cut after the direct way, which is not judged). A complete <code class="docutils literal notranslate"><span class="pre">check()</span></code> costs about 8 times an ordinary offset (1.5 times the median of all random parts) and is made after a change of topology only. <code class="docutils literal notranslate"><span class="pre">shell()</span></code> has sharp joints only</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">offset()</span></code>, <code class="docutils literal notranslate"><span class="pre">shell()</span></code>: all face types, a distance per face, sharp or round joints (<code class="docutils literal notranslate"><span class="pre">offset</span></code>), tips of cones, openings at any angle to their neighbours (side of a cone or a cylinder), corners of any number of faces up to 8, change of topology (faces that vanish, gaps that close, parts that separate, round joints around holes narrower than the distance), without a Boolean where only seams or small blends are in the way. Refused with a message: round joints at edges that end smoothly or change from convex to concave; with a change of topology also round joints at faces with a radius below the distance, spline faces that are more than the neighbour of a slot or hole that closes, inward and outward distances mixed, moved faces that do not close; several open faces that join a blend smoothly and meet other faces at a slant. With sharp joints faces may vanish, split or meet for the first time, at corners of any number of faces. Random parts of 2 to 4 primitives, distances up to 5 at sizes of 20 to 40 (<code class="docutils literal notranslate"><span class="pre">verification/offsets/rule.py</span></code>, 900 parts with the seeds 953000 to 953899): 66 refused, 15 of them because nothing is left; most others have round joints along curves that bend as sharply as the distance. Structural parts (<code class="docutils literal notranslate"><span class="pre">verification/offsets/structural.py</span></code>, 300): 18 refused, nearly all because nothing is left. OCCT solves some requests with round joints that are refused here, so the row is not done. About 5 in 1000 random parts had a wrong result without a message until December 2026; every new topology is now compared with the definition; the direct way, and a shell made from it whose openings are cut afterwards, are not. 2000 fresh requests at commit 70b2833 (<code class="docutils literal notranslate"><span class="pre">rule.py</span> <span class="pre">2000</span> <span class="pre">1700000</span> <span class="pre">--deep=5</span></code>; planes, cylinders, cones and spheres only): 1892 made, 85 refused, 23 left out because the part itself was not sound. None of the 1892 has a wrong body, so with 95 % confidence fewer than 2.0 in 1000 have one that this check can see. One right body (seed 1701570) has places near the tip of a conical cavity where <code class="docutils literal notranslate"><span class="pre">distances()</span></code> and <code class="docutils literal notranslate"><span class="pre">contains()</span></code> give the wrong side: 0.5 in 1000, 95 % confidence 0.01 to 2.9. The seeds 1101189 and 1105747, named here before as in doubt and as wrong, are right: the moved surface of a third face cuts a pointed joint off, which the definition leaves open, and <code class="docutils literal notranslate"><span class="pre">rule.py</span></code> mixed up the surfaces there until e2f2e40. A complete <code class="docutils literal notranslate"><span class="pre">check()</span></code> costs about 8 times an ordinary offset (1.5 times the median of all random parts) and is made after a change of topology only. <code class="docutils literal notranslate"><span class="pre">shell()</span></code> has sharp joints only</p></td>
 </tr>
 <tr class="row-even"><td><p>Thickening of sheets</p></td>
 <td><p>partial</p></td>
@@ -1692,6 +1706,14 @@
 <tr class="row-odd"><td><p>Mass properties</p></td>
 <td><p>done</p></td>
 <td><p><strong>plus exact parameter derivatives</strong></p></td>
+</tr>
+<tr class="row-even"><td><p>Points at equal lengths (<code class="docutils literal notranslate"><span class="pre">GCPnts_UniformAbscissa</span></code>), copies in a pattern</p></td>
+<td><p>done</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">stations()</span></code>: by number, spacing or fractions, between lengths or points, over several edges, with tangent, normal and binormal, <strong>as expressions with exact derivatives</strong>; <code class="docutils literal notranslate"><span class="pre">repeat()</span></code>: copies in a row or at stations, with a tag for each. No copies that bend with the curve</p></td>
+</tr>
+<tr class="row-odd"><td><p>Side of the normals of sheets (OCCT: <code class="docutils literal notranslate"><span class="pre">Reverse()</span></code> of single faces)</p></td>
+<td><p>done</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">orient()</span></code>: by a direction, a point or an axis, for each face or for connected sheets by their area; faces without a clear side are refused by name</p></td>
 </tr>
 <tr class="row-even"><td><p>Point classification, bounding box</p></td>
 <td><p>done</p></td>

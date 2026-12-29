@@ -14,6 +14,8 @@ models, shapes and meshes. The names of :mod:`structcad.api` are also available 
       - :doc:`api/shape`
     * - Select and tag its parts
       - :doc:`api/entities`
+    * - Divide a wire into equal lengths
+      - :doc:`api/stations`
     * - Calculate with parameters
       - :doc:`api/expressions`
     * - Use the mesh and its derivatives
@@ -46,6 +48,7 @@ models, shapes and meshes. The names of :mod:`structcad.api` are also available 
     api/model.rst
     api/shape.rst
     api/entities.rst
+    api/stations.rst
     api/expressions.rst
 
 .. toctree::
