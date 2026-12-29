@@ -35,7 +35,7 @@ Geometry
       - some corners of more than three edges (between planes at any radius, with curved edges only at large ones), a radius with no room, features beside the edge that cannot be continued through the blend
       - :doc:`../blends`
     * - Offsets, shells
-      - where faces vanish: some round joints at edges and faces that bend as sharply as the distance, some spline faces, and mixed directions. ``shell`` has sharp joints only
+      - where faces vanish: some round joints at edges and faces that bend as sharply as the distance, some spline faces, and mixed directions. ``shell`` has sharp joints only. A wrong solid without a message is rare but not excluded (none in 1892 random parts without splines, so up to 2 in 1000 are possible): compare the volume or a section of a part that matters
       - :doc:`../offset`
     * - Draft
       - walls that are normal to the pull direction somewhere, upright steps in the parting line, walls that run into a hole, a boss or another wall, angles at which an edge vanishes

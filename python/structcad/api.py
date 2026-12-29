@@ -2459,6 +2459,8 @@ class Shape:
         other, and a piece is kept if the offset lies on one side of it only. A point belongs to the space swept by a face if its
         foot is on the face, nearer than the distance. At an edge or a corner, it must lie between the normals there, nearer to
         every continued face than the distance of that face. So any number of faces may vanish, split or meet for the first time.
+        Where such a joint ends without a surface, or the moved surface of another face cuts it off, this leaves a choice, and the solid ends
+        at a moved surface.
 
         Refused, each with its place: offsets inwards that leave nothing; round joints where faces curved more than
         :math:`1 / |d|` end at a sharp edge, or at edges that change from convex to concave; spline faces and inward and outward
