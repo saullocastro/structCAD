@@ -7,6 +7,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import numpy as np
 import pytest
 import structcad as sc
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "verification", "robust"))
+import tip_sides  # noqa: E402
+import volume_sums  # noqa: E402
 
 
 def ring(m, r, c=(0, 0, 0), a=(0, 0, 1), across=(1, 0, 0), turn=None, angle=None):
@@ -56,6 +59,29 @@ def test_sums_over_booleans_with_a_ring():
         half = hollow & m.box(6, 6, 6, origin=(0, -3, -3))
         assert abs(half.volume - 108 + V / 2) < 1e-8 * V
         assert abs((hollow - half).volume - 108 + V / 2) < 1e-8 * V
+
+
+@pytest.mark.parametrize("beside", [0, 1e-6, 1e-5, 1e-4, 1e-3, .03, .5])
+def test_first_vertex_beside_the_axis(beside):
+    """The circle may have its first vertex close to the point where it touches the axis"""
+    for t in (math.pi - beside, math.pi + beside):
+        m = sc.Model()
+        s = m.face(m.circle(1, center=(1, 0, 0), normal=(0, 1, 0), xdir=(math.cos(t), 0, math.sin(t)))).revolve()
+        assert len(s.faces) == 4 and abs(s.volume / (2 * math.pi**2) - 1) < 1e-10
+        assert abs((s - m.box(4, 4, 4, origin=(0, -2, -2))).volume / math.pi**2 - 1) < 1e-9
+
+
+@pytest.mark.parametrize("seed", [10531, 10693, 10830, 11949, 12386, 12491, 12644, 13075])
+def test_sums_over_booleans_of_random_bodies(seed):
+    """Rings and apples as cavities. In some of these pairs the meridians of both bodies meet at the pole, where a second vertex was made beside it and faces lost their area"""
+    q = volume_sums.sums(seed)
+    assert q["what"] == "met" and max(q["volume"], q["moment"], q["area"]) < 1e-9
+
+
+@pytest.mark.parametrize("seed", [100162, 101920, 102322])
+def test_outline_with_two_arcs_that_touch(seed):
+    """A crescent between two circles: the arcs were compared in other numbers than those of the triangulation, and the last digit decides beside the contact"""
+    assert tip_sides.sides(seed)[0] == "right"
 
 
 def test_part_of_a_turn_and_sheets():

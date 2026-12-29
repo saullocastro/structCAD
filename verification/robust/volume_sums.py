@@ -6,16 +6,17 @@ so that they share walls and cavities. For the volumes and the first moments M o
     M(a & b) + M(a - b) = M(a),    M(a & b) + M(b - a) = M(b),    M(a + b) + M(a & b) = M(a) + M(b)
 
 and the areas obey S(a + b) + S(a & b) = S(a) + S(b), without shared walls that look against each other, which these pairs do not have. A volume is compared with that of the smaller body, a first moment with
-this volume times the size, an area with that of the smaller one. The volumes of the primitives are not used: a sum that fails says that one of the solids is wrong, and --deep names it with the volume
-between the inequalities of the primitives. STRUCTCAD=folder takes another build. The last line counts."""
+this volume times the size, an area with that of the smaller one. An error that all of these solids have in common cancels in the sums. Therefore as many turned circles, which touch their axis or are
+cut by it, are compared with Pappus's formulas. STRUCTCAD=folder takes another build, --out writes one line of JSON for every pair. The last two lines count. 100 pairs take about 40 s."""
 import collections
 import json
+import math
 import sys
 import time
 import warnings
 
 import numpy as np
-from tip_sides import body, made, sc, value
+from tip_sides import body, direction, made, sc, turned
 
 
 def pair(seed):
@@ -77,6 +78,21 @@ def sums(seed):
     return r
 
 
+def pappus(seed):
+    """Kind, and the relative error of volume and area of a turned circle, or the message"""
+    g = np.random.default_rng(seed + 3 * 10**8)
+    k, r, unit = str(g.choice(["ring", "ring", "apple", "lemon"])), g.uniform(.4, 1.2), float(g.choice([1, 1, 1, 1e-3, 1e3]))
+    R = {"ring": r, "apple": r * g.uniform(.1, .95), "lemon": -r * g.uniform(.3, .95)}[k]
+    a, c = direction(g) if g.random() < .5 else np.eye(3)[g.integers(3)] * g.choice([-1, 1]), g.uniform(-9, 9, 3)      # along an axis of the space the circle has a vertex where it touches
+    w, f = math.sqrt(max(r * r - R * R, 0)), math.pi - math.acos(R / r)                                              # half of the chord on the axis, half of the angle of the arc
+    V, S = 4 * math.pi * (w**3 / 3 + R * (r * r / 2 * (math.pi / 2 + math.asin(R / r)) + R * w / 2)), 4 * math.pi * r * (R * f + r * math.sin(f))
+    try:
+        s = turned(k, c * unit, a, R * unit, r * unit).make(sc.Model())
+        return k, max(abs(s.volume / (V * unit**3) - 1), abs(s.area / (S * unit**2) - 1))
+    except (ValueError, RuntimeError) as e:
+        return k, str(e)[:150]
+
+
 def main():
     a = [int(x) for x in sys.argv[1:] if x[0] != "-"]
     opt = dict(x[2:].split("=") for x in sys.argv[1:] if x.startswith("--") and "=" in x)
@@ -94,6 +110,12 @@ def main():
         count[r["what"]] += 1
         if r["what"][:5].upper() == "WRONG" or "-v" in sys.argv:
             print(seed, r["what"], r.get("name", ""), *(f"{r[k]:.1e}" for k in ("volume", "moment", "area") if k in r), r.get("sums", ""), r.get("said", ""), r.get("why", ""), flush=True)
+    alone = [(seed, *pappus(seed)) for seed in range(first, first + n)]
+    for q in alone:
+        if isinstance(q[2], str) or q[2] > tol:
+            print(q[0], "turned", *q[1:])
+    print(f"{n} turned circles, refused: {sum(isinstance(q[2], str) for q in alone)}, wrong: {sum(q[2] > tol for q in alone if not isinstance(q[2], str))}, largest error:",
+          "%.1e" % max((q[2] for q in alone if not isinstance(q[2], str)), default=0))
     print(dict(count), "largest error of volume, first moments, area: %.1e %.1e %.1e" % tuple(worst))
 
 
