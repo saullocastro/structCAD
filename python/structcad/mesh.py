@@ -361,6 +361,8 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         If ``sizes`` or ``counts`` is not a dict, or has a key of another kind.
     KeyError
         If no face or edge has a tag given in ``sizes``.
+    RuntimeError
+        If the mesh cannot be made. If the surface seems to cross itself, the message says what `check` finds in the shape, and what helps.
 
     Warns
     -----
