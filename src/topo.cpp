@@ -430,6 +430,7 @@ static bool beside(const Surf<double> &S, const Edge &e, V2 &c) {
   int k[2] = {-1, -1}; for (int j = 0; j < 2; j++) for (int i = 0; i < 4; i++) if (norm(q[i] - (j ? e.poly.back() : e.poly.front())) <= tl) { if (k[j] >= 0) return false; k[j] = i; }
   if (k[0] < 0 || k[1] < 0 || (k[0] ^ k[1]) % 3 == 0) return false; const double u[2] = {(*S.ku)[S.pu], (*S.ku)[S.nu]}, v[2] = {(*S.kv)[S.pv], (*S.kv)[S.nv]}; c = {0.5 * (u[k[0] / 2] + u[k[1] / 2]), 0.5 * (v[k[0] % 2] + v[k[1] % 2])}; return true; }
 std::vector<V2> Model::epoly_uv(int s, int i, bool rev) const { std::vector<V2> r = epoly_uv(s, i); if (rev) std::reverse(r.begin(), r.end()); return r; }
+static bool cusp(const Surf<double> &S, int side, const V2 &near);
 const std::vector<V2> &Model::epoly_uv(int s, int i) const {
   const long long key = (long long)s << 32 | (unsigned)i; { auto it = euv.find(key); if (it != euv.end()) return it->second; }
   const Edge &e = E[i]; const Surf<double> &S = ev().surf(s); std::vector<V2> r; int n = (int)e.poly.size();
@@ -439,7 +440,10 @@ const std::vector<V2> &Model::epoly_uv(int s, int i) const {
     const bool ahead = S.type == ST::Nurbs; auto guess = [&](int k, int d) { V2 g = r[k - d]; if (ahead && std::abs(k - d - mid) >= 1) { const double w = std::fabs(e.pf[k] - e.pf[k - d]) / std::max(1e-300, std::fabs(e.pf[k - d] - e.pf[k - 2 * d])); if (w < 3) g = g + (r[k - d] - r[k - 2 * d]) * w; } return g; };      // continued from the last two points
     for (int k = mid + 1; k < n; k++) { const V2 g = guess(k, 1); r[k] = project(S, e.poly[k], &g); }
     for (int k = mid - 1; k >= 0; k--) { const V2 g = guess(k, -1); r[k] = project(S, e.poly[k], &g); } }
-  if (S.type == ST::Nurbs) for (int end : {0, 1}) { V2 &c = r[end ? n - 1 : 0]; if (const int k = pole_side(S, c, e.poly[end ? n - 1 : 0])) c = pole_limit(S, k, c, project(S, epoint(i, end ? 1 - 1e-4 : 1e-4), &r[end ? n - 2 : 1]), etangent(i, end)); }
+  if (S.type == ST::Nurbs) for (int end : {0, 1}) { V2 &c = r[end ? n - 1 : 0]; if (const int k = pole_side(S, c, e.poly[end ? n - 1 : 0])) {
+    const auto at = [&](double f) { return project(S, epoint(i, end ? 1 - f : f), &r[end ? n - 2 : 1]); }; const V2 g = at(1e-4); if (!cusp(S, k, g)) { c = pole_limit(S, k, c, g, etangent(i, end)); continue; }
+    const double lo = k < 3 ? (*S.kv)[S.pv] : (*S.ku)[S.pu], hi = k < 3 ? (*S.kv)[S.nv] : (*S.ku)[S.nu]; double w = 0; for (int j = 1; j < 5; j++) { const V2 q = at(5e-3 * j); w += (j == 1 || j == 3 ? 4 : j == 2 ? -6 : -1) * (k < 3 ? q.v : q.u); }      // a cubic through four places, continued to the pole
+    for (double x : {lo, hi}) if (std::fabs(w - x) < 1e-9 * (hi - lo)) w = x; w = std::min(hi, std::max(lo, w)); if (std::fabs(w - (k < 3 ? g.v : g.u)) < 0.02 * (hi - lo)) (k < 3 ? c.v : c.u) = w; else c = g; } }
   return euv[key] = std::move(r); }
 // Side of a NURBS patch that is a single point (pole) and holds X: 0 none, 1 u0, 2 u1, 3 v0, 4 v1.
 int pole_side(const Surf<double> &S, const V2 &uv, const V3 &X) {
@@ -455,6 +459,10 @@ V2 pole_limit(const Surf<double> &S, int side, const V2 &c, const V2 &near, cons
   const double w0 = u ? near.v : near.u; double a = w0, fa = F(a), b = w0 + (w0 < lo + 0.5 * h ? 1e-4 : -1e-4) * h, fb = F(b);
   for (int it = 0; it < 30 && std::fabs(fb - fa) > 1e-300; it++) { const double x = std::min(hi, std::max(lo, b - fb * (b - a) / (fb - fa))); a = b; fa = fb; b = x; fb = F(b); if (std::fabs(b - a) < 1e-15 * h) break; }
   (void)c; return at(std::isfinite(b) && std::fabs(b - w0) < 0.02 * h ? b : w0); }
+// A pole where all lines of the chart leave in one direction, as where a turned circle touches its axis: the direction of a curve does not tell where it arrives.
+static bool cusp(const Surf<double> &S, int side, const V2 &near) {
+  const bool u = side < 3; const double h = u ? (*S.kv)[S.nv] - (*S.kv)[S.pv] : (*S.ku)[S.nu] - (*S.ku)[S.pu]; V3 A[3][3]; S.derivs(u ? (side == 1 ? (*S.ku)[S.pu] : (*S.ku)[S.nu]) : near.u, u ? near.v : (side == 3 ? (*S.kv)[S.pv] : (*S.kv)[S.nv]), 2, A);
+  const V3 a = u ? A[1][0] : A[0][1], t = unit(a); return norm(A[1][1] - t * dot(t, A[1][1])) * h < 1e-5 * norm(a); }
 // Outlines in the chart. poles: with both places of a corner at a pole, where the outline runs along the side of the patch.
 std::vector<std::vector<V2>> Model::face_uv(int f, bool poles) const {
   const bool nurbs = poles && ev().surf(F[f].surf).type == ST::Nurbs; std::vector<std::vector<V2>> R; R.reserve(F[f].loops.size()); for (auto &l : F[f].loops) { if (!nurbs) {      // every edge without its last point
