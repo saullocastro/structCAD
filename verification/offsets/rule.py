@@ -24,11 +24,11 @@ import structcad as sc  # noqa: E402
 
 E = 1e-4                                                    # the cloud keeps this distance from the edges, where inside and outside are not defined
 H = .3                                                      # spacing of the cloud; the parts have 20 to 40
-# Requests that had a wrong result without a message, or a cut joint that only looked wrong (1100327, 1100928, 1101899, 1102502, 1103495, 1104019, 1100114, 1100490, 1101108, 1101362, 1105747, 1101189). They must be right or refused. 1600652, 1601784 and 1601864 had a right body, whose distances() or contains() was wrong; 1600335, 1600437 and 1601513 only looked wrong.
+# Requests that had a wrong result without a message, or a cut joint that only looked wrong (1100327, 1100928, 1101899, 1102502, 1103495, 1104019, 1100114, 1100490, 1101108, 1101362, 1105747, 1101189). They must be right or refused. 1600652, 1601784, 1601864 and 1701570 had a right body, whose distances() or contains() was wrong; 1600335, 1600437 and 1601513 only looked wrong.
 KNOWN = [970099, 970583, 1000086, 1000097, 1000108, 1100010, 1100037, 1100096, 1100327, 1100452, 1100550, 1100765, 1100831, 1100928, 1100936, 1101116, 1101148, 1101836, 1101899, 1102126, 1102232, 1102339, 1102402, 1102502,
          1103179, 1103249, 1103490, 1103495, 1103685, 1104019, 1104207, 1104381, 1104921, 1100114, 1100490, 1101108, 1101362, 1101012,
          1104105, 1104593, 1105473, 1105554, 1105627, 1105662, 1105747, 1100199, 1101189, 1105438, 1201973, 1200306, 1203125, 1205973, 1301795, 1402911,
-         1600652, 1601784, 1601864, 1600335, 1600437, 1601513, 1603930]
+         1600652, 1601784, 1601864, 1600335, 1600437, 1601513, 1603930, 1701570]
 DEEP = next((int(x[7:]) for x in sys.argv if x.startswith("--deep=")), 0)
 
 

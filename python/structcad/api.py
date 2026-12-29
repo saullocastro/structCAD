@@ -4448,8 +4448,9 @@ class Shape:
         Notes
         -----
         Next to a face the side of the point relative to the normal decides. A point closer than :math:`10^{-7}` of the
-        diagonal of the bounding box is on the boundary. Elsewhere the solid angles of the
-        triangulated boundary seen from the point are added: their sum is :math:`4\pi` inside and 0 outside.
+        diagonal of the bounding box is on the boundary. Farther from the faces than their triangles are, the crossings of a ray with the
+        triangulated boundary are counted: their number is odd inside and even outside. At a tip, where no normal decides, the question is
+        asked at a point farther from the tip, with no boundary in between.
 
         Examples
         --------

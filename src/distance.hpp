@@ -20,7 +20,7 @@ class Near {
   const std::vector<BBox> &covers();                         // boxes that contain the faces fs, found without triangles where that is possible
   BBox whole;                                                // of the shape
   const Model &m; const Body body; std::vector<int> fs, es, vs; double size = 0, scale = 0;      // scale: size with the distance from the origin, for rounding
-  std::vector<Piece> c; BoxTree tree;
+  std::vector<Piece> c; BoxTree tree, room;                  // of the pieces, of covers()
   BBox box(int i) const;
   int split(int i);                                          // first of two parts
   Foot foot(int i, const double w[3]) const;                 // place on the shape for barycentric coordinates of a piece
