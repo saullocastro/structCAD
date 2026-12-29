@@ -432,6 +432,8 @@ A NURBS face keeps its control points and gets a distance: S + d n, evaluated ex
   samples are compared with the expressions, because a mismatch gives a correct-looking shape with wrong derivatives.
 - **Shells with openings** are assembled directly: every opening becomes rings between its loops and the moved loops. Booleans are used only
   if openings are curved or touch each other.
+- **Spheres in STEP** (`ball_frame`). Readers fit a curve in the chart of the sphere to edges that are neither parallels nor meridians (OCCT: 1e-5 of the radius, 4e-7 of the volume of a vessel head). The axis written is the one for which the longest part
+  of the outline is one of the two, and the seam lies on the outline.
 - **Export.** STEP readers cannot offset surfaces with repeated knots reliably, so offsets are written as B-splines of degree 7 (1e-9 of the
   size); for the edges see *Edges in files*.
 

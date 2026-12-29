@@ -2,7 +2,8 @@
 import numpy as np
 import pytest
 import structcad as sc
-from math import cos, pi, sin
+from math import cos, pi, sin, sqrt
+from numpy.linalg import norm
 from test_curves import check
 from test_mesh import conforming, gradcheck
 
@@ -128,3 +129,39 @@ def test_loft_between_circle_and_spline_is_smooth(case):
     f = b.fillet(.05, lambda e: e.midpoint[2] < 1e-9)
     assert not f.check() and 0 < b.volume - f.volume < .01
     check(b, 1e-7)
+
+
+def test_step_writes_spheres_along_their_edges(tmp_path):
+    """The axis of a sphere was the one of the kernel's chart. OCCT then fitted the edges in the chart of the sphere with an error of 8e-4, and the volume of a vessel head was wrong by 4e-7."""
+    import re
+    m = sc.Model()
+    R, r, x = 100, 10, 40
+    c = -sqrt((R - r)**2 - x**2)
+    a = np.arcsin(x / (R - r))
+    crown = lambda q, t: (q * sin(t), 0, c + q * cos(t))
+    knuckle = lambda q, t: (x + q * sin(t), 0, q * cos(t))
+    outer = [m.arc3(crown(R, 0), crown(R, a / 2), crown(R, a)), m.arc3(crown(R, a), knuckle(r, (a + pi / 2) / 2), (x + r, 0, 0))]
+    inner = [m.arc3((x + r - 4, 0, 0), knuckle(r - 4, (a + pi / 2) / 2), crown(R - 4, a)), m.arc3(crown(R - 4, a), crown(R - 4, a / 2), crown(R - 4, 0))]
+    head = m.face(m.wire(m.line(crown(R - 4, 0), crown(R, 0)), *outer, m.line((x + r, 0, 0), (x + r - 4, 0, 0)), *inner)).revolve()
+    seen = 0
+    for i, b in enumerate([head, m.sphere(20) + m.cylinder(7, 50, axis=(1, 0, 0)), m.sphere(20) & m.box(60, 60, 24, center=(0, 0, 0))]):
+        p = str(tmp_path / f"{i}.step")
+        b.export(p)
+        T = {k: (n, [q for q in re.findall(r"#\d+|[-+\d.]+(?:E[-+]?\d+)?|\.[TF]\.", v)]) for k, n, v in re.findall(r"^(#\d+)=(\w+)\((.*)\);", open(p).read(), re.M)}
+        at = lambda k: np.array([float(q) for q in T[k][1]])
+        frame = lambda k: [at(q) for q in T[k][1]]
+        for n, v in list(T.values()):
+            s = [q for q in v if n == "ADVANCED_FACE" and q in T and T[q][0] == "SPHERICAL_SURFACE"]
+            if not s:
+                continue
+            seen += 1
+            o, z, _ = frame(T[s[0]][1][0])
+            ends = [q for w in v if w in T and "BOUND" in T[w][0] for l in T[w][1] if l in T for q in T[l][1]]
+            for q in ends:
+                E = next(T[w][1] for w in T[q][1] if w in T)
+                g = [w for w in E if w[0] == "#"][2]
+                C, N, _ = frame(T[g][1][0])
+                parallel, meridian = norm(np.cross(N, z)) < 1e-9, norm(C - o) < 1e-7 and abs(N @ z) < 1e-9
+                assert parallel or meridian, "an edge of a sphere is neither a parallel nor a meridian"
+        assert abs(sc.read_step(p).volume / b.volume - 1) < 1e-12
+    assert seen >= 8
