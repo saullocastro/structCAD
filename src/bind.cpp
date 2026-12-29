@@ -125,6 +125,7 @@ PYBIND11_MODULE(_core, m) {
     .def("face_normal", [](py::object M, int f) { Model &m = M.cast<Model &>(); const Surf<Expr> &s = m.surfs[m.F.at(f).surf]; if (s.type != ST::Plane) throw std::invalid_argument("the face is not plane"); return kept(M, unit(cross(s.ex, s.ey))); })
     .def("extrude_to", [](Model &M, const Body &b, py::object d, int face) { return mk_extrude_to(M, b, e3(d), M.F.at(face).surf); })
     .def("sphere", [](Model &M, py::object c, py::object x, py::object y, py::object r) { return mk_sphere(M, e3(c), e3(x), e3(y), ex(r)); })
+    .def("loft_is_simple", &loft_is_simple)
     .def("solid", [](Model &M, std::vector<int> f) { return mk_solid(M, f); })
     .def("translate", [](Model &M, const Body &b, py::object t) { return mk_transform(M, b, xf_translate(e3(t))); })
     .def("rotate", [](Model &M, const Body &b, py::object p, py::object a, py::object an) { return mk_transform(M, b, xf_rotate(e3(p), e3(a), ex(an))); })

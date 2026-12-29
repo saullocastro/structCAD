@@ -8337,7 +8337,7 @@ class Model:
     def _revolve_(self, s, o, a, ang, full): return self._m.revolve(s._b, o, a, ang, full)
     def _loft_(self, s, ruled, solid, closed=False, ends=()):
         b = self._m.loft([q._b for q in s], ruled, solid, closed, [tuple(x._b if isinstance(x, Shape) else x for x in e) for e in ends])
-        if getattr(self, "_src", None) is None:                         # not again in every rebuild
+        if getattr(self, "_src", None) is None and not self._m.loft_is_simple(b):      # not again in every rebuild; a proof from the control points spares the search
             from .deformed import crossing_place
             try:
                 x = crossing_place(self._m, b)
