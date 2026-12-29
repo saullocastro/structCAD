@@ -148,6 +148,9 @@ Body mk_face(Model &m, const std::vector<Body> &w, bool check) {
 // ---------------------------------------------------------------- NURBS tools
 // Angle of a point of an ellipse, near t. Measured from t: an atan2 at +-pi would change its branch with the rounding of the next evaluation.
 Expr angle_on(const Curve<Expr> &c, const E3 &X, double t) { const E3 q = X - c.o; const Expr x = dot(q, c.ex) / c.a, y = dot(q, c.ey) / c.b, C(std::cos(t)), S(std::sin(t)); return Expr(t) + atan2(y * C - x * S, x * C + y * S); }
+// The stored curve has the knots of today. Where they move with the design, its place t today is this parameter of the moving curve: the same share of its span
+static Expr with_knots(const Curve<Expr> &c, const Expr &t) {
+  if (c.T.empty() || t.c <= 0 || t.c >= 1) return t; size_t k = 0; while (k + 2 < c.T.size() && c.T[k + 1].c <= t.c) k++; const Expr a(c.T[k].c), b(c.T[k + 1].c); return c.T[k] + (c.T[k + 1] - c.T[k]) * ((t - a) / (b - a)); }
 NC nurbs_of_edge(Model &m, int ei) {
   const Edge e = m.E[ei]; NC r; if (e.curve >= 0) { const Curve<Expr> c = m.curves[e.curve];
     if (c.type == CT::Line) { r.p = 1; r.k = {0, 0, 1, 1}; r.cp = {m.vexpr(e.v0), m.vexpr(e.v1)}; return r; }
@@ -159,7 +162,7 @@ NC nurbs_of_edge(Model &m, int ei) {
       if (e.t0 > e.t1) { std::reverse(r.cp.begin(), r.cp.end()); std::reverse(r.w.begin(), r.w.end()); std::reverse(r.k.begin(), r.k.end()); for (auto &k : r.k) k = 1 - k; std::reverse(r.T.begin(), r.T.end()); for (auto &t : r.T) t = Expr(1.0) - t; } return r; } }
   // a part of a spline: cut exactly. The place of an end on the curve moves with its vertex: one step of Newton in expressions gives its derivatives
   if (e.curve >= 0) { const Curve<Expr> c = m.curves[e.curve]; const auto &K = *c.k; const size_t z = K.size() - 1; if (K[0] == 0 && K[c.p] == 0 && K[z] == 1 && K[z - c.p] == 1) {
-      auto end = [&](int v, double t) { const E3 d = c.d1(Expr(t)); const Expr s = dot(m.vexpr(v) - c.eval(Expr(t)), d) / dot(d, d); return s.isconst() || std::fabs(t) < 1e-12 || std::fabs(t - 1) < 1e-12 || vanishes(m, {s}, 1) ? Expr(t) : Expr(t) + s; };
+      auto end = [&](int v, double t) { const E3 d = c.d1(Expr(t)); const Expr s = dot(m.vexpr(v) - c.eval(Expr(t)), d) / dot(d, d); return with_knots(c, s.isconst() || std::fabs(t) < 1e-12 || std::fabs(t - 1) < 1e-12 || vanishes(m, {s}, 1) ? Expr(t) : Expr(t) + s); };
       const bool back = e.t0 > e.t1; const Expr a = end(e.v0, e.t0), b = end(e.v1, e.t1); r = back ? nc_cut({c.p, K, c.cp, c.w, c.T}, b, a) : nc_cut({c.p, K, c.cp, c.w, c.T}, a, b); if (back) nc_reverse(r); r.cp.front() = m.vexpr(e.v0); r.cp.back() = m.vexpr(e.v1); return r; } }
   // an intersection curve: a spline through its points, twice as many until it is within 1e-9 of the length between them
   for (int n = std::max(8, 2 * (int)e.poly.size());; n *= 2) { std::vector<E3> x, p; std::vector<double> u; for (int i = 0; i <= n; i++) { u.push_back(double(i) / n); x.push_back(cvec(m.epoint(ei, u.back()))); }
@@ -183,6 +186,10 @@ NC nc_cut(NC c, const Expr &a, const Expr &b) {
     for (int j = i ? 1 : 0; j <= p; j++) { std::vector<H4> z(h.begin() + k * p, h.begin() + (k + 1) * p + 1); for (int l = 1; l <= p; l++) { const Expr &f = l <= j ? s1 : s0, e = Expr(1.0) - f; for (int m = 0; m + l <= p; m++) z[m] = {z[m].first * e + z[m + 1].first * f, z[m].second * e + z[m + 1].second * f}; } r.push_back(z[0]); } }
   for (auto &x : U) q.T.push_back((x - a) / (b - a)); q.T.front() = Expr(0.0); q.T.back() = Expr(1.0); q.k.assign(p + 1, 0.0); for (size_t i = 1; i + 1 < U.size(); i++) for (int j = 0; j < p; j++) q.k.push_back(q.T[i].c); for (int i = 0; i <= p; i++) q.k.push_back(1.0);
   for (auto &z : r) { q.cp.push_back(c.w.empty() ? z.first : z.first / z.second); if (!c.w.empty()) q.w.push_back(z.second); } return q; }
+// The place at a share x of the parameter range as a rebuild finds it. Model::eexpr keeps the knots of today: with moving ones its derivative has another part along the curve
+E3 nc_at(NC c, const Expr &x) { return x.isconst() && x.c >= 1 ? c.cp.back() : nc_cut(std::move(c), Expr(0.0), x).cp.back(); }
+bool moving_knots(const Model &m, int e) { const int c = m.E[e].curve; return c >= 0 && !m.curves[c].T.empty(); }
+E3 edge_place(Model &m, int e, double f) { return moving_knots(m, e) ? nc_at(nurbs_of_edge(m, e), Expr(f)) : m.eexpr(e, f); }
 // Common parametrisation of curves of which some have moving breakpoints. Points with the same parameter are joined by the loft, so
 // the breakpoints belong to its shape: every curve is cut at the breakpoints of all, by blossoms with the breakpoints as expressions.
 static void compatible_moving(std::vector<NC> &c) {
