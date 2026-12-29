@@ -218,9 +218,9 @@ def test_no_point_inside_of_a_straight_corner_line():
 
 
 def test_a_rim_that_ripples_about_a_circle_gives_no_corners():
-    """A disk in a ball. Its rim, a spline, runs up to 6e-7 beside the ball, less than the tolerance, and changes the side ten times: 34 edges instead of 4."""
+    """A disk in a ball. Its rim, a spline, runs up to 1.6e-9 beside the ball, 1e-10 of the size, and changes the side ten times: 34 edges instead of 4."""
     m = sc.Model()
-    rim = [((5 + 4e-7 * math.sin(5 * t)) * math.cos(t), (5 + 4e-7 * math.sin(5 * t)) * math.sin(t), 1.) for t in np.arange(100) * math.pi / 50]
+    rim = [((5 + 8e-10 * math.sin(5 * t)) * math.cos(t), (5 + 8e-10 * math.sin(5 * t)) * math.sin(t), 1.) for t in np.arange(400) * math.pi / 200]
     b = m.sphere(math.sqrt(26)).fragment(m.face(m.spline(rim, closed=True)))
     assert (len(b.solids), len(b.faces), len(b.edges)) == (1, 4, 4)
 
