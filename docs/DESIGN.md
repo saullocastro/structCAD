@@ -428,6 +428,10 @@ and evaluating could take different branches and give wrong derivatives.
 A loft whose sections differ and are turned against each other can cross itself. `crossing_place` (`deformed.py`, also for deformed shapes) looks with triangles first: they missed none of 180 crossings
 known from the sections v = const, which are plane between parallel planes. But they also cross at narrow waists and in thin walls that are sound, so only the exact faces decide (`defects`). It is a warning, as the
 shape can still be wanted, and it is not repeated in `rebuild`.
+Triangles and their search cost far more than the loft. `loft_is_simple` (`src/loft.cpp`) first tries a proof from the control points, for sections in parallel planes with equal weights in all rows. There the height depends on
+v alone; if it grows, only the outline at each v must be simple. The vector between two of its points is a mean, with weights >= 0, of the vectors in the rows of control points. So one direction that has a positive product with
+all vectors between the control points of two pieces, in all rows, keeps these apart at every v; pieces and rows are halved until it is found. Gaps below 1e-6 of the size, folds, other weights and sections that are not
+parallel are left to the search.
 
 ## Features
 `wedge()` is a polyhedron. `extrude_to()` builds sides, end edges (intersections of sides and surface) and the end face directly.
