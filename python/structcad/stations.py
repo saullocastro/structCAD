@@ -99,7 +99,7 @@ class Station:
         Returns
         -------
         tuple of Expr
-            ``(x, y, z)``; a coordinate that no parameter moves can be a constant expression.
+            ``(x, y, z)``.
         """
         return self._root._frame(self._i)[0]
 

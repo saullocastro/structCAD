@@ -272,6 +272,17 @@ def test_the_expressions_define_other_shapes_and_are_rebuilt():
         assert d[k] == pytest.approx((part.rebuild(**{n: x + 1e-4}).volume - part.rebuild(**{n: x - 1e-4}).volume) / 2e-4, rel=1e-6, abs=1e-7)
 
 
+def test_a_place_that_comes_to_another_edge_in_a_rebuild():
+    """Its y is the number 0 all along the first edge, and not on the second; tangent and normal change as well."""
+    m = sc.Model(a=4.0)
+    w = m.polyline([(0, 0, 0), (m["a"], 0, 0), (m["a"], 3, 0)])
+    s = w.stations(spacing=3.9)[1]
+    for what, now, then in (("point", (3.9, 0, 0), (3, 0.9, 0)), ("tangent", X, Y), ("normal", Y, (-1, 0, 0)), ("binormal", Z, Z)):
+        p = m.point(getattr(s, what))
+        assert spots(p)[0] == pytest.approx(now) and spots(p.rebuild(a=3.0))[0] == pytest.approx(then, abs=1e-12)
+        assert spots(p.rebuild(a=3.0).rebuild(a=4.0))[0] == pytest.approx(now, abs=1e-12)
+
+
 def test_copies_in_a_row():
     m = sc.Model(t=2.0, d=50.0)
     s = m.box(m["t"], 30, 40).tag("plate")

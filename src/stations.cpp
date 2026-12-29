@@ -79,8 +79,9 @@ struct Track {                                               // the edges of a w
 }  // namespace
 
 void bind_stations(py::module_ &mod) {
-  py::class_<Anchors>(mod, "Anchors").def(py::init<>()).def("add", [](Anchors &a, const py::object &M, const py::sequence &x) {      // new nodes for the expressions: an expression that has a node already may be used elsewhere, where a rebuild has to copy it
-    const int key = (int)a.nodes.size(); a.nodes.emplace_back(); py::tuple r(py::len(x)); size_t k = 0; for (auto h : x) { Expr e = ex(h); if (!e.isconst()) { e = mk(Op::Add, e, Expr(0.0)); a.of[e.i] = key; } a.nodes.back().push_back(e.isconst() ? -1 : e.i); r[k++] = held(e, M); } return py::make_tuple(key, r); });
+  py::class_<Anchors>(mod, "Anchors").def(py::init<>()).def("add", [](Anchors &a, const py::object &M, const py::sequence &x) {      // new nodes for the expressions: an expression that has a node already may be used elsewhere, where a rebuild has to copy it; a number too, since a coordinate that is the same all along this edge changes when the place comes to the next one
+    Graph &g = M.cast<Model &>().g;
+    const int key = (int)a.nodes.size(); a.nodes.emplace_back(); py::tuple r(py::len(x)); size_t k = 0; for (auto h : x) { Expr e = ex(h); if (!g.params.empty()) { e = e.isconst() ? Expr(&g, g.add(Op::Const, -1, -1, e.c)) : mk(Op::Add, e, Expr(0.0)); a.of[e.i] = key; } a.nodes.back().push_back(e.isconst() ? -1 : e.i); r[k++] = held(e, M); } return py::make_tuple(key, r); });
   py::class_<Track>(mod, "Track").def(py::init<const py::object &, const std::vector<int> &, bool>()).def_property_readonly("length", [](const Track &t) { return held(t.total, t.owner); }).def_readonly("closed", &Track::closed)
     .def("at", &Track::at).def("foot", &Track::foot).def("plane", &Track::plane).def("leaves", &Track::leaves);
   // Unit normal of the chart of a face at a point near its surface
