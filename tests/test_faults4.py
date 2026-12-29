@@ -97,3 +97,34 @@ def test_offset_does_not_fill_a_pocket():
         assert "do not close near (" in str(e)
         return
     assert r.contains((14.328, 8.302, 6.539)) < 0
+
+
+def normals(f):
+    """Largest jump of the unit normal across the knot lines of a spline face, and the normals along its first and last line."""
+    from scipy.interpolate import BSpline
+    q = f.spline()
+    (pu, pv), (ku, kv) = q.degrees, q.knots
+    B = BSpline(ku, np.concatenate([q.points * q.weights[..., None], q.weights[..., None]], -1), pu)
+
+    def at(u, v):
+        h, hu = BSpline(kv, B(u), pv), BSpline(kv, B.derivative()(u), pv)(v)
+        hv, h = h.derivative()(v), h(v)
+        n = np.cross(hu[:3] - h[:3] / h[3] * hu[3], hv[:3] - h[:3] / h[3] * hv[3])
+        return n / np.linalg.norm(n)
+    k, V, e = np.unique(ku), np.linspace(.03, .97, 9), 1e-9
+    return max([np.linalg.norm(at(x - e, v) - at(x + e, v)) for v in V for x in k[1:-1]] + [0.]), [at(k[0] + e, v) for v in V], [at(k[-1] - e, v) for v in V]
+
+
+@pytest.mark.parametrize("case", ["three sections", "turned", "slopes", "ellipse"])
+def test_loft_between_circle_and_spline_is_smooth(case):
+    """The faces met at up to 7 degrees along the two joints, with a smaller kink inside each, and no fillet could cross them."""
+    m = sc.Model(a=1.4)
+    s = lambda z, turn=0.: m.spline([(m["a"] * cos(pi * i / 6 + turn), .8 * sin(pi * i / 6 + turn), z) for i in range(12)], closed=True)
+    S = {"three sections": [m.circle(1), s(2), m.circle(.7, (0, 0, 4))], "turned": [m.circle(1), s(2, .3), s(3, .7)], "slopes": [m.circle(1), s(2)], "ellipse": [m.ellipse(1.5, .7), s(2), m.circle(1, (0, 0, 3))]}[case]
+    b = m.loft(S, tangents=("normal", "normal") if case == "slopes" else None)
+    A, B = (normals(f) for f in b.faces if "side" in f.tags)
+    assert max(A[0], B[0]) < 1e-7
+    assert np.abs(np.array(A[2]) - B[1]).max() < 1e-7 and np.abs(np.array(B[2]) - A[1]).max() < 1e-7
+    f = b.fillet(.05, lambda e: e.midpoint[2] < 1e-9)
+    assert not f.check() and 0 < b.volume - f.volume < .01
+    check(b, 1e-7)

@@ -7768,9 +7768,8 @@ class Model:
         A full circle has no first point of its own and starts opposite to its neighbour.
 
         Closed splines consist of two edges, so the loft through them has two joints. There its faces have common tangent planes: the second
-        edge of every section starts at the same share of the length of its chords as in the first section, which can lie between two points. A
-        loft between a circle and a spline has a corner along these joints, because the weights of a circle are not constant; a closed spline
-        through points of the circle avoids it.
+        edge of every section starts at the same share of the length of its chords as in the first section, which can lie between two points. The
+        same holds for lofts between closed splines and circles or ellipses.
 
         Across the sections the surface is a cubic spline [1]_, C2 at the sections. Its parameters follow the mean distance of
         corresponding points and are part of the derivatives. The end slopes are free, given, or periodic for a closed loft.

@@ -407,6 +407,8 @@ A closed spline is the periodic cubic one (`Across` in `src/interp.hpp`, the cyc
 edges, each interpolated between them, which is the same curve with simple knots. Until December 2026 the slopes there were central differences: a jump of curvature, and 5e-4 of the volume
 of a cam. If the joints of two sections lie at different shares of the length, the loft has a small corner there, and no fillet
 crosses it. `align_joints` divides the parts of the other sections at the share of the first one.
+The weights of an arc have a slope at its ends and quarters, with opposite signs on the two sides, which made a corner of up to 7 degrees when blended with other weights. `level` multiplies coordinates
+and weights by one polynomial (1, 1 + s / 2, 1 in Bernstein form): the same curve with the same parameter, whose weights have no slope at the knots.
 
 Angles of circle points are measured from their stored value (`angle_on`), not by a bare atan2: a half circle lies on its cut, where building
 and evaluating could take different branches and give wrong derivatives.
