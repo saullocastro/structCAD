@@ -1311,3 +1311,6 @@ The writers of STEP and IGES use `shown` as well, so the mark is in no file, and
 - *`measure()` of a face or an edge* is that of a shape made of this part alone, so there is one way to integrate. `centroid` is a tuple, as `Face.centroid` was.
 - *Names that do not exist.* `no_attribute` makes the message for entities, shapes and models: first the words of other programs (`_ELSEWHERE`, `_PLACES`), then the nearest name of the class. Names with an underscore are what
   programs try, with `hasattr`, so nothing is compared for them.
+- *Tags of edges* (`tagged_edges` in `tags.cpp`). The kernel has always copied them with the edges; what was missing was an operation of the recipe. An edge belongs to the faces beside it, so a copy with a tag needs copies of these faces;
+  the operand and all shapes that share the edge stay as they were. Nothing else is new: Booleans, transformations, `carry` and `rebuild` treat the operation as `_tag`. A rule is not narrowed to corners, as it is for blends, because a name
+  for a seam does no harm. In files of Gmsh the line elements come last, so the numbers of the other elements do not depend on them.

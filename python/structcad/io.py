@@ -708,9 +708,17 @@ def _known(solver, mesh, names):
         raise ValueError(f"no {solver} element for {', '.join(bad)}: the file was not written")
 
 
+def _line_names(e, every=False):
+    """The tags of an edge for which a file of Gmsh gets line elements. "blend" is a mark of the kernel on the ends of fillets."""
+    return [t for t in _names(_set_tags(e, every)) if t != "blend"]
+
+
 def _every(mesh):
     """The elements that a file of Gmsh gets: those of a shape, also on the faces of solids, or all that a mesh without a shape has."""
-    return {**mesh.line_cells, **mesh.surface_cells, **mesh.solid_cells} if mesh._sets is not None else {**mesh.surface_cells, **mesh.solid_cells} or mesh.line_cells
+    if mesh._sets is not None:
+        return {**mesh.line_cells, **mesh.surface_cells, **mesh.solid_cells}
+    lines = mesh.line_cells if any(_line_names(e, True) for e in mesh.shape.edges) else {}      # only those of edges with a tag are written
+    return {**mesh.surface_cells, **mesh.solid_cells, **lines} or mesh.line_cells
 
 
 def _used(mesh, cells=None):
@@ -878,6 +886,9 @@ def _groups(mesh, tags, every=False):
             yield t, a, b, ids[names[0]] if names else 0, e.index + 1
     if dim == 3:
         yield from ((t, 0, len(c), 0, 1) for t, c in mesh.solid_cells.items())
+    for e in mesh.shape.edges if dim >= 2 else ():                          # last, so that the numbers of the others do not depend on them
+        if own := [t for t in _line_names(e, every) if tags[t] == 1]:
+            yield from ((t, a, b, ids[own[0]], e.index + 1) for t, a, b in mesh._places[0].get(e.index, ()))
 
 
 def numbering(mesh, format=".inp", sets="given", materials=()):
@@ -902,7 +913,8 @@ def numbering(mesh, format=".inp", sets="given", materials=()):
     -------
     dict
         - ``"nodes"``: number of every node of ``mesh.nodes``, shape (n_nodes,); -1 for a node that is not written, as no element uses it;
-        - ``"elements"``: ``{type: numbers}``, the numbers of the elements in the order of ``mesh.cells``. In ``.msh`` files of solids the types of ``mesh.surface_cells`` too;
+        - ``"elements"``: ``{type: numbers}``, the numbers of the elements in the order of ``mesh.cells``. In ``.msh`` files of solids the types of ``mesh.surface_cells`` too, and
+          those of ``mesh.line_cells`` if an edge has a tag, with 0 for lines that are not written;
         - ``"node_sets"`` and ``"element_sets"``: ``{tag: numbers}``, ascending;
         - ``"node_set_names"`` and ``"element_set_names"``: ``{tag: name in the file}``. In ``.inp`` files a name that needs them has quotation marks;
         - ``"material_names"``: the same for `materials`, ``{}`` without them.
@@ -1197,7 +1209,8 @@ def write_msh(mesh, path, sets="given"):
     Parameters
     ----------
     mesh : FEMesh
-        Mesh. The elements of the faces are written also for solids.
+        Mesh. The elements of the faces are written also for solids, and line elements on the edges that have a tag, but not for
+        ``"blend"``, which fillets give to the edges at their ends.
     path : str or path-like
         File.
     sets : {"given", "all"}, optional
@@ -1215,7 +1228,7 @@ def write_msh(mesh, path, sets="given"):
     Notes
     -----
     Every tag is a physical group. An element has the group of the first tag of its face or edge only, as the format allows one
-    group per element. Solid elements have no group.
+    group per element. Solid elements have no group. A tag that faces and edges have is a group of the faces.
     """
     every = _every(mesh)
     u, r = _used(mesh, every)

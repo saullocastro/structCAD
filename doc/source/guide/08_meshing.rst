@@ -192,6 +192,18 @@ Tags lead from the geometry to the nodes. Give a tag to a tool before a Boolean,
     >>> print('%.6f' % F.sum(0)[2])
     -10.000000
 
+A sheet or a frame is held along an edge. :meth:`structcad.api.Shape.tag_edges` gives such edges a name, which passes through Booleans, copies and rebuilds as that of a face does. If a cut divides the
+edge, all pieces have it. In a file for Abaqus the name is a set of nodes, in one for Gmsh a physical group of line elements:
+
+.. code-block:: python
+
+    >>> wall = sc.Model(L=4.)
+    >>> plate = wall.rect(wall['L'], 2.).tag_edges('clamped', lambda e: e.midpoint[0] < 1e-9)
+    >>> M = (plate - wall.disk(.25, (0, 1, 0))).mesh(.25, sizes={'clamped': .1})
+    >>> y = M.nodes[M.nodes_of('clamped'), 1]
+    >>> bool((abs(y - 1) > .25 - 1e-9).all()), round(float(np.ptp(y)), 9)      # beside the cut only, from end to end
+    (True, 2.0)
+
 Elements of a part, and results for each of them
 ------------------------------------------------
 

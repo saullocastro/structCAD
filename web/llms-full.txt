@@ -2948,6 +2948,32 @@ Examples:
   >>> print(round(sum(f.area for f in bracket.faces_with("support")), 9))
   6.0
 
+### Shape.tag_edges(name, edges=None)
+Tag the edges that a rule selects, or all edges.
+
+See `/guide/02_parameters`.
+Parameters:
+  name : str
+      Tag.
+  edges : callable, str or list of Edge, optional
+      Rule ``edge -> bool``; or a tag, that of an edge or of the faces around which the edges are, as in `fillet`, or two as in ``"zmax & ymax"``; or edges of this shape. By
+      default all edges. A rule and a tag are looked at again by `rebuild`; a list cannot be rebuilt.
+Returns:
+  Shape
+      The same shape with the tag. This one does not get it.
+Raises:
+  ValueError
+      If no edge is selected.
+Examples:
+  The clamped edge of a plate with a hole, also for another length:
+  >>> import structcad as sc
+  >>> m = sc.Model(L=4.0)
+  >>> plate = m.rect(m["L"], 2).tag_edges("clamped", lambda e: e.midpoint[0] < 1e-9) - m.disk(0.3, (1, 0, 0))
+  >>> mesh = plate.rebuild(L=6.0).mesh(0.5)
+  >>> x = mesh.nodes[mesh.nodes_of("clamped")]
+  >>> bool((x[:, 0] == 0).all()), round(float(x[:, 1].max()), 9)
+  (True, 2.0)
+
 ### Shape.volume [attribute]
 Volume of the solids.
 
@@ -5686,7 +5712,8 @@ Parameters:
 Returns:
   dict
       - ``"nodes"``: number of every node of ``mesh.nodes``, shape (n_nodes,); -1 for a node that is not written, as no element uses it;
-      - ``"elements"``: ``{type: numbers}``, the numbers of the elements in the order of ``mesh.cells``. In ``.msh`` files of solids the types of ``mesh.surface_cells`` too;
+      - ``"elements"``: ``{type: numbers}``, the numbers of the elements in the order of ``mesh.cells``. In ``.msh`` files of solids the types of ``mesh.surface_cells`` too, and
+        those of ``mesh.line_cells`` if an edge has a tag, with 0 for lines that are not written;
       - ``"node_sets"`` and ``"element_sets"``: ``{tag: numbers}``, ascending;
       - ``"node_set_names"`` and ``"element_set_names"``: ``{tag: name in the file}``. In ``.inp`` files a name that needs them has quotation marks;
       - ``"material_names"``: the same for `materials`, ``{}`` without them.
@@ -5785,7 +5812,8 @@ Raises:
 Write a mesh in the format 2.2 of Gmsh, as text.
 Parameters:
   mesh : FEMesh
-      Mesh. The elements of the faces are written also for solids.
+      Mesh. The elements of the faces are written also for solids, and line elements on the edges that have a tag, but not for
+      ``"blend"``, which fillets give to the edges at their ends.
   path : str or path-like
       File.
   sets : {"given", "all"}, optional

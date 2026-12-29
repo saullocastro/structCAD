@@ -66,6 +66,7 @@ struct Degenerate { int param; double mismatch; V3 at; };
 std::vector<Degenerate> degenerate(Model &m, const Body &b);
 std::vector<Degenerate> contacts(Model &m, const std::vector<Body> &b);      // the same for faces of different operands that lie on each other
 Body tagged(Model &m, const Body &b, const std::string &name, const std::vector<int> *only = nullptr);      // copy with a tag on all faces (only: on these), or edges if there are none
+Body tagged_edges(Model &m, const Body &b, const std::string &name, const std::vector<int> &edges);      // copy with a tag on these edges; the faces at them are copies as well
 std::vector<int> counterparts(const Model &from, bool face, int id, const std::vector<double> &p, const Model &to, const Body &b);      // entities of b where the face or edge is for the parameters p
 struct SeamMerge { std::set<int> at; std::map<int, int> edge, face; bool any = false; std::set<int> seams; bool local = false, wide = false, bent = false; };      // wide: also cylinders, cones and tori up to three quarters of a turn, bent: such faces were merged; at: only what touches these vertices is merged; seams: of the edges between faces only these; new numbers of merged edges and of all faces; local: only the faces at these vertices are looked at and numbered
 Body mk_unify(Model &m, const Body &b, SeamMerge *part = nullptr);

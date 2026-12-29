@@ -131,6 +131,7 @@ SHAPE = {                                                    # method: (shape, a
     "ring_groove": ("rod", lambda s: dict(face="side", at=(0, 0, 1), width=0.2, depth=0.1), dict(face="select", at="point", width="size", depth="size")),
     "bolt_circle": ("plate", lambda s: dict(count=2, radius=0.5, size=0.2, center=(2, 2, 1), axis=(0, 0, -1), start=0.1), dict(count="count", radius="size", size="size", center="point", axis="direction", start="number")),
     "tag": ("box", lambda s: dict(name="t"), dict(name="name")),
+    "tag_edges": ("box", lambda s: dict(name="t", edges="zmax"), dict(name="name", edges="select")),
     "measure": ("box", lambda s: dict(dim=2), dict(dim="count")),
     "contains": ("box", lambda s: dict(point=(0, 0, 0)), dict(point="point")),
     "distance": ("box", lambda s: dict(other=s.far), dict(other="shape")),

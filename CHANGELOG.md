@@ -9,6 +9,7 @@ The versions follow [semantic versioning](https://semver.org). Before 1.0 a mino
 **New: small calls for packages on top.**
 
 - `Edge.centroid`, the centre of the length, like that of `Face`; `measure()` of a single edge or face gives it with its derivatives. An attribute that does not exist is answered with the nearest one that does.
+- `Shape.tag_edges(name, rule)` tags edges as `Shape.tag` tags faces: the rule is looked at again by `rebuild`, and the tag passes through Booleans, copies, blends and `Model.carry` into meshes and files. Files for Gmsh now have line elements for the edges with a tag; before, their physical group was empty.
 
 The first release. structCAD is a CAD kernel in C++ with a Python interface, and a mesher for finite elements, for parts whose dimensions change: by hand, in a study or with an optimiser.
 

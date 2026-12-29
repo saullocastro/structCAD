@@ -49,3 +49,109 @@ def test_message_names_the_nearest_attribute():
     for q in (b, m, e):                                                  # what programs try, and what has no neighbour
         assert not hasattr(q, "__array__") and not hasattr(q, "_repr_html_") and not hasattr(q, "zzzz")
     assert copy.copy(e) == e
+
+
+# ---- tags of edges
+def clamped(m, **kw):
+    """A plate whose left edge has a tag, as recipe."""
+    return m.rect(m["L"], 2, **kw).tag_edges("clamped", lambda e: abs(e.midpoint[0]) < 1e-9 * m["L"].value)
+
+
+def total(s, tag="clamped"):
+    return round(sum(e.length for e in s.edges_with(tag)), 9)
+
+
+def test_the_operand_keeps_its_edges():
+    m = sc.Model(L=4.)
+    b = m.box(m["L"], 2, 1)
+    t = b.tag_edges("root", lambda e: e.midpoint[0] == 0)
+    assert len(t.edges_with("root")) == 4 and not b.edges_with("root") and not t.check()
+    assert t.volume == b.volume and len(t.faces) == 6 and len(t.edges) == 12 and len(t.vertices) == 8
+    assert np.array_equal(t.measure()["d_moments"], b.measure()["d_moments"])
+    assert sorted(f.tags for f in t.faces) == sorted(f.tags for f in b.faces)
+    assert len(b.tag_edges("all").edges_with("all")) == 12 and len(b.tag_edges("rim", "zmax").edges_with("rim")) == 4 and len(b.tag_edges("one", "zmax & ymax").edges_with("one")) == 1
+    assert b.tag_edges("e", b.edges[:2]).edges_with("e")[0].tags == ["e"]
+    twice = t.tag_edges("side", "root")                                  # a name that extrusions give to faces is one of the user here
+    assert twice.edges_with("side")[0].tags == ["root", "side"] and not twice.edges_with("side")[0]._i["automatic"]
+    seam = m.cylinder(1, 2).tag_edges("seam", lambda e: e.type == "line")      # a rule is taken at its word
+    assert len(seam.edges_with("seam")) == 2 and len(m.cylinder(1, 2).tag_edges("rims", "side").edges_with("rims")) == 4
+    for bad in (lambda e: False, "nothing", []):
+        with pytest.raises(ValueError, match="no edge"):
+            b.tag_edges("x", bad)
+    with pytest.raises(ValueError, match="with a tag or a rule"):
+        b.tag_edges("e", b.edges[:2]).rebuild(L=5.)
+    with pytest.raises(ValueError, match="the shape has none"):
+        m.point((0, 0, 0)).tag_edges("x")
+
+
+OPERATIONS = {
+    "translate": (lambda m, s: s.translate(1, 0, 0), 2), "rotate": (lambda m, s: s.rotate(.3), 2), "mirror": (lambda m, s: s.mirror((1, 0, 0)), 2), "scale": (lambda m, s: s.scale(2), 4),
+    "repeat": (lambda m, s: s.repeat(3, (0, 0, 1)), 6), "named copies": (lambda m, s: s.repeat(2, (0, 0, 1), name="ply"), 4),
+    "divided by a cut": (lambda m, s: s - m.disk(.25, (0, 1, 0)), 1.5), "divided by a fragment": (lambda m, s: s | m.rect(1, 1, origin=(0, 0, 0), normal=(0, -1, 0)).translate(0, 1, 0), 2),
+    "fuse": (lambda m, s: s + m.rect(1, 2, origin=(m["L"], 0, 0)), 2), "inside of a sheet": (lambda m, s: s | m.rect(1, 2, origin=(-1, 0, 0)), 2), "common": (lambda m, s: s & m.rect(1, 1), 1),
+    "of the tool": (lambda m, s: m.box(9, 9, 1, origin=(0, -3, 0)) | s, 2), "tagged again": (lambda m, s: s.tag("skin").tag_edges("free", lambda e: e.midpoint[0] > .1), 2),
+}
+
+
+@pytest.mark.parametrize("name", OPERATIONS)
+def test_tags_of_edges_pass_through(name):
+    """The length with the tag after an operation, for the parameters at hand, after a rebuild and in a model that is carried."""
+    f, length = OPERATIONS[name]
+    m = sc.Model(L=4.)
+    s = f(m, clamped(m))
+    n = m.at(L=5.)
+    for q in (s, s.rebuild(L=6.), s.rebuild(L=6.).rebuild(L=3.), n.carry({"a": [s]})["a"][0]):
+        assert total(q) == pytest.approx(length, abs=1e-9) and not q.check()
+
+
+def test_tags_of_edges_on_solids():
+    m = sc.Model(r=.2, h=1.)
+    b = m.box(4, 2, m["h"]).tag_edges("load", lambda e: e.midpoint[0] == 4 and e.midpoint[2] > .9 * m["h"].value)
+    for s, length in ((b.fillet(m["r"], "zmin"), 2), (b.fillet(m["r"], lambda e: abs(e.tangent[2]) > .9), 2 - 2 * .2), (b.chamfer(.1, "xmin & zmax"), 2), (b.hole(.1, (1, 1, 1)), 2), (b.shell(.1, "zmin"), 2 + 1.8),      # the edge inside as well, as with faces
+                     
+                      (b - m.box(1, 1, 1, origin=(3.5, .5, .5)), 1), (b.draft(.05, "ymin", "zmax"), 2)):
+        for q in (s, s.rebuild(h=1.2)):
+            assert total(q, "load") == pytest.approx(length, abs=1e-9), s._recipe[0]
+    gone = b.fillet(m["r"], "load")                                      # the edge vanishes, and the tag with it
+    assert not gone.edges_with("load") and len(gone.faces_with("fillet")) == 1
+
+
+def test_tags_of_edges_in_meshes_and_files(tmp_path):
+    m = sc.Model(L=4.)
+    s = clamped(m) - m.disk(.3, (1, 1, 0))
+    solid = (m.box(m["L"], 2, 1) - m.cylinder(.2, 1, origin=(1, 1, 0))).tag_edges("clamped", "xmin & zmin")
+    for q, el in ((s, "tri"), (s, "quad"), (solid, "tet")):
+        mesh = q.mesh(.5, element=el, order=2)
+        n = mesh.nodes_of("clamped")
+        x = mesh.nodes[n]
+        assert (abs(x[:, 0]) < 1e-12).all() and np.ptp(x[:, 1]) == pytest.approx(2) and (abs(x[:, 2]) < 1e-12).all()
+        plain = q._recipe[1][0].mesh(.5, element=el, order=2) if q is solid else None
+        assert plain is None or len(plain.nodes) == len(mesh.nodes)      # the tag does not change the mesh
+        assert np.array_equal(mesh.nodes[n], mesh.morph()[n]) and abs(mesh.jacobian()[n]).max() < 1e-12
+        a = sc.io.numbering(mesh)
+        assert np.array_equal(np.sort(a["nodes"][n]), a["node_sets"]["clamped"])
+        mesh.export(str(tmp_path / "a.inp"))
+        t = (tmp_path / "a.inp").read_text().split("*NSET, NSET=clamped\n")[1].split("*")[0]
+        assert sorted(int(i) for i in t.replace("\n", ",").split(",") if i.strip()) == a["node_sets"]["clamped"].tolist()
+        # Gmsh: line elements in a physical group of dimension 1, with the numbers that numbering() gives
+        mesh.export(str(tmp_path / "a.msh"))
+        t = (tmp_path / "a.msh").read_text()
+        g = next(l for l in t.splitlines() if l.endswith('"clamped"')).split()
+        E = [l.split() for l in t.split("$Elements\n")[1].split("$End")[0].splitlines()[1:]]
+        lines = [e for e in E if e[1] == "8"]
+        assert g[0] == "1" and all(e[3] == g[1] for e in lines) and {int(i) for e in lines for i in e[5:]} == set((a["nodes"][n]).tolist())
+        b = sc.io.numbering(mesh, ".msh")
+        assert [int(e[0]) for e in lines] == b["element_sets"]["clamped"].tolist() == sorted(b["elements"]["line3"][b["elements"]["line3"] > 0].tolist())
+        assert [int(e[0]) for e in E] == list(range(1, len(E) + 1))
+    assert len(s.mesh(.5, sizes={"clamped": .1}).nodes_of("clamped")) == 21
+
+
+def test_the_marks_of_fillets_make_no_lines_for_gmsh(tmp_path):
+    b = sc.Model().box(4, 3, 2).fillet(.3, "zmax & ymax")
+    assert b.edges_with("blend")
+    for s, tagged in ((b, False), (b.tag_edges("foot", "zmin"), True)):
+        mesh = s.mesh(1.)
+        mesh.export(str(tmp_path / "a.msh"))
+        t = (tmp_path / "a.msh").read_text()
+        kinds = [l.split()[1] for l in t.split("$Elements\n")[1].splitlines()[1:-1]]
+        assert ("1" in kinds) == tagged and len(kinds) == sum(len(c) for c in (*mesh.surface_cells.values(), *mesh.solid_cells.values())) + (len(mesh.cells_of("foot")["line2"]) if tagged else 0)

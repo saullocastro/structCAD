@@ -4287,6 +4287,7 @@ class Shape:
         See Also
         --------
         faces_with
+        tag_edges : The same for edges.
         Face.tag : Tag of one face, in place.
         Edge.tag : Tag of one edge, in place, e.g. for the supports of a sheet.
 
@@ -4305,6 +4306,60 @@ class Shape:
         6.0
         """
         return self.model._new("_tag", self, name) if faces is None else self.model._new("_tag", self, name, faces)
+
+    def tag_edges(self, name, edges=None):
+        """Tag the edges that a rule selects, or all edges.
+
+        See :doc:`/guide/02_parameters`.
+
+        Parameters
+        ----------
+        name : str
+            Tag.
+        edges : callable, str or list of Edge, optional
+            Rule ``edge -> bool``; or a tag, that of an edge or of the faces around which the edges are, as in :meth:`fillet`, or two as in ``"zmax & ymax"``; or edges of this shape. By
+            default all edges. A rule and a tag are looked at again by :meth:`rebuild`; a list cannot be rebuilt.
+
+        Returns
+        -------
+        Shape
+            The same shape with the tag. This one does not get it.
+
+        Raises
+        ------
+        ValueError
+            If no edge is selected.
+
+        See Also
+        --------
+        edges_with : The edges with a tag.
+        tag : The same for faces.
+        Edge.tag : Tag of one edge, in place.
+
+        Notes
+        -----
+        A rule is taken at its word: smooth edges, such as the seam of a cylinder, get the tag if the rule is true for them. A tag means only the edges where its faces have a corner.
+
+        Operations pass the tags of edges on as those of faces: to copies, to the parts of an edge that a Boolean divides, and to the edges that a blend, an offset or a draft moves. Two edges that
+        become one have the tags of both. An edge that vanishes, as below a fillet, takes its tag with it, and the new edges beside it have none. In a union, an edge with a tag stays also where the faces
+        beside it could be one, see :meth:`fuse`.
+
+        In a mesh the tag is a name for :meth:`structcad.mesh.FEMesh.nodes_of` and for ``sizes``, in a file of Abaqus a set of nodes, in one of Gmsh a physical group of line elements. If faces have the same tag,
+        ``nodes_of`` gives the nodes of the faces.
+
+        Examples
+        --------
+        The clamped edge of a plate with a hole, also for another length:
+
+        >>> import structcad as sc
+        >>> m = sc.Model(L=4.0)
+        >>> plate = m.rect(m["L"], 2).tag_edges("clamped", lambda e: e.midpoint[0] < 1e-9) - m.disk(0.3, (1, 0, 0))
+        >>> mesh = plate.rebuild(L=6.0).mesh(0.5)
+        >>> x = mesh.nodes[mesh.nodes_of("clamped")]
+        >>> bool((x[:, 0] == 0).all()), round(float(x[:, 1].max()), 9)
+        (True, 2.0)
+        """
+        return self.model._new("_tag_edges", self, name) if edges is None else self.model._new("_tag_edges", self, name, edges)
 
     # -- measures; each has a companion returning derivatives with respect to all parameters
     def _props(self, dim=None, about=(0.0, 0.0, 0.0)):
@@ -9584,6 +9639,15 @@ class Model:
         if not s.dim:
             raise ValueError("there is no face or edge to tag")
         return self._m.tagged(s._b, name)
+
+    def _tag_edges_(self, s, name, edges=None):
+        if edges is None or callable(edges):                            # a rule is taken at its word: seams too
+            sel = [e.index for e in s.edges if edges is None or edges(e)]
+            if not sel:
+                raise ValueError("no edges selected: " + (self._nothing(s, edges, "edge") if edges else "the shape has none"))
+        else:
+            sel = self._edges(s, edges)
+        return self._m.tagged_edges(s._b, name, sel)
 
     def _box_(self, a, b, c, o): return self._m.box(a, b, c, o)
 

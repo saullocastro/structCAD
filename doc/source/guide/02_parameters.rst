@@ -100,7 +100,8 @@ list of edges:
 
 :meth:`.Face.tag` and :meth:`.Edge.tag` name a single part, and ``rebuild`` finds it again:
 the old surface is evaluated for the new values, and the faces of the new shape that lie there
-get the tag. :meth:`.Shape.faces_with` and :meth:`.Shape.edges_with` give the parts with a tag, and :meth:`.Shape.tag` tags all faces that a rule selects.
+get the tag. :meth:`.Shape.faces_with` and :meth:`.Shape.edges_with` give the parts with a tag. :meth:`.Shape.tag` tags all faces that a rule selects, and
+:meth:`.Shape.tag_edges` all edges. These two are operations of the recipe: ``rebuild`` looks at the rule again.
 
 .. code-block:: python
 

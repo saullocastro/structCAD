@@ -167,6 +167,7 @@ C = {
     "loft-splines": (lambda m: m.loft([profile(m, m["c"], 0, .07), profile(m, .8, 1, m["a"], .1), profile(m, .5, 3, .06, .4)]), dict(a=.07, c=1.)),
     "loft-round-square": (lambda m: m.loft([m.wire(*[m.arc(m["a"], k * pi / 2, (k + 1) * pi / 2, (0, 0, 0)) for k in range(4)]), m.rect(1, 1, origin=(-.5, -.5, 2), xdir=X)]), dict(a=1.)),
     "strip-hat": (lambda m: m.polyline([(-4, 0, 0), (-2.5, 0, 0), (-m["a"], 3, 0), (m["a"], 3, 0), (2.5, 0, 0), (4, 0, 0)]).fillet_corners(m["r"]).thicken(m["t"], "left").extrude((0, 0, 5)), dict(a=1.5, r=.5, t=.2)),
+    "tagged-edges": (lambda m: (m.box(m["a"], 2, 1).tag_edges("load", "xmax & zmax") - m.cylinder(m["r"], 3, origin=(m["a"], 1, 0))).fillet(.1, "zmin"), dict(a=3., r=.4)),
     "strip-ring": (lambda m: m.ellipse(m["a"], 2, (0, 0, 0)).thicken(m["t"], "inside").extrude((0, 0, 2)), dict(a=3., t=.2)),
     "sweep-tube-helix": (lambda m: m.sweep((m["r"], .1), m.helix(m["R"], pitch=m["p"], turns=1.5)), dict(R=2., p=1., r=.2)),
     "sweep-tube-mitre": (lambda m: m.sweep((.3, m["r"]), m.polyline([(0, 0, 0), (m["a"], 0, 0), (3, 2, 0)])), dict(a=2., r=.27)),
