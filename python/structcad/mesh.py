@@ -198,7 +198,7 @@ def swept_parts(shape, cuts=None):
         return m._new("_behind", s, F.index(f.index), len(F), size)
 
     def stations(s, ids):
-        """Groups of edges in one plane across the solids, where two pieces of a swept bar or tube continue each other smoothly."""
+        """Groups (edges, normal, point) in one plane across the solids, where two pieces of a swept bar or tube continue each other smoothly."""
         out, solids, number = [], s.solids, {e.index: i for i, e in enumerate(s.edges)}
         for i in ids:
             planes = []
@@ -226,11 +226,37 @@ def swept_parts(shape, cuts=None):
                         break
                 else:
                     planes.append((n, x, [number[e.index]], [P]))
-            for _, _, k, P in planes:                                       # one straight edge gives no plane
+            for n, x, k, P in planes:                                       # one straight edge gives no plane
                 P = np.vstack(P)
                 if np.linalg.matrix_rank(P - P[0], tol=1e-6 * size) == 2:
-                    out.append(k)
+                    out.append((k, n, x))
         return out
+
+    def straight_through(s, at):
+        """Those of the planes that are square to the path: the surfaces and the other edges leave them at right angles. The seams along a bend can lie in one plane as well."""
+        E, out = [(e, *(np.array(e.point_at(q)) for q in (0.0, 1e-3, 0.999, 1.0))) for e in s.edges], []
+        for k, n, x in at:
+            own, F = set(k), [f for i in k for f in E[i][0].faces]
+            X = np.array([p for i in k for p in (E[i][1], E[i][4])])
+            ways = [q - p for i, (_, a, b, c, d) in enumerate(E) if i not in own for p, q in ((a, b), (d, c)) if (np.linalg.norm(X - p, axis=1) < 1e-7 * size).any()]
+            if all(np.linalg.norm(np.cross(w, n)) < 1e-2 * np.linalg.norm(w) for w in ways) and not any(f.type == "plane" and abs(np.dot(f.normal, n)) > 1e-6 for f in F):
+                out.append((k, n, x))
+        return out
+
+    def bent(s, ids, at):
+        """Are the solids bars or tubes along a path? Every corner is in a plane where two pieces meet, or on a flat end."""
+        solids, planes = s.solids, [(n, x) for _, n, x in at]
+        for i in ids:
+            X = np.array([p for e in solids[i].edges for p in (e.point_at(0.0), e.point_at(1.0))])
+            on = [np.abs((X - x) @ n) < 1e-7 * size for n, x in planes]
+            for f in solids[i].faces if on else ():
+                if f.type == "plane":
+                    there = np.abs((X - np.array(f.centroid)) @ np.array(f.normal)) < 1e-7 * size
+                    if not any((there & q).any() for q in on[:len(planes)]):          # the flat sides have corners where the pieces meet, the ends have none
+                        on.append(there)
+            if not on or not np.any(on, axis=0).all():
+                return False
+        return True
 
     s = shape.unify()
     if cuts is not None:
@@ -252,7 +278,7 @@ def swept_parts(shape, cuts=None):
         solids = s.solids
         return sum(len(solids[i].faces) for i in bad), len(solids), bad
 
-    def trial(best, make, what):
+    def trial(best, s, make, what):
         """The better one of the best cut and this one, with the warnings of the cut: those of cuts that are not taken would only confuse."""
         with warnings.catch_warnings(record=True) as w:
             warnings.simplefilter("always")
@@ -262,7 +288,33 @@ def swept_parts(shape, cuts=None):
             except (ValueError, RuntimeError):
                 return best
         return (q, r, w) if best is None or r[:2] < best[1][:2] else best
+
+    def across(s, k):
+        return m._new("_across", s, k, len(s.edges), size)
+
+    def pieces(s, now):
+        """A bent bar or tube, divided where the pieces of its path meet, and the warnings of the cuts; None if solids are left that cannot be swept."""
+        said, at = [], straight_through(s, stations(s, now[2]))
+        if not bent(s, now[2], at):
+            return None
+        while now[2]:
+            for k, _, _ in at if at else straight_through(s, stations(s, now[2])):
+                q = trial((s, now, []), s, lambda: across(s, k), "between two pieces of a sweep")
+                if q[1][0] < now[0]:
+                    break
+            else:
+                return None
+            s, now, at = q[0], q[1], None
+            said += q[2]
+        return s, now, said
+
     now, least, idle = rate(s), None, 0
+    if now[2]:
+        whole = pieces(s, now)                                              # the cylinder of a face can help one piece and spoil the next
+        if whole:
+            for w in whole[2]:
+                _warn(str(w.message))
+            s, now = whole[:2]
     while now[2]:
         least = now[0] if least is None else min(least, now[0])
         best, seen = None, []
@@ -277,9 +329,9 @@ def swept_parts(shape, cuts=None):
                 if any(abs(abs(n @ q[0]) - 1) < 1e-9 and abs((c - q[1]) @ n) < 1e-7 * size for q in seen) or d.min() > -1e-7 * size or d.max() < 1e-7 * size:
                     continue
                 seen.append((n, c))
-            best = trial(best, lambda: behind(s, f), f"at face {f.index}")
-        for k in stations(s, now[2]) if best is None or best[1][0] >= least else ():
-            best = trial(best, lambda: m._new("_across", s, k, len(s.edges), size), "between two pieces of a sweep")
+            best = trial(best, s, lambda: behind(s, f), f"at face {f.index}")
+        for k, _, _ in stations(s, now[2]) if best is None or best[1][0] >= least else ():
+            best = trial(best, s, lambda: across(s, k), "between two pieces of a sweep")
         idle = 0 if best and best[1][0] < least else idle + 1              # a cut can help the next one only
         if best is None or idle > 3:
             raise ValueError("swept_parts: no plane or cylinder of a face and no plane between two pieces of a sweep helps to divide " + "; ".join(f"solid {i}: {w}" for i, w in now[2].items()) + "; give the cuts")
