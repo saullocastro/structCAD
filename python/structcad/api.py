@@ -8046,6 +8046,8 @@ class Model:
         Lines give planes, cylinders and cones, and circles in a plane through the axis give spheres and tori. Other curves give
         rational spline surfaces, which are exact as well.
 
+        The direction in which a line is drawn does not change the side of the normals. Sheets that are revolved one by one and joined can disagree: turn them with :meth:`Shape.orient`.
+
         Examples
         --------
         Pappus's theorem gives :math:`2 \pi \cdot 1.5` for a unit square whose centroid has this distance from the axis:
