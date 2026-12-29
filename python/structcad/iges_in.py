@@ -51,8 +51,36 @@ def _tokens(s, sep, end):
     return out
 
 
+class _Damaged(ValueError):
+    """A value that cannot be read; :func:`_reading` says where it is."""
+
+
 def _num(s):
-    return float(s.replace("D", "E").replace("d", "e")) if s else 0.0
+    try:
+        return float(s.replace("D", "E").replace("d", "e")) if s else 0.0
+    except ValueError:
+        raise _Damaged(f"{s[:40]!r} is not a number") from None
+
+
+def _whole(s, what):
+    try:
+        return int(s or 0)
+    except ValueError:
+        raise _Damaged(f"{s[:40]!r} is no {what}") from None
+
+
+def _reading(s, f):
+    """Result of f(); what goes wrong in it because of the content of the file is said with the entity that the reader `s` was at, in words that do not need the code of the reader."""
+    try:
+        return f()
+    except (ValueError, IndexError, KeyError, TypeError, AttributeError, ArithmeticError, RecursionError, np.linalg.LinAlgError) as e:
+        said = str(e)
+        if not isinstance(e, _Damaged) and isinstance(e, ValueError) and said.startswith(("IGES:", "not an IGES", "unknown unit")):
+            raise
+        t = s.D[s.at]["t"] if s.at in s.D else None
+        place = f" at entity {s.at}" + (f" (type {t})" if t is not None else "") if s.at is not None else ""
+        why = said if isinstance(e, _Damaged) else said[6:] if said.startswith("STEP:") else "its numbers do not fit together, or some are missing"
+        raise ValueError(f"IGES: the file is damaged{place}: {why}") from e
 
 
 def _header(g, units):
@@ -290,6 +318,10 @@ class Iges:
     def __init__(self, text, units="mm"):
         if units not in _LENGTH:
             raise ValueError(f"unknown unit {units!r}")
+        self.D, self.at = {}, None                          # at: the entity asked for last, for messages
+        _reading(self, lambda: self._sections(text, units))
+
+    def _sections(self, text, units):
         sec = {k: [] for k in "SGDPT"}
         for l in text.splitlines():
             l = l.ljust(80)
@@ -301,13 +333,14 @@ class Iges:
         sep, end, self.unit, self.L, self.tol = _header(g, units)
         P = {}
         for l in sec["P"]:
-            P.setdefault(int(l[64:72]), []).append(l[:64])
-        self.D, self._p, self.sep, self.end = {}, {k: "".join(v) for k, v in P.items()}, sep, end
+            P.setdefault(_whole(l[64:72].strip(), "number of an entity (columns 65 to 72 of the parameters)"), []).append(l[:64])
+        self._p, self.sep, self.end = {k: "".join(v) for k, v in P.items()}, sep, end
         for a, b in zip(sec["D"][::2], sec["D"][1::2]):
             f = [a[8 * i:8 * i + 8].strip() for i in range(9)]
             h = [b[8 * i:8 * i + 8].strip() for i in range(9)]
             st = a[64:72].replace(" ", "0")
-            self.D[int(a[73:80])] = dict(t=int(f[0]), m=int(f[6] or 0), blank=st[:2] == "01", sub=st[2:4], use=st[4:6], form=int(h[4] or 0), label=h[7], no=h[8])
+            self.at = int(a[73:80])
+            self.D[self.at] = dict(t=_whole(f[0], "type of an entity"), m=_whole(f[6], "number of a transformation"), blank=st[:2] == "01", sub=st[2:4], use=st[4:6], form=_whole(h[4], "form of an entity"), label=h[7], no=h[8])
         self.B, self.par, self.miss = Brep(), {}, 0.0              # miss: largest distance of a vertex from its edge
         self.M = np.eye(4)                                  # placement of the subfigure being read
 
@@ -332,7 +365,7 @@ class Iges:
         ValueError
             If the entity is missing.
         """
-        i = int(i)
+        i = self.at = int(i)
         if i not in self.par:
             if i not in self.D or i not in self._p:
                 raise ValueError(f"IGES: entity {i} is missing")
@@ -369,7 +402,10 @@ class Iges:
         int
             Value; 0 if it is missing.
         """
-        return int(_num(a[k])) if k < len(a) and a[k] else 0
+        x = _num(a[k]) if k < len(a) else 0.0
+        if not abs(x) < 1e15:
+            raise _Damaged(f"{a[k][:40]!r} is no whole number")
+        return int(x)
 
     def count(self, a, k):
         """Length of a list of entities, not more than the parameters there are: a damaged number must not start an endless loop.
@@ -1661,7 +1697,7 @@ def read_iges(path, units="mm", tol=None):
     b, miss = _solids(text, units) or (None, 0.0)
     if b is None:
         s = Iges(text, units)
-        b = s.read(tol)
+        b = _reading(s, lambda: s.read(tol))
         miss = s.miss
     b = finished(b, 2 * max(miss, getattr(b, "miss", 0.0)))  # what the edges need; the resolution in files means little
     if miss > 100 * b.tol:

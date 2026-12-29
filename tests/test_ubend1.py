@@ -117,3 +117,59 @@ def test_deformed_tube_with_a_thickness():
         assert p.measure()["d_measure"][0] == pytest.approx(s.measure()["d_measure"][0], rel=1e-9)
         hexes(p, s.volume, 2.)
     assert p.rebuild(t=.4).volume == pytest.approx(s.rebuild(t=.4).volume, rel=1e-12)
+
+
+def test_length_of_straight_edges_far_from_the_origin():
+    """39.999999993 instead of 40: the length was taken from points inside of the edge, whose rounding grows on the way to its ends."""
+    m = sc.Model(h=30.)
+    s = m.loft([m.rect(20, 40), m.rect(20, 40, origin=(0, 0, m["h"]))])
+    for t in ((0, 0, 0), (1e6, -2e6, 3e5), (-3e6, 1e5, 7e6)):
+        q = s.translate(t).rotate(.3, axis=(0, 0, 1))
+        size = max(map(abs, t)) + 40
+        assert sorted(e.length for e in q.edges) == pytest.approx([20.] * 4 + [30.] * 4 + [40.] * 4, abs=1e-12 + 8 * 2.3e-16 * size)
+    one = next(e for e in s.edges if abs(e.tangent[2]) > .9)
+    assert one.length == 30. or one.length == pytest.approx(30., rel=1e-15)
+    assert m.line((0, 0, 0), (3, 4 * m["h"] / 30, 0)).measure()["d_measure"][0] == pytest.approx(4 * 4 / 5 / 30, rel=1e-14)
+
+
+def test_damaged_iges_files_say_where(tmp_path):
+    """Messages were those of Python, as "invalid literal for int() with base 10"."""
+    f = str(tmp_path / "a.igs")
+    m = sc.Model()
+    (m.torus(3, 1) + m.cylinder(1, 5)).export(f)
+    with open(f) as h:
+        good = h.read().split("\n")
+    rng = np.random.default_rng(3)
+    at = {k: [i for i, l in enumerate(good) if l[72:73] == k] for k in "GDP"}
+    said = set()
+
+    def read(lines):
+        with open(f, "w") as h:
+            h.write("\n".join(lines))
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            try:
+                sc.Model().read_iges(f)
+            except ValueError as e:                                         # no IndexError or the like
+                assert str(e).startswith(("IGES: ", "import: ", "not an IGES file")), str(e)
+                said.add(str(e))
+    for i, j, w, text in ((at["P"][2], 5, "x", "entity .* is not a number"), (at["D"][2], 3, "z", "is no type of an entity"), (at["P"][2], 66, "?", "columns 65 to 72")):
+        L = list(good)
+        L[i] = L[i][:j] + w + L[i][j + 1:]
+        with open(f, "w") as h:
+            h.write("\n".join(L))
+        with pytest.raises(ValueError, match="IGES: the file is damaged.*" + text):
+            sc.Model().read_iges(f)
+    for _ in range(120):
+        L = list(good)
+        i = int(rng.choice(at["DP"[rng.integers(2)]]))
+        way = rng.integers(4)
+        if way == 0:
+            L[i] = L[i][:20] + " " * 20 + L[i][40:]
+        elif way == 1:
+            del L[i]
+        else:
+            j = int(rng.integers(2, 60))
+            L[i] = L[i][:j] + str(rng.choice(list("x#,;9."))) + L[i][j + 1:]
+        read(L)
+    assert len(said) > 10
