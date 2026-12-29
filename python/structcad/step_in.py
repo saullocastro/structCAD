@@ -530,6 +530,7 @@ class Step:
         ValueError
             If the entity is missing.
         """
+        self.at = r
         try:
             return self.D[r]
         except KeyError:
@@ -848,6 +849,11 @@ class Step:
             Knots in each direction, repeated by their multiplicity. Uniform, quasi-uniform and Bezier splines get theirs here.
         H : numpy.ndarray
             Homogeneous control points :math:`(w x, w)`.
+
+        Raises
+        ------
+        ValueError
+            If the number of knots does not fit the degree and the number of points.
         """
         base = "B_SPLINE_SURFACE" if surface else "B_SPLINE_CURVE"
         if base in d:
@@ -871,6 +877,8 @@ class Step:
         for i in range(nd):
             n = H.shape[i]
             if kn:
+                if min(kn[i], default=0) < 0 or sum(kn[i]) != n + p[i] + 1:                    # before anything of this length is made
+                    raise ValueError(f"STEP: a spline has {sum(kn[i])} knots, {n + p[i] + 1} expected")
                 K.append(np.repeat(np.array(kn[nd + i], float), kn[i]))
             elif kind and kind.startswith("UNIFORM"):
                 K.append(np.arange(-p[i], n + 1, dtype=float))
@@ -1521,7 +1529,15 @@ def read_step(path, units="mm"):
     if units not in _LENGTH:
         raise ValueError(f"unknown unit {units!r} (use {', '.join(_LENGTH)})")
     with open(path, encoding="latin-1") as f:
-        s = Step(f.read(), units)
-    b = finished(s.read(), s.tol)
+        text = f.read()
+    s = None
+    try:
+        s = Step(text, units)
+        b = finished(s.read(), s.tol)
+    except (IndexError, KeyError, TypeError, AttributeError, ArithmeticError, RecursionError, ValueError) as e:       # what goes wrong because of the content, in words that do not need the code of the reader
+        if type(e) is ValueError and "STEP" in str(e):
+            raise
+        at = getattr(s, "at", None)
+        raise ValueError(f"STEP: the file is damaged{'' if at is None else f' at or near entity #{at}'}: its values do not fit together, or some are missing") from e
     b.source = s
     return b

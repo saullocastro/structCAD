@@ -85,7 +85,8 @@ NC interp_nc(const std::vector<E3> &p, const std::vector<Expr> &u, const E3 *d0,
 void compatible(std::vector<NC> &c); Surf<Expr> skin(std::vector<NC> c, bool ruled, const std::vector<Expr> &vpar); int plane_of(Model &m, const std::vector<int> &edges, double &err); double span_of(const Model &m, const std::vector<int> &edges);
 bool vanishes(Model &m, const std::vector<Expr> &e, double size);            // zero now and for all parameter values, to first order
 // Outline of a section as pieces: edge (-1: a single point), vertices, curve. Rings of all sections have equal numbers of pieces after match().
-struct Ring { std::vector<HE> e; std::vector<int> v; std::vector<NC> c; bool closed = false; int n() const { return (int)e.size(); } int v0(int i) const { return v[i]; } int v1(int i) const { return v[(i + 1) % v.size()]; } };
+struct Ring { std::vector<HE> e; std::vector<int> v; std::vector<NC> c; bool closed = false; int moved = -1, joint = -1; Expr at;      /* moved: the piece on which the vertex `joint` lies, at the share `at`, since the ring was divided at another place */
+  int n() const { return (int)e.size(); } int v0(int i) const { return v[i]; } int v1(int i) const { return v[(i + 1) % v.size()]; } };
 struct Section { std::vector<Ring> r; int face = -1; bool point = false; };
 Section read_section(Model &m, const Body &b); void match(Model &m, std::vector<Section> &s, bool closed); int cap(Model &m, const Section &s, const char *what);
 std::vector<int> order_wire(const Model &m, const std::vector<int> &edges, std::vector<bool> &rev, bool &closed);

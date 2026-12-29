@@ -425,6 +425,10 @@ and weights by one polynomial (1, 1 + s / 2, 1 in Bernstein form): the same curv
 Angles of circle points are measured from their stored value (`angle_on`), not by a bare atan2: a half circle lies on its cut, where building
 and evaluating could take different branches and give wrong derivatives.
 
+A loft whose sections differ and are turned against each other can cross itself. `crossing_place` (`deformed.py`, also for deformed shapes) looks with triangles first: they missed none of 180 crossings
+known from the sections v = const, which are plane between parallel planes. But they also cross at narrow waists and in thin walls that are sound, so only the exact faces decide (`defects`). It is a warning, as the
+shape can still be wanted, and it is not repeated in `rebuild`.
+
 ## Features
 `wedge()` is a polyhedron. `extrude_to()` builds sides, end edges (intersections of sides and surface) and the end face directly.
 `until()`, `hole()`, `rib()` and `groove()` are recipes of existing operations; numbers that only make a tool long enough come from bounding boxes and do not
@@ -541,6 +545,10 @@ because faces never change.
 - *Edges along a line v = const of a spline face* add only their motion, F v', to the derivatives. The integrals along u, which dv = 0 would multiply, are not computed.
 - *Closest points on spline surfaces* (`project` in `src/geom.cpp`) start from the three nearest of up to 3721 seeds. The seeds lie in tiles with a ball around each, so most are never looked at. A second seed
   next to the point found is left out where the distance is proven to be convex in that patch: it would lead to the same point.
+
+Where the normal of a spline patch nearly vanishes at a point, as in twisted lofts, its length is as sharp as the tip of a cone. Halving all panels along the edges gains little there; after three rounds only
+those with a large error are halved, and each edge keeps its own (`Integral::cut`). An edge along a side of its patch takes its places in the chart from the parameter: the search from the neighbouring point
+could end elsewhere beside such a point. Twisted lofts were wrong by up to 1e-4 and are right to 1e-10 against two other rules, in 0.6 times the time.
 
 *Guide points of intersection edges* (`Model::add_isect`). A piece that turns by more than some 35 degrees is halved, whoever gives the points: an edge made again with equal steps missed the tip of an ellipse 0.02 wide, and a volume was wrong by 2.4e-8. Not beside a contact, where the Boolean has set the points.
 
@@ -1039,6 +1047,7 @@ What an operation does not touch costs a few linear passes over arrays and nothi
 - *Blends that touch.* A contact line that touches an edge or another blend leaves no face there, and the last digits would say on which side it ends. `touching` finds the place; chamfers then go to `chamfer_tools`, where the Booleans make the
   contact itself (also for circular edges: a turned triangle), as the exact fillets do. What the general methods and drafts return is searched by `outline_meets`, the test of `check()`, with the tolerance of the Booleans, and refused.
 - *Outlines that are no outlines.* `untangle` gives up where two edges lie on each other for a while, or one comes back on its own way: they cross wherever they are divided. `add_isect` stops where ever more pieces turn too much, which is rounding.
+- *Damaged files.* Work whose length comes from a number in a file, or that has no end where edges miss their faces, is counted, not timed, so that every computer gives the same result: `settle` counts its steps and the points that still move at the end (more than 1e-6; beside a contact rounding moves them by less, and these must not count). `untangle` gives up at 300 such points, 1e5 steps or 1e4 crossings (sound outlines: none, 6600 and 600), `add_isect` and the integrals of a face stop their refinement at 200. Multiplicities of knots are checked before the knots are written out, axes without a length are refused.
 - *Contacts of solids.* `check()` reports "faces cross" between two solids only if a point near the place, in the direction into the material of all faces there, is inside of both.
 - *Shells of a file.* A shell lies inside another one if the first of its points that is not on the other one does; its first corner can be the contact. A shell of a solid that lies outside is reported.
 - *Tags and time.* `rebuild` replays operations and tags of single faces in the order in which they were called. A Boolean gives the tags of two faces on the same place to a face of the result, never to the one of the operand.

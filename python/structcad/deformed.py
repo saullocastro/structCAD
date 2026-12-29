@@ -1879,12 +1879,37 @@ def deform_body(model, shape, field, scale, tol):
     else:
         body = _spline_copy(m, b, F, E, V, u, motion, size, isinstance(field, NodalField), info)
         info["kind"] = "spline"
-    new = _facets(m, m.entities(body)[0])
-    if new is not None and _core.self_crossing(*faceted) is None:
-        x = _core.self_crossing(*new)
+    if faceted is not None and _core.self_crossing(*faceted) is None:
+        x = crossing_place(m, body)
         if x is not None:
-            _warn(f"parts of the deformed shape seem to pass through each other at {_at(x[2])}")
+            _warn(f"parts of the deformed shape pass through each other at {_at(x)}")
     return body, info
+
+
+def crossing_place(m, body):
+    """Point where the faces of a body run through each other or through themselves, or None.
+
+    Triangles find it quickly, but those of two walls near each other also cross where the walls do not, because they leave their faces by a few percent of their
+    length. So a crossing of triangles only asks for a closer look: at the exact faces, and with ever finer triangles at a face that may cross itself.
+    """
+    F = m.entities(body)[0]
+    q = _facets(m, F)
+    if q is None or _core.self_crossing(*q) is None:
+        return None
+    hit = next((d for d in _core.defects(m, body, 1e-7) if d[0] == "faces cross"), None)
+    if hit:
+        return hit[-1]
+    for f in F:
+        P, T, d = m.facets(f)
+        x = _core.self_crossing(P, T.astype(np.int32))
+        for k in (4, 16, 64):
+            if x is None:
+                break
+            t = _core.tessellate(m, _core.Body.of([f], [], []), max(d, 1e-6 * np.linalg.norm(np.ptp(P, axis=0))) / k, 0.35)
+            x = _core.self_crossing(t.nodes, t.points[t.triangles].astype(np.int32))
+        if x is not None:
+            return x[2]
+    return None
 
 
 def _facets(m, F):
