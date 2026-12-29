@@ -75,6 +75,30 @@ Examples:
   >>> m.at(t=0.2).values
   {'L': 4.0, 't': 0.2}
 
+### Model.carry(x)
+Repeat expressions or shapes of the original model in a model made by `at`.
+
+See `/guide/02_parameters`.
+Parameters:
+  x : Expr, Shape, Station, Stations, or a tuple, list or dict of them
+      Of the model on which `at` was called. Numbers, texts and None stay as they are; a rule, such as ``lambda e: ...``, sees the new values of the parameters.
+Returns:
+  Expr, Shape, Station, Stations, tuple, list or dict
+      The same for this model, with the values of its parameters.
+Raises:
+  ValueError
+      If this model was not made by `at`, if `x` belongs to a third model, or for a shape without a recipe and for single faces, edges and vertices, which cannot be repeated.
+Examples:
+  A description with a plate and the distance of its holes, for another width:
+  >>> import structcad as sc
+  >>> m = sc.Model(w=4.0)
+  >>> part = {"plate": m.rect(m["w"], 2), "pitch": m["w"] / 4, "n": 3}
+  >>> n = m.at(w=6.0)
+  >>> new = n.carry(part)
+  >>> round(new["plate"].area, 9), new["pitch"].value, new["n"]
+  (12.0, 1.5, 3)
+  >>> hole = n.circle(new["pitch"] / 4)                    # new shapes with them
+
 ### Model.point(p)
 Make a single point.
 Parameters:
@@ -1645,7 +1669,7 @@ Parameters:
       normal with a positive largest component, as in `Model.face`.
 Returns:
   Shape
-      Wire. It can consist of several parts, ``info["loops"]`` tells how many and `loops` gives them.
+      Wire in the direction of the original, on both sides of it. It can consist of several parts, ``info["loops"]`` tells how many and `loops` gives them.
 Raises:
   ValueError
       If the wire is not planar, nothing is left at this distance, the topology of the result changes at exactly this distance, or
@@ -1718,6 +1742,33 @@ Examples:
   >>> w = m.ellipse(2, 1, (0, 0, 0)).trim(end=m.line((0, 0, 0), (0, 2, 0)))
   >>> [round(x, 9) + 0.0 for x in w.vertices[-1].point]
   [0.0, 1.0, 0.0]
+
+### Shape.between(start=None, end=None)
+The part of a wire between two places.
+
+See `/stations`.
+Parameters:
+  start, end : Station, float, Expr or tuple, optional
+      Where the part begins and ends: a station of `stations`, a length from the start of the wire, or a point ``(x, y, z)`` on it. Default: the ends of an open wire.
+      On a closed wire both are needed, and an end that is not after the start is reached through the first point of the wire.
+Returns:
+  Shape
+      Open wire from `start` to `end`, in the direction of this one. Whole edges in between are those of this wire, so meshes of both have common nodes there; divided edges keep their tags.
+Raises:
+  ValueError
+      If a place is not on the wire (the message has its distance), the end does not lie after the start, or a place lies in a joint of the wire only for the present values of the parameters.
+Examples:
+  One side of a frame, and a quarter of a circle across its first point:
+  >>> import structcad as sc
+  >>> m = sc.Model(a=4.0, r=2.0)
+  >>> w = m.polyline([(0, 0, 0), (m["a"], 0, 0), (m["a"], 3, 0), (0, 3, 0)])
+  >>> round(w.between(m["a"], (m["a"], 3, 0)).length, 9), len(w.between(1.0, 5.0).edges)
+  (3.0, 2)
+  >>> ring = m.circle(m["r"])
+  >>> s = ring.stations(8)
+  >>> q = ring.between(s[7], s[1])
+  >>> print(round(q.length, 9), q.measure()["d_measure"].round(9))
+  3.141592654 [0.         1.57079633]
 
 ### Shape.extend(start=None, end=None, natural=False)
 Lengthen an open wire at its ends.
@@ -2208,6 +2259,25 @@ Parameters:
 Returns:
   Shape
       Reflected copy, without the original.
+
+### Shape.flip(faces=None)
+Turn the normals of sheets to the other side.
+
+See `/stations`.
+Parameters:
+  faces : list of Face, str or callable, optional
+      Faces to turn: a list, a tag, or a rule ``face -> bool``, as in `sheet`. Default: all.
+Returns:
+  Shape
+      The same sheets with the same edges and tags. The normals of the chosen faces are opposite, and the nodes of their elements run around the other way.
+Raises:
+  ValueError
+      If the shape has solids, whose normals always point outwards, if it has no faces, or if no face is selected.
+Examples:
+  >>> import structcad as sc
+  >>> s = sc.Model().rect(2, 1)
+  >>> s.faces[0].normal[2], s.flip().faces[0].normal[2]
+  (1.0, -1.0)
 
 ### Shape.scale(factor, origin=(0, 0, 0))
 Scale the shape about a point.
@@ -4376,13 +4446,80 @@ Returns:
       ``{type: connectivity}`` as in `cells`.
 
 ### FEMesh.cells_of(entity)
-Elements on one face or edge, e.g. for loads.
+Elements on a part of the shape, e.g. for loads.
 Parameters:
-  entity : Face or Edge
-      Face or edge of the meshed shape.
+  entity : Face, Edge, Shape or str
+      Part of the meshed shape: a face, an edge, a solid or a tag, as in `rows_of`.
 Returns:
   dict
       ``{type: connectivity}`` as in `cells`.
+
+### FEMesh.rows_of(entity)
+Which elements belong to a part of the shape, as rows of the arrays of elements.
+
+See `/guide/08_meshing`.
+Parameters:
+  entity : Face, Edge, Shape or str
+      A face or an edge of the meshed shape; one of its solids, from ``mesh.shape.solids``; or a name: ``"part:0"``, ``"part:1"``, ... for the solids by their place,
+      a tag of faces, or several as in `structcad.Shape.faces_with`, and if no face has the tag, a tag of edges.
+Returns:
+  dict
+      ``{type: rows}``, ascending. They count in `line_cells` for an edge, in `surface_cells` for faces and in `solid_cells` for solids. In the mesh of
+      a sheet the rows of a face are therefore rows of `cells`, the elements of the highest dimension.
+Raises:
+  KeyError
+      If nothing has the tag.
+  ValueError
+      If the entity does not belong to the meshed shape.
+  TypeError
+      If it is none of these.
+Examples:
+  The area of one of two joined sheets, from the elements:
+  >>> import structcad as sc
+  >>> m = sc.Model()
+  >>> tee = m.rect(4, 2).tag("skin").fragment(m.rect(4, 1, origin=(0, 1, 0), normal=(0, -1, 0)).tag("web"))
+  >>> mesh = tee.mesh(1.0, element="quad")
+  >>> area = mesh.sizes()
+  >>> round(float(sum(area[k][r].sum() for k, r in mesh.rows_of("web").items())), 9)
+  4.0
+
+### FEMesh.normals_at(face, X=None, **params)
+Unit normals of the exact surface of a face next to points, and the distances of the points from it.
+
+See `/guide/08_meshing`.
+Parameters:
+  face : Face
+      Face of the meshed shape.
+  X : array_like, optional
+      Points, shape (n, 3). By default the nodes on the face, in the order of ``nodes_of(face)``.
+  **params
+      Parameter values of the surface, as in `morph`. By default those of the mesh.
+Returns:
+  normals : numpy.ndarray
+      Shape (n, 3). They have the direction of `structcad.api.Face.normal`: for a face from ``mesh.shape.faces`` out of the solid, for a sheet that of the chart,
+      which is also the direction in which the nodes of its elements run around. Zero where the surface has no normal, as at the tip of a cone.
+  distances : numpy.ndarray
+      Distance of every point from the surface, not negative, shape (n,).
+Raises:
+  KeyError
+      If a parameter is unknown.
+  ValueError
+      If the face does not belong to the meshed shape.
+  TypeError
+      If `face` is not a face.
+Examples:
+  Nodes of a cylinder of the radius 2, and a point 0.5 outside of it:
+  >>> import numpy as np
+  >>> import structcad as sc
+  >>> m = sc.Model(r=2.0)
+  >>> mesh = m.circle(m["r"]).extrude(3).mesh(0.5)
+  >>> f = mesh.shape.faces[0]
+  >>> n, d = mesh.normals_at(f)
+  >>> x = mesh.nodes[mesh.nodes_of(f)] * (1, 1, 0)
+  >>> bool(np.allclose(abs((n * x).sum(1)), 2)), bool(d.max() < 1e-12)
+  (True, True)
+  >>> print(mesh.normals_at(f, [(0, 2.5, 1)])[1].round(9), mesh.normals_at(f, [(0, 2.5, 1)], r=2.25)[1].round(9))
+  [0.5] [0.25]
 
 ### FEMesh.periodic [attribute]
 Pairs of nodes on opposite faces.
@@ -4627,6 +4764,32 @@ Examples:
   >>> round(sc.Model().box(4, 2, 1).mesh(1.0).measure(), 9)
   8.0
 
+### FEMesh.sizes(X=None, dX=None)
+Length, area or volume of every element, also of quadratic ones.
+
+See `/guide/08_meshing`.
+Parameters:
+  X : numpy.ndarray, optional
+      Node coordinates, e.g. from `morph`. By default the initial ones.
+  dX : numpy.ndarray, optional
+      Derivatives of the coordinates, shape (n_nodes, 3, n_params), from `jacobian`.
+Returns:
+  dict
+      ``{type: sizes}`` in the order of `cells`.
+  dict
+      Only with `dX`: ``{type: derivatives}``, shape (n_elements, n_params).
+Raises:
+  ValueError
+      If ``X`` or ``dX`` does not fit to ``nodes``.
+Examples:
+  Three bars of the length L / 3:
+  >>> import structcad as sc
+  >>> m = sc.Model(L=6.0)
+  >>> mesh = m.line((0, 0, 0), (m["L"], 0, 0)).mesh(2.0)
+  >>> s, ds = mesh.sizes(dX=mesh.jacobian())
+  >>> s["line2"].round(9).tolist(), ds["line2"][:, 0].round(9).tolist()
+  ([2.0, 2.0, 2.0], [0.333333333, 0.333333333, 0.333333333])
+
 ### FEMesh.quality(X=None, **params)
 Quality of the elements.
 
@@ -4688,6 +4851,138 @@ Examples:
   >>> m = sc.Model(L=4.0)
   >>> view = m.box(m['L'], 2, 1).mesh(1.0).show(param='L')      # colours: speed of the nodes
 
+### ArrayMesh(nodes, cells, sets=None) [class]
+Mesh of nodes, elements and named sets without a shape, made by `from_arrays`.
+
+See `/guide/08_meshing`.
+Parameters:
+  nodes : array_like
+      Coordinates, see `from_arrays`.
+  cells : dict
+      Elements.
+  sets : dict, optional
+      Named sets.
+
+### ArrayMesh.shape [attribute]
+Refused, as there is no shape.
+Raises:
+  ValueError
+      Always.
+
+### ArrayMesh.model [attribute]
+Refused, as there is no shape.
+Raises:
+  ValueError
+      Always.
+
+### ArrayMesh.solid_cells [attribute]
+Elements of the solids.
+Returns:
+  dict
+      ``{type: connectivity}`` as in `cells`; empty without solids.
+
+### ArrayMesh.surface_cells [attribute]
+Elements of surfaces that were given; see `FEMesh.surface_cells`.
+Returns:
+  dict
+      ``{type: connectivity}``.
+
+### ArrayMesh.line_cells [attribute]
+Elements of lines that were given; see `FEMesh.line_cells`.
+Returns:
+  dict
+      ``{type: connectivity}``.
+
+### ArrayMesh.nodes_of(entity)
+Nodes of a set.
+Parameters:
+  entity : str
+      Name of the set.
+Returns:
+  numpy.ndarray
+      Sorted node indices.
+Raises:
+  KeyError
+      If there is no such set.
+
+### ArrayMesh.rows_of(entity)
+Elements of a set, as rows of the arrays of elements.
+Parameters:
+  entity : str
+      Name of the set.
+Returns:
+  dict
+      ``{type: rows}`` as in `FEMesh.rows_of`; empty for a set of nodes.
+Raises:
+  KeyError
+      If there is no such set.
+
+### ArrayMesh.quality(X=None)
+Quality of the elements.
+Parameters:
+  X : numpy.ndarray, optional
+      Node coordinates. By default the initial ones.
+Returns:
+  dict
+      ``{type: results}``, see `structcad.elements.quality`. Without the exact normals of a shape, elements of surfaces that are folded over are not counted as inverted.
+
+### ArrayMesh.field(values, dvalues=None)
+Refused, as a field needs the shape.
+Parameters:
+  values, dvalues : array_like
+      See `FEMesh.field`.
+Raises:
+  ValueError
+      Always.
+
+### ArrayMesh.deformed(U, scale=1.0, dU=None, inner=None, steps=1)
+Refused, as a deformed mesh follows a shape. For moved nodes use ``from_arrays(mesh.nodes + U, mesh.cells)``.
+Parameters:
+  U, scale, dU, inner, steps : object
+      See `FEMesh.deformed`.
+Raises:
+  ValueError
+      Always.
+
+### from_arrays(nodes, cells, sets=None)
+Make a mesh of nodes, elements and named sets, without a shape.
+
+For meshes that come from somewhere else, such as a file of a solver or a program of your own, and have to be measured, checked or written here.
+
+See `/guide/08_meshing`.
+Parameters:
+  nodes : array_like
+      Coordinates, shape (n_nodes, 3).
+  cells : dict
+      ``{type: connectivity}`` with the type names of `FEMesh`, node indices from 0 and the node order of VTK and Abaqus; the middle node of a ``line3`` is the last one.
+      Elements of several dimensions are possible, as the faces of solids.
+  sets : dict, optional
+      ``{name: set}``. A set is an array of node indices; or ``{type: rows}``, the elements by their rows in `cells`, whose nodes belong to it too; or a dict with ``"nodes"`` and
+      ``"elements"``, as `structcad.structural.mesh_sets` gives them.
+Returns:
+  ArrayMesh
+      The mesh; its description says what works on it and what is refused.
+Raises:
+  ValueError
+      If an array has the wrong shape, a type of element is unknown, or a number does not exist.
+  TypeError
+      If the name of a set is not a text.
+Examples:
+  >>> from structcad.mesh import from_arrays
+  >>> mesh = from_arrays([(0, 0, 0), (2, 0, 0), (2, 1, 0), (0, 1, 0), (3, 0, 0)], {"quad4": [(0, 1, 2, 3)], "tri3": [(1, 4, 2)]},
+  ...                    sets={"skin": {"quad4": [0]}, "support": [0, 3]})
+  >>> mesh
+  <ArrayMesh 5 nodes, 1 quad4, 1 tri3>
+  >>> round(mesh.measure(), 9), mesh.nodes_of("skin").tolist()
+  (2.5, [0, 1, 2, 3])
+  The mesh of a shape as arrays, with its tags:
+  >>> import structcad as sc
+  >>> from structcad.structural import mesh_sets
+  >>> a = sc.Model().box(2, 1, 1).mesh(1.0, element="hex")
+  >>> b = from_arrays(a.nodes, {**a.solid_cells, **a.surface_cells}, {k: s for k, s in mesh_sets(a).items() if s["dim"] > 1})
+  >>> b.nodes_of("zmax").tolist() == a.nodes_of("zmax").tolist()
+  True
+
 ## structcad.elements: Quality and measures of elements
 
 ### measure(X, cells)
@@ -4706,6 +5001,30 @@ Examples:
   >>> X = np.array([[0., 0, 0], [2, 0, 0], [2, 1, 0], [0, 1, 0]])
   >>> print(round(measure(X, {"quad4": np.array([[0, 1, 2, 3]])}), 9))
   2.0
+
+### sizes(X, cells, dX=None)
+Length, area or volume of every finite element, also of quadratic ones.
+Parameters:
+  X : numpy.ndarray
+      Node coordinates, shape (n_nodes, 3).
+  cells : dict
+      Elements ``{type: connectivity}``.
+  dX : numpy.ndarray, optional
+      Derivatives of the coordinates, shape (n_nodes, 3, n_params), e.g. from `structcad.mesh.FEMesh.jacobian`.
+Returns:
+  dict
+      ``{type: sizes}``, arrays of shape (n_elements,) in the order of the connectivity. Inverted solid elements have a negative volume.
+  dict
+      Only with `dX`: ``{type: derivatives}``, arrays of shape (n_elements, n_params).
+Raises:
+  ValueError
+      If `dX` does not have three derivatives for every node.
+Examples:
+  >>> import numpy as np
+  >>> from structcad.elements import sizes
+  >>> X = np.array([[0., 0, 0], [2, 0, 0], [2, 1, 0], [0, 1, 0], [3, 0, 0]])
+  >>> sizes(X, {"tri3": np.array([[1, 4, 2]]), "quad4": np.array([[0, 1, 2, 3]])})["quad4"].round(9).tolist()
+  [2.0]
 
 ### quality(X, cells, normals=None)
 Shape quality of finite elements.
@@ -5250,6 +5569,42 @@ Examples:
   >>> import structcad as sc
   >>> m = sc.Model()
   >>> m.box(3, 2, 1).export("box.step", colors={"zmax": "#c03020"})      # doctest: +SKIP
+
+### numbering(mesh, format='.inp')
+Numbers and names that a mesh file gives to nodes, elements and sets.
+
+For programs that add to such a file, for example loads, sections or ties, or that read results.
+
+See `/guide/07_import_export`.
+Parameters:
+  mesh : FEMesh
+      Mesh.
+  format : {".inp", ".bdf", ".nas", ".vtk", ".msh"}, optional
+      Kind of file, Abaqus by default.
+Returns:
+  dict
+      - ``"nodes"``: number of every node of ``mesh.nodes``, shape (n_nodes,); -1 for a node that is not written, as no element uses it;
+      - ``"elements"``: ``{type: numbers}``, the numbers of the elements in the order of ``mesh.cells``. In ``.msh`` files of solids the types of ``mesh.surface_cells`` too;
+      - ``"node_sets"`` and ``"element_sets"``: ``{tag: numbers}``, ascending;
+      - ``"node_set_names"`` and ``"element_set_names"``: ``{tag: name in the file}``. In ``.inp`` files a name that needs them has quotation marks.
+      Abaqus: with the sets that are always there, ``NALL`` and ``E_<TYPE>``. Nastran: the file has no sets; the element sets are those that ``pid`` of `write_bdf` takes.
+      VTK: no sets, and all numbers begin at 0. Gmsh: the element sets are the physical groups, with the elements that belong to them.
+Raises:
+  ValueError
+      If the format is unknown, or for a tag that the file cannot have as a name.
+Examples:
+  The elements of the face ``web`` and the name of its set:
+  >>> import structcad as sc
+  >>> from structcad.io import numbering
+  >>> m = sc.Model()
+  >>> tee = m.rect(4, 2).tag("skin").fragment(m.rect(4, 1, origin=(0, 1, 0), normal=(0, -1, 0)).tag("web no 1"))
+  >>> mesh = tee.mesh(1.0, element="quad")
+  >>> k = numbering(mesh)
+  >>> k["element_sets"]["web no 1"].tolist(), k["element_set_names"]["web no 1"]
+  ([1, 2, 3, 4], '"web no 1"')
+  >>> rows = mesh.rows_of("web no 1")["quad4"]
+  >>> k["elements"]["quad4"][rows].tolist()
+  [1, 2, 3, 4]
 
 ### write_inp(mesh, path, types=None, sets=True)
 Write a mesh as input of Abaqus.
