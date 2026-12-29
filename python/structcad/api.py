@@ -1139,6 +1139,8 @@ class Shape:
         self._angles = None                                             # angles at the edges, see Edge.angle
         self._sides = None                                              # convex or concave, see Edge.concave
         self._around = None                                             # faces at every edge, see Edge.faces
+        self._sets = None                                               # numbers of the faces, edges and vertices, see _numbers()
+        self._named = [None, None]                                      # faces and edges by tag, see _with_tag()
 
     # -- content
     @property
@@ -1157,6 +1159,29 @@ class Shape:
 
     def _ent(self):
         return self.model._m.entities(self._b)
+
+    def _numbers(self):
+        """Numbers of the faces, edges and vertices as sets, listed once: what a shape consists of does not change."""
+        if self._sets is None:
+            self._sets = tuple(map(frozenset, self._ent()))
+        return self._sets
+
+    def _with_tag(self, kind, tag):
+        """Faces or edges with this tag of their own. The table is made again after a new tag or shape in the model: both move its clock."""
+        k = kind is Edge
+        if self._named[k] is None or self._named[k][0] != self.model._time:
+            table = {}
+            for q in self.edges if k else self.faces:
+                for t in q.tags:
+                    table.setdefault(t, []).append((q.index, None if k else q._side))
+            self._named[k] = self.model._time, table
+        r = [(kind(self.model, i), side) for i, side in self._named[k][1].get(tag, ())]
+        for q, side in r:
+            if k:
+                q._shape = self
+            elif side < 0:
+                q._side = -1
+        return [q for q, _ in r]
 
     @property
     def faces(self):
@@ -1251,8 +1276,11 @@ class Shape:
         >>> len(lid.faces_with("lid")), len(lid.faces_with("lid & zmax"))
         (6, 1)
         """
-        two = _both(tag)
-        return [f for f in self.faces if tag in f.tags or two and two <= set(f.tags)]
+        r = self._with_tag(Face, tag)
+        if not (two := _both(tag)):
+            return r
+        have = set.intersection(*({f.index for f in self._with_tag(Face, t)} for t in two)) | {f.index for f in r}
+        return [f for f in self.faces if f.index in have] if have else []
 
     def edges_with(self, tag):
         """Edges that have a tag of their own; the tag of a face is not one of its edges.
@@ -1284,7 +1312,7 @@ class Shape:
         >>> [round(e.length, 9) for e in b.edges_with("zmax & ymax")]
         [3.0]
         """
-        own = [e for e in self.edges if tag in e.tags]
+        own = self._with_tag(Edge, tag)
         if own or not (two := _both(tag)):
             return own
         of = {t: {e for f in self.faces if t in f.tags for loop in f._i["loops"] for e, _ in loop} for t in two}

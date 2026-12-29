@@ -103,3 +103,72 @@ def test_a_picture_of_lines_only():
     for x in (m.circle(1), m.circle(1).mesh(0.3), from_arrays([(0, 0, 0), (1, 0, 0)], {"line2": [(0, 1)]})):
         px = Scene().add(x, color="#000000").render(60).pixels
         assert px.min() < 200
+
+
+# ---------------------------------------------------------------- look-ups
+def _grid(k):
+    m = sc.Model(a=1.0)
+    s = m.rect(k * m["a"], k)
+    return s.fragment(*[m.line((i * m["a"], 0, 0), (i * m["a"], k, 0)) for i in range(1, k)], *[m.line((0, i, 0), (k * m["a"], i, 0)) for i in range(1, k)]).mesh(1.0, element="quad")
+
+
+def _best(f, n=150):
+    t = []
+    for _ in range(n):
+        a = time.perf_counter()
+        for _ in range(20):
+            f()
+        t.append(time.perf_counter() - a)
+    return min(t)
+
+
+def test_the_time_of_a_look_up_does_not_grow_with_the_faces():
+    t = []
+    for k in (3, 20):                                                 # 9 and 400 faces
+        mesh = _grid(k)
+        f = mesh.shape.faces[4]
+        f.tag("one")
+        X = mesh.nodes[mesh.nodes_of(f)][:1]
+        t.append([_best(g) for g in (lambda: mesh.rows_of(f), lambda: mesh.rows_of("one"), lambda: mesh.normals_at(f, X), lambda: mesh.nodes_of(f))])
+    assert all(b < 4 * a for a, b in zip(*t)), t                       # was 7, 35, 4 and 4 times as long
+
+
+def test_what_is_kept_follows_new_tags_moved_nodes_and_rebuilds():
+    m = sc.Model(r=2.0)
+    s = m.circle(m["r"]).extrude(3)
+    mesh = s.mesh(0.8)
+    f = mesh.shape.faces[0]
+    with pytest.raises(KeyError):
+        mesh.rows_of("late")
+    f.tag("late")
+    assert np.array_equal(mesh.rows_of("late")["tri3"], mesh.rows_of(f)["tri3"])
+    e = mesh.shape.edges[0]
+    assert not s.edges_with("rim")
+    e.tag("rim")
+    assert [q.index for q in s.edges_with("rim")] == [e.index] and s.edges_with("rim")[0].faces and mesh.rows_of("rim").keys() == {"line2"}
+    assert np.array_equal(mesh.nodes_of("late & side" if "side" in f.tags else "late"), mesh.nodes_of("late"))
+    X = mesh.morph(r=3.0)
+    n, d = mesh.normals_at(f, X[mesh.nodes_of(f)], r=3.0)
+    assert d.max() < 1e-12
+    mesh.nodes[mesh.nodes_of(f)] *= (1.5, 1.5, 1)                      # nodes that the user changed
+    assert mesh.normals_at(f)[1] == pytest.approx(1.0)
+    new = s.rebuild(r=4.0)
+    g, = new.mesh(1.5).shape.faces_with("late")[:1]
+    assert new.mesh(1.5).normals_at(g, [(5.0, 0, 1)])[1] == pytest.approx(1.0)
+    solid = (m.box(1, 1, 1) - m.box(0.2, 0.2, 0.2, origin=(0.4, 0.4, 0.4)))
+    for q in solid.faces:
+        q.tag("k%d" % q.index)
+        assert solid.faces_with("k%d" % q.index)[0].normal == q.normal
+
+
+def test_feet():
+    m = sc.Model(r=2.0)
+    ball = m.sphere(m["r"]).mesh(1.0)
+    f = ball.shape.faces[0]
+    X = ball.nodes[ball.nodes_of(f)]
+    n, d, y = ball.normals_at(f, X * [[0.5], [1.5]][0], feet=True)
+    assert np.abs(y - X).max() < 1e-12 and np.abs(np.linalg.norm(X * 0.5 - y, axis=1) - d).max() < 1e-12
+    assert np.abs(ball.normals_at(f, X * 2, feet=True, r=3.0)[2] - X * 1.5).max() < 1e-12
+    assert ball.normals_at(f, np.zeros((0, 3)), feet=True)[2].shape == (0, 3)
+    with pytest.raises(TypeError, match="feet"):
+        ball.normals_at(f, X, feet=2.0)
