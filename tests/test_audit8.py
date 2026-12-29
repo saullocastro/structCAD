@@ -268,3 +268,12 @@ def test_grooves_and_blank_with_options():
     u = p.flange([e], 15., 3., 1.1).unfold(neutral=m["k"])
     assert float(u.info["bends"][0]["allowance"]) == pytest.approx(1.1 * (3 + .3 * 2))
     assert dict(zip(m.names, u.measure()["d_measure"]))["k"] == pytest.approx(25 * 2 * 1.1)
+
+
+def test_pipe_that_passes_crosswise_beside_its_own_start():
+    # 201 of 240 of these ran through themselves without a word
+    m = sc.Model()
+    path = m.spline([(0, 0, 0), (8, 0, 0), (10, 4, 1), (4, 8, 2), (0, 6, .6), (0, 3, .6), (0, 0, .6), (0, -3, .6)])
+    t = tuple(map(float, path.edges[0].tangent_at(0)))
+    with pytest.raises(ValueError, match="crosses itself"): m.sweep(m.disk(.4, normal=t), path)
+    assert not m.sweep(m.disk(.25, normal=t), path).check()
