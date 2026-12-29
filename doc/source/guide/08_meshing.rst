@@ -128,7 +128,10 @@ Quadrilaterals
 For ``element='quad'`` a triangulation gives the sizes, and a field of directions that follows the borders gives the
 orientation. Points are placed one element apart along these directions, joined to triangles, and pairs of triangles become
 quadrilaterals, as in [Remacle2013]_. The remaining triangles are moved towards each other until they
-join, and the quadrilaterals are improved. A face with four sides and suitable numbers of nodes gets a grid. A triangle stays only where
+join, and the quadrilaterals are improved. A face with four sides and suitable numbers of nodes gets a grid. So does the web of a
+frame: a plane ring between two parallel lines, or a strip whose long sides are divided by ribs, is filled with rows of elements at
+right angles. With notches or holes in it the web gets a free mesh again. Equal plane faces, such as the copies made by
+``repeat``, have equal meshes. A triangle stays only where
 no convex quadrilateral fits, as in the tip between two circles that touch. ``counts`` may be odd.
 
 .. figure:: fig_quads.png

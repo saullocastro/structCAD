@@ -84,6 +84,8 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
   meshes with pyramids, an Abaqus file with pyramids of 13 nodes (no such element), smaller elements at thin walls of the tetrahedral solids beside them, wedges beside tetrahedra
 - quadrilaterals: aligned with the borders, no triangle unless no convex quadrilateral fits (cusps, necks); on 34 faces (9600 elements) scaled Jacobian 0.962 in the mean and 0.74 in the median of the worst,
   Gmsh ("Frontal-Delaunay for quads", recombined, same numbers of elements) 0.916 and 0.50, with 1.9 % triangles (`verification/mesh_quality/quads.py`, `quads_gmsh.py`)
+- quadrilaterals of large flat sheets: time proportional to the number of elements, 20 to 40 microseconds each in a free mesh and 4 in rows; rings and strips with divided sides in rows at right angles; equal plane
+  faces are meshed once (`verification/mesh_quality/quads_speed.py`). Not: rows in curved rings, copies of curved or mirrored faces
 - layers of swept solids: number, ratio, given heights (plies), by solid; `swept_parts()` divides plates with bosses and pads, flanges, tees, brackets and bars swept along several pieces (tubes and bores with U, S and three-dimensional bends too) and deformed tubes into parts for hexahedra, or cuts where told
   Not: automatic cuts other than planes and cylinders of faces; side faces with more than four edges need a cut
 - rows of elements along edges and around holes (`rows`): number, first height, ratio; refused if they do not fit
