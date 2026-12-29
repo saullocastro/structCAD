@@ -342,22 +342,23 @@ static void enclose(const Model &m, int f) {
 // do not. Two polygons with corners side by side cannot cross, however high the order of the contact is: each piece that crosses another gets the feet of its corners. Where that
 // does not end it, pieces get a point in the middle, those with the larger distance from their edge first. Dividing all pieces alike would not help: near a common tangent the
 // crossing depends on the ratio of their lengths. New points in the middle have no partner: the feet are taken again from time to time. False if edges cross: by more than their pieces are away from them.
-bool Model::untangle(int f) const {
+// a, b: factors of the chart coordinates in the triangulation. Beside a contact the last digit decides whether two pieces cross, so they are compared in the same numbers.
+bool Model::untangle(int f, double a, double b) const {
   const int sf = F[f].surf; const auto &S = ev().surf(sf);
   const long start = steps, lost0 = lost; size_t last = 0, all = 0; for (int round = 0; round < 60; round++) {
     struct Side { V2 a, b; int e, k; }; std::vector<Side> s; std::vector<BBox> bx; std::map<int, std::vector<V2>> ends; std::set<int> done;
     for (auto &l : F[f].loops) for (auto &h : l) { if (!done.insert(h.e).second) continue; auto uv = epoly_uv(sf, h.e, false); const int n = (int)uv.size();
       for (int k : {0, n - 1}) { auto &w = ends[k ? E[h.e].v1 : E[h.e].v0]; bool old = false; for (auto &q : w) if (len2(q - uv[k]) <= 1e-9 * (len2(q) + len2(uv[n / 2] - q))) { uv[k] = q; old = true; break; } if (!old) w.push_back(uv[k]); }      // edges that meet share a place
-      for (int k = 0; k + 1 < n; k++) { s.push_back({uv[k], uv[k + 1], h.e, k}); BBox b; b.add({uv[k].u, uv[k].v, 0}); b.add({uv[k + 1].u, uv[k + 1].v, 0}); bx.push_back(b); } }
+      for (int k = 0; k + 1 < n; k++) { s.push_back({uv[k], uv[k + 1], h.e, k}); BBox c; c.add({uv[k].u * a, uv[k].v * b, 0}); c.add({uv[k + 1].u * a, uv[k + 1].v * b, 0}); bx.push_back(c); } }
     std::map<int, std::set<double>> cut; bool bad = false;
-    const auto cross4 = [](const Side &p, const Side &q, double &x, double &y, double &z, double &w) { x = orient2(p.a, p.b, q.a), y = orient2(p.a, p.b, q.b); if (!((x > 0 && y < 0) || (x < 0 && y > 0))) return false; z = orient2(q.a, q.b, p.a), w = orient2(q.a, q.b, p.b); return (z > 0 && w < 0) || (z < 0 && w > 0); };
+    const auto cross4 = [a, b](const Side &s, const Side &t, double &x, double &y, double &z, double &w) { const auto as = [a, b](const V2 &g) { return V2{g.u * a, g.v * b}; }; const struct { V2 a, b; } p{as(s.a), as(s.b)}, q{as(t.a), as(t.b)}; x = orient2(p.a, p.b, q.a), y = orient2(p.a, p.b, q.b); if (!((x > 0 && y < 0) || (x < 0 && y > 0))) return false; z = orient2(q.a, q.b, p.a), w = orient2(q.a, q.b, p.b); return (z > 0 && w < 0) || (z < 0 && w > 0); };
     std::vector<std::pair<int, int>> met; std::map<std::pair<int, int>, std::vector<std::pair<int, int>>> two; double x, y, z, w; BoxTree(bx).pairs([&](int i, int j) { if (!cross4(s[i], s[j], x, y, z, w)) return; met.push_back({i, j}); two[std::minmax(s[i].e, s[j].e)].push_back({i, j}); });
     // Edges that lie on each other for a while, or one that comes back on its own way, cross wherever one looks, and dividing them makes more crossings: that is no outline
     for (auto &c : two) if (const size_t n = c.second.size(); n > 50) { int on = 0; for (int k = 1; k < 8; k++) { const Side &p = s[c.second[n * k / 8].first], &q = s[c.second[n * k / 8].second]; if (p.e == q.e) { on += dot2(p.b - p.a, q.b - q.a) < 0; continue; } double g; const Edge &e = E[p.e]; on += eproject(q.e, epoint(p.e, 0.5 * (e.pf[p.k] + e.pf[p.k + 1])), g) < 1e-9 * e.len; } if (on > 4) return false; }
     // Sound outlines needed at most 600 crossings and 7000 steps. Edges that miss their surfaces, as in a damaged file, can need millions, most without an end: that is no outline either
     all += met.size(); for (auto &ij : met) { if (lost - lost0 > 300 || steps - start > 100000 || all > 10000) return false; if (bad) break; const int i = ij.first, j = ij.second; const Side &p = s[i], &q = s[j]; cross4(p, q, x, y, z, w);
       V3 X, su, sv; S.d1(p.a.u, p.a.v, X, su, sv); double gu = norm(su), gv = norm(sv); if (!(gu > 0 && gv > 0)) gu = gv = 1; auto len = [&](const V2 &d) { return std::hypot(d.u * gu, d.v * gv); };
-      auto off = [&](const Side &t) { const Edge &e = E[t.e]; const V2 g = (t.a + t.b) * 0.5; return len(project(S, epoint(t.e, 0.5 * (e.pf[t.k] + e.pf[t.k + 1])), &g) - g); }; const double di = off(p), dj = off(q), lp = len(p.b - p.a), lq = len(q.b - q.a), J = gu * gv;
+      auto off = [&](const Side &t) { const Edge &e = E[t.e]; const V2 g = (t.a + t.b) * 0.5; return len(project(S, epoint(t.e, 0.5 * (e.pf[t.k] + e.pf[t.k + 1])), &g) - g); }; const double di = off(p), dj = off(q), lp = len(p.b - p.a), lq = len(q.b - q.a), J = gu * gv / (a * b);
       const double depth = std::min(std::min(std::fabs(x), std::fabs(y)) * J / lp, std::min(std::fabs(z), std::fabs(w)) * J / lq); if (depth > 3 * (di + dj) + 1e-15 * (lp + lq + norm(X))) { bad = true; break; }
       auto feet = [&](const Side &t, const Side &o) { const Edge &e = E[t.e]; const double lo = e.pf[t.k], hi = e.pf[t.k + 1]; bool any = false; for (int k : {o.k, o.k + 1}) { double g; eproject(t.e, E[o.e].poly[k], g); const double least = std::max(1e-6 * (hi - lo), 1e-9); if (g > lo + least && g < hi - least) cut[t.e].insert(g), any = true; } return any; };
       if (round < 4 || round % 3 == 0) { const bool l = feet(p, q), r = feet(q, p); if (l || r) continue; }
@@ -430,6 +431,8 @@ static bool beside(const Surf<double> &S, const Edge &e, V2 &c) {
   int k[2] = {-1, -1}; for (int j = 0; j < 2; j++) for (int i = 0; i < 4; i++) if (norm(q[i] - (j ? e.poly.back() : e.poly.front())) <= tl) { if (k[j] >= 0) return false; k[j] = i; }
   if (k[0] < 0 || k[1] < 0 || (k[0] ^ k[1]) % 3 == 0) return false; const double u[2] = {(*S.ku)[S.pu], (*S.ku)[S.nu]}, v[2] = {(*S.kv)[S.pv], (*S.kv)[S.nv]}; c = {0.5 * (u[k[0] / 2] + u[k[1] / 2]), 0.5 * (v[k[0] % 2] + v[k[1] % 2])}; return true; }
 std::vector<V2> Model::epoly_uv(int s, int i, bool rev) const { std::vector<V2> r = epoly_uv(s, i); if (rev) std::reverse(r.begin(), r.end()); return r; }
+static bool cusp(const Surf<double> &S, int side, const V2 &near);
+static std::array<double, 4> near_cusp(const Surf<double> &S, const Model &m, int e, int end, int side, const V2 &g);
 const std::vector<V2> &Model::epoly_uv(int s, int i) const {
   const long long key = (long long)s << 32 | (unsigned)i; { auto it = euv.find(key); if (it != euv.end()) return it->second; }
   const Edge &e = E[i]; const Surf<double> &S = ev().surf(s); std::vector<V2> r; int n = (int)e.poly.size();
@@ -439,7 +442,11 @@ const std::vector<V2> &Model::epoly_uv(int s, int i) const {
     const bool ahead = S.type == ST::Nurbs; auto guess = [&](int k, int d) { V2 g = r[k - d]; if (ahead && std::abs(k - d - mid) >= 1) { const double w = std::fabs(e.pf[k] - e.pf[k - d]) / std::max(1e-300, std::fabs(e.pf[k - d] - e.pf[k - 2 * d])); if (w < 3) g = g + (r[k - d] - r[k - 2 * d]) * w; } return g; };      // continued from the last two points
     for (int k = mid + 1; k < n; k++) { const V2 g = guess(k, 1); r[k] = project(S, e.poly[k], &g); }
     for (int k = mid - 1; k >= 0; k--) { const V2 g = guess(k, -1); r[k] = project(S, e.poly[k], &g); } }
-  if (S.type == ST::Nurbs) for (int end : {0, 1}) { V2 &c = r[end ? n - 1 : 0]; if (const int k = pole_side(S, c, e.poly[end ? n - 1 : 0])) c = pole_limit(S, k, c, project(S, epoint(i, end ? 1 - 1e-4 : 1e-4), &r[end ? n - 2 : 1]), etangent(i, end)); }
+  if (S.type == ST::Nurbs) for (int end : {0, 1}) { V2 &c = r[end ? n - 1 : 0]; if (const int k = pole_side(S, c, e.poly[end ? n - 1 : 0])) {
+    const V2 g = project(S, epoint(i, end ? 1 - 1e-4 : 1e-4), &r[end ? n - 2 : 1]); if (!cusp(S, k, g)) { c = pole_limit(S, k, c, g, etangent(i, end)); continue; }
+    c = {k == 1 ? (*S.ku)[S.pu] : k == 2 ? (*S.ku)[S.nu] : g.u, k == 3 ? (*S.kv)[S.pv] : k == 4 ? (*S.kv)[S.nv] : g.v};
+    const double lo = k < 3 ? (*S.kv)[S.pv] : (*S.ku)[S.pu], hi = k < 3 ? (*S.kv)[S.nv] : (*S.ku)[S.nu]; double w = near_cusp(S, *this, i, end, k, r[end ? n - 2 : 1])[0];
+    for (double x : {lo, hi}) if (std::fabs(w - x) < 1e-9 * (hi - lo)) w = x; w = std::min(hi, std::max(lo, w)); if (std::fabs(w - (k < 3 ? g.v : g.u)) < 0.02 * (hi - lo)) (k < 3 ? c.v : c.u) = w; } }
   return euv[key] = std::move(r); }
 // Side of a NURBS patch that is a single point (pole) and holds X: 0 none, 1 u0, 2 u1, 3 v0, 4 v1.
 int pole_side(const Surf<double> &S, const V2 &uv, const V3 &X) {
@@ -455,6 +462,19 @@ V2 pole_limit(const Surf<double> &S, int side, const V2 &c, const V2 &near, cons
   const double w0 = u ? near.v : near.u; double a = w0, fa = F(a), b = w0 + (w0 < lo + 0.5 * h ? 1e-4 : -1e-4) * h, fb = F(b);
   for (int it = 0; it < 30 && std::fabs(fb - fa) > 1e-300; it++) { const double x = std::min(hi, std::max(lo, b - fb * (b - a) / (fb - fa))); a = b; fa = fb; b = x; fb = F(b); if (std::fabs(b - a) < 1e-15 * h) break; }
   (void)c; return at(std::isfinite(b) && std::fabs(b - w0) < 0.02 * h ? b : w0); }
+// A pole where all lines of the chart leave in one direction, as where a turned circle touches its axis: the direction of a curve does not tell where it arrives.
+static bool cusp(const Surf<double> &S, int side, const V2 &near) {
+  const bool u = side < 3; const double h = u ? (*S.kv)[S.nv] - (*S.kv)[S.pv] : (*S.ku)[S.nu] - (*S.ku)[S.pu]; V3 A[3][3]; S.derivs(u ? (side == 1 ? (*S.ku)[S.pu] : (*S.ku)[S.nu]) : near.u, u ? near.v : (side == 3 ? (*S.kv)[S.pv] : (*S.kv)[S.nv]), 2, A);
+  const V3 a = u ? A[1][0] : A[0][1], t = unit(a); return norm(A[1][1] - t * dot(t, A[1][1])) * h < 1e-5 * norm(a); }
+// The free coordinate of an edge that arrives there, over the fraction of the edge from this end in units of 0.005: a cubic through four places at 1, 2, 3 and 4. Closer to the pole rounding moves the coordinate.
+static std::array<double, 4> near_cusp(const Surf<double> &S, const Model &m, int e, int end, int side, const V2 &g) {
+  double y[4]; for (int j = 0; j < 4; j++) { const double f = 5e-3 * (j + 1); const V2 q = project(S, m.epoint(e, end ? 1 - f : f), &g); y[j] = side < 3 ? q.v : q.u; }
+  const double a = y[1] - y[0], b = y[2] - 2 * y[1] + y[0], c = y[3] - 3 * y[2] + 3 * y[1] - y[0];      // Newton's form about 1, then in powers
+  return {y[0] - a + b - c, a - 1.5 * b + 11 / 6. * c, 0.5 * b - c, c / 6}; }
+// The same for the integrals (props.cpp): 0 if the edge does not arrive at a cusp of the surface s, else the side of the patch
+int course_at_cusp(const Model &m, int s, int e, int end, std::array<double, 4> &w) {
+  const auto &S = m.ev().surf(s); const auto &r = m.epoly_uv(s, e); const size_t n = r.size(); if (S.type != ST::Nurbs || n < 3) return 0; const V2 &c = r[end ? n - 1 : 0]; if (c.u != (*S.ku)[S.pu] && c.u != (*S.ku)[S.nu] && c.v != (*S.kv)[S.pv] && c.v != (*S.kv)[S.nv]) return 0;
+  const int k = pole_side(S, c, m.E[e].poly[end ? n - 1 : 0]); if (!k || !cusp(S, k, c)) return 0; w = near_cusp(S, m, e, end, k, r[end ? n - 2 : 1]); return k; }
 // Outlines in the chart. poles: with both places of a corner at a pole, where the outline runs along the side of the patch.
 std::vector<std::vector<V2>> Model::face_uv(int f, bool poles) const {
   const bool nurbs = poles && ev().surf(F[f].surf).type == ST::Nurbs; std::vector<std::vector<V2>> R; R.reserve(F[f].loops.size()); for (auto &l : F[f].loops) { if (!nurbs) {      // every edge without its last point
@@ -535,7 +555,7 @@ const Facets &Model::facets(int f) const {
   std::vector<V2> Q = P; for (auto &q : Q) { q.u *= a; q.v *= b; }
   Tri2 T; try { T.build(Q); } catch (const std::runtime_error &e) { char z[120]; const V3 x = E[F[f].loops[0][0].e].poly[0]; std::snprintf(z, sizeof z, " in its chart, near (%.6g, %.6g, %.6g)", x.x, x.y, x.z); throw std::runtime_error("face " + std::to_string(f) + ": " + e.what() + z); }
   for (size_t i = 0, j; i < seg.size(); i = j) { for (j = i; j < seg.size() && seg[j] == seg[i]; j++) {} if (T.constrain(seg[i].first, seg[i].second, (j - i) % 2)) continue;
-    size_t before = 0, after = 0; auto count = [&](size_t &n) { for (auto &l : F[f].loops) for (auto &h : l) n += E[h.e].poly.size(); }; count(before); const bool ok = untangle(f); count(after); if (ok && after > before) return facets(f);
+    size_t before = 0, after = 0; auto count = [&](size_t &n) { for (auto &l : F[f].loops) for (auto &h : l) n += E[h.e].poly.size(); }; count(before); const bool ok = untangle(f, a, b); count(after); if (ok && after > before) return facets(f);
     throw std::runtime_error("face " + std::to_string(f) + ": boundary recovery failed in its chart (self-intersecting loops?)"); }
   std::vector<int> in(T.t.size(), -1); std::vector<int> st{T.v2t[nb == 0 ? 0 : (int)P.size()]}; in[st[0]] = 0;
   while (!st.empty()) { int q = st.back(); st.pop_back(); for (int k = 0; k < 3; k++) { int r = T.n[q][k]; if (r >= 0 && in[r] < 0) { in[r] = in[q] ^ (T.c[q][k] == 1); st.push_back(r); } } }

@@ -565,6 +565,22 @@ Where the normal of a spline patch nearly vanishes at a point, as in twisted lof
 those with a large error are halved, and each edge keeps its own (`Integral::cut`). An edge along a side of its patch takes its places in the chart from the parameter: the search from the neighbouring point
 could end elsewhere beside such a point. Twisted lofts were wrong by up to 1e-4 and are right to 1e-10 against two other rules, in 0.6 times the time.
 
+### Turned circles that touch their axis
+
+The patch has a pole there, and the pole is a cusp: all meridians arrive in one direction. Four rules follow from this.
+
+- *Place of the pole in the outline* (`cusp` in `src/topo.cpp`). `pole_limit` finds the free coordinate of the pole from the direction in which an edge arrives. At a cusp this direction says nothing, and the answer was rounding, off by up
+  to 2 % of the patch. The strip along the pole then had the wrong width, and volume and area were wrong by typically 1e-4. The coordinate is now continued from four places of the edge by a cubic.
+  Edges of Booleans have points at 1e-5 of their length from the pole, where rounding moves this coordinate by 1e-6: the integrals take the cubic there too (`near_cusp`).
+- *A vertex at the pole* (`divided_at_axis` in `src/build.cpp`). A pole inside of an edge has no place in the chart: such solids were refused, or volume or area was wrong, by twice its value in the worst case. A full circle now starts where it touches, an arc is divided.
+- *One vertex in Booleans* (`same_corner` and `stationary` in `src/boolean.cpp`). Two meridians, or two patches, that come to one pole stay within the tolerance of each other for some 1e-4 of the size. The crossing found on this way is the
+  pole. A second vertex beside it took the area of the faces.
+  A cut that misses the pole by some 1e-3 of the radius runs through a neck of 1e-6, narrower than two vertices can be apart: it is refused (`neck`), because the outline would lack an edge.
+- *Same numbers* (`untangle` in `src/topo.cpp`). Beside a contact of two arcs, as in a crescent, the last digit decides whether two pieces of the polygons cross. They are compared in the scaled chart of the triangulation.
+
+`verification/robust/volume_sums.py` adds volumes, areas and moments over the Booleans of random bodies, and compares turned circles with Pappus's formulas. Contacts of a spline with the axis between its ends have right volumes, but no vertex:
+a cut through that point is refused.
+
 *Guide points of intersection edges* (`Model::add_isect`). A piece that turns by more than some 35 degrees is halved, whoever gives the points: an edge made again with equal steps missed the tip of an ellipse 0.02 wide, and a volume was wrong by 2.4e-8. Not beside a contact, where the Boolean has set the points.
 
 ## Closed form of intersection edges (`Model::closed_form`)

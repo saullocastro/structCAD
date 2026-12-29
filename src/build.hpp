@@ -26,6 +26,7 @@ Body mk_extrude(Model &m, const Body &b, const E3 &d);
 Body mk_frustum(Model &m, const E3 &c, const E3 &axis, const E3 *xdir, const Expr &r1, const Expr &r2, const Expr &h, bool turned);      // turned: tags and order of the faces of a turned polygon, not of an extruded disk
 Body mk_torus(Model &m, const E3 &c, const E3 &axis, const E3 *xdir, const Expr &R, const Expr &r);
 Body mk_box(Model &m, const Expr &a, const Expr &b, const Expr &c, const E3 &o);                 // with the tags xmin ... zmax
+Body divided_at_axis(Model &m, const Body &b, const E3 &p, const E3 &axis);      // for mk_revolve(): circles and ellipses that touch the axis get a corner there
 Body mk_revolve(Model &m, const Body &b, const E3 &p, const E3 &axis, const Expr &ang, bool full);
 struct EndSlope { enum { Free, Vector, Normal, Faces } kind = Free; E3 v; Expr k{1.0}; Body b; };      // slope of a loft at one end: dX/dv, perpendicular to the section, or tangent to faces of b
 struct LoftOptions { bool ruled = false, solid = true, closed = false; EndSlope end[2]; };

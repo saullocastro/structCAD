@@ -8193,7 +8193,7 @@ class Model:
         Notes
         -----
         Lines give planes, cylinders and cones, and circles in a plane through the axis give spheres and tori. Other curves give
-        rational spline surfaces, which are exact as well.
+        rational spline surfaces, which are exact as well, and so do circles that touch the axis; they get a vertex there.
 
         The direction in which a line is drawn does not change the side of the normals. Sheets that are revolved one by one and joined can disagree: turn them with :meth:`Shape.orient`.
 
