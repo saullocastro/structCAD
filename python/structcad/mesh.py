@@ -317,6 +317,82 @@ def swept_parts(shape, cuts=None):
             now = rate(s)
         return None if now[2] else (s, now, said)
 
+    def layers(s, i):
+        """Pairs of edges (inner, outer, do they run in the same direction) inside of the two sides of a thickened sheet, the solid i; empty if it is none."""
+        F, near = {f.index: f for f in s.solids[i].faces}, 1e-7 * size
+        number, smooth = {e.index: k for k, e in enumerate(s.edges)}, {e.index for e in s.edges if e.smooth}
+        E, at = {}, {}
+        for f in F.values():
+            for e in f.edges:
+                E[e.index] = (np.array(e.point_at(0.0)), np.array(e.point_at(1.0)))
+                at.setdefault(e.index, []).append(f.index)
+
+        def around(f, e, back):
+            """Edges of the face from e on, with the sense in which they are passed."""
+            left, out = [x.index for x in F[f].edges if x.index != e], [(e, back)]
+            while left:
+                end = E[out[-1][0]][0 if out[-1][1] else 1]
+                k = next(((x, w) for x in left for w in (False, True) if np.linalg.norm(E[x][1 if w else 0] - end) < near), None)
+                if k is None:
+                    break
+                left.remove(k[0])
+                out.append(k)
+            return out if np.linalg.norm(E[out[-1][0]][0 if out[-1][1] else 1] - E[e][1 if back else 0]) < near else []
+        above, below = ({f.index for f in F.values() if t in f.tags} for t in ("above", "below"))
+        if not above or not below:                                          # the two largest groups of faces that go over into each other smoothly
+            groups, left = [], set(F)
+            while left:
+                g = [left.pop()]
+                for f in g:
+                    for x in F[f].edges:
+                        for h in at[x.index] if x.index in smooth else ():
+                            if h in left:
+                                left.remove(h)
+                                g.append(h)
+                groups.append(set(g))
+            groups.sort(key=lambda g: -sum(F[f].area for f in g))
+            above, below = (groups + [set(), set()])[:2]
+        start = None                                                        # a face between the two sides, with one edge at each of them
+        for f in set(F) - above - below:
+            loop = around(f, F[f].edges[0].index, False)
+            for k, (e, w) in enumerate(loop if len(loop) == 4 else ()):
+                g, h = ([x for x in at[q] if x in t] for q, t in ((e, above), (loop[(k + 2) % 4][0], below)))
+                if g and h:
+                    start = (g[0], h[0], e, w, loop[(k + 2) % 4][0], not loop[(k + 2) % 4][1])
+        if start is None or len(above) != len(below):
+            return []
+        todo, done, pairs = [start], set(), {}
+        for f, g, e, w, x, v in todo:
+            if f in done:
+                continue
+            done.add(f)
+            a, b = around(f, e, w), around(g, x, v)
+            if not a or len(a) != len(b):
+                return []
+            for (e, w), (x, v) in zip(a, b):
+                f2, g2 = [h for h in at[e] if h in above and h != f], [h for h in at[x] if h in below and h != g]
+                if len(f2) != len(g2) or len(f2) > 1:
+                    return []
+                if f2:
+                    pairs[number[e]] = (number[x], w == v)
+                    todo.append((f2[0], g2[0], e, w, x, v))
+        return [(a, b, c) for a, (b, c) in sorted(pairs.items())] if done == above else []
+
+    def cells(s, now):
+        """The solids with those that are thickened sheets divided along the edges of their faces, and the warnings; None if solids are left that cannot be swept."""
+        said, job = [], [q for i in now[2] for q in layers(s, i)]
+        if not job:
+            return None
+        q = None
+        with warnings.catch_warnings(record=True) as said:
+            warnings.simplefilter("always")
+            try:
+                q = m._new("_walls", s, job, len(s.edges))
+            except (ValueError, RuntimeError):
+                return None
+        now = rate(q)
+        return None if now[2] or abs(q.volume / s.volume - 1) > 1e-6 else (q, now, said)
+
     s = shape.unify()
     if cuts is not None:
         for i, c in enumerate(cuts):
@@ -373,8 +449,10 @@ def swept_parts(shape, cuts=None):
         return s, now, said
 
     now, least, idle = rate(s), None, 0
+    first = s, now
     if now[2]:
-        whole = aligned(s, now) or pieces(s, now)                           # the cylinder of a face can help one piece and spoil the next
+        faces = (f.type for i in now[2] for f in s.solids[i].faces)         # among splines alone the search below finds nothing
+        whole = aligned(s, now) or pieces(s, now) or (None if any(t in ("plane", "cylinder") for t in faces) else cells(s, now))     # the cylinder of a face can help one piece and spoil the next
         if whole:
             for w in whole[2]:
                 _warn(str(w.message))
@@ -398,6 +476,11 @@ def swept_parts(shape, cuts=None):
             best = trial(best, s, lambda: across(s, k), "between two pieces of a sweep")
         idle = 0 if best and best[1][0] < least else idle + 1              # a cut can help the next one only
         if best is None or idle > 3:
+            whole = cells(*first)
+            if whole:
+                for w in whole[2]:
+                    _warn(str(w.message))
+                return whole[0]
             raise ValueError("swept_parts: no plane or cylinder of a face and no plane between two pieces of a sweep helps to divide " + "; ".join(f"solid {i}: {w}" for i, w in now[2].items()) + "; give the cuts")
         s, now, said = best
         for w in said:

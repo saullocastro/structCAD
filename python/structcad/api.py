@@ -8804,6 +8804,13 @@ class Model:
             tools.append(self.arc3(p, *turned))
         return s.fragment(*tools)._b
 
+    def _walls_(self, s, at, n):
+        """The solids divided by faces between the edges a and b, for each (a, b, do they run in the same direction), with straight sides (mesh.swept_parts)."""
+        if len(s.edges) != n:
+            raise ValueError(f"swept_parts: the shape has {len(s.edges)} edges for these parameters instead of {n}: divide it again")
+        E = [e.index for e in s.edges]
+        return _core.divide(self._m, s._b, [(E[a], E[b], int(same)) for a, b, same in at])
+
     def _halves_(self, s, a, b):
         """The two parts a and b of a divided shape s with their common faces (mesh.swept_parts).
 

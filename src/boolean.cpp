@@ -2,6 +2,7 @@
 #include "distance.hpp"
 #include "apart.hpp"
 #include "build.hpp"
+#include "fill.hpp"
 #include <functional>
 #include <iterator>
 #include <set>
@@ -806,5 +807,15 @@ Body mk_materials(Model &m, const Body &all, const std::vector<int> &material, s
   Body R; GF g(m, {}); g.diag = m.bbox(all).diag(); g.tol = m.tol * g.diag; { const BBox bb = m.bbox(all); double c = 0; for (int k = 0; k < 3; k++) c = std::max({c, std::fabs(bb.lo[k]), std::fabs(bb.hi[k])}); g.noise = 1e-12 * bb.diag() + 1e-15 * c; }
   std::vector<int> par(all.solids.size()); for (size_t i = 0; i < par.size(); i++) par[i] = (int)i; auto root = [&](int i) { while (par[i] != i) i = par[i] = par[par[i]]; return i; }; for (auto &q : at) if (of(q.second.first) >= 0 && of(q.second.first) == of(q.second.second)) par[root(q.second.first)] = root(q.second.second);
   cells.clear(); for (auto &q : u) for (auto &s : g.assemble(q.second)) { R.solids.push_back(s); const FaceUse f = s.shells[0][0]; const auto &w = at[f.f]; const int r = root(f.sign > 0 ? w.first : w.second); cells.emplace_back(); for (size_t i = 0; i < par.size(); i++) if (root((int)i) == r) cells.back().push_back((int)i); }
+  return R; }
+// Solids divided by walls between the edges at[i][0] and at[i][1], which run in the same direction if at[i][2]. The walls stand on the edges of the solids themselves, with straight ones where two
+// corners have none between them yet: no surface is cut with another one, so it does not matter how well splines agree.
+Body mk_divide(Model &m, const Body &b, const std::vector<std::array<int, 3>> &at) {
+  std::vector<int> fs, es, vs; collect(m, b, fs, es, vs); std::map<std::pair<int, int>, int> join; for (int e : es) join.emplace(std::minmax(m.E[e].v0, m.E[e].v1), e);
+  auto across = [&](int x, int y) { auto q = join.emplace(std::minmax(x, y), -1); if (q.second) { Curve<Expr> k; k.type = CT::Line; k.o = m.vexpr(x); k.ex = m.vexpr(y) - k.o; q.first->second = m.add_edge(m.add_curve(k), x, y, 0, 1); } return q.first->second; };
+  std::vector<int> walls; for (auto &w : at) { const Edge x = m.E[w[0]], y = m.E[w[1]]; const int p = w[2] ? y.v0 : y.v1, q = w[2] ? y.v1 : y.v0, u = across(x.v1, q), v = across(p, x.v0); NetReport r; walls.push_back(mk_coons(m, {w[0], u, w[1], v}, r).faces[0]); }
+  Body R = b; R.solids.clear(); GF g(m, {}); const BBox bb = m.bbox(b); g.diag = bb.diag(); g.tol = m.tol * g.diag; double c = 0; for (int k = 0; k < 3; k++) c = std::max({c, std::fabs(bb.lo[k]), std::fabs(bb.hi[k])}); g.noise = 1e-12 * g.diag + 1e-15 * c;
+  for (auto &s : b.solids) { std::vector<FaceUse> u; std::set<int> own; for (auto &h : s.shells) for (auto &q : h) { u.push_back(q); for (auto &l : m.F[q.f].loops) for (auto &e : l) own.insert(e.e); }
+    for (size_t i = 0; i < at.size(); i++) if (own.count(at[i][0]) && own.count(at[i][1])) u.push_back({walls[i], 1}), u.push_back({walls[i], -1}); for (auto &q : g.assemble(u)) R.solids.push_back(q); }
   return R; }
 }  // namespace sc
