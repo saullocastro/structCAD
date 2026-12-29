@@ -145,5 +145,9 @@ frame.show()</pre>
 <p class=item><code>part.export("part.step")</code>; also <code>.igs</code>, <code>.glb</code>, <code>.stl</code>, <code>.obj</code>, and <code>.scview</code> for the web viewer. <code>m.read_step("part.step")</code> and <code>m.read_iges("part.igs")</code> give shapes of the model <code>m</code>.</p>
 <h2>What does not exist</h2>
 <p class=item>No sketcher with constraints: compute the coordinates with expressions.</p>
-<p class=item>No text, no display of materials.</p>
+<p class=item>No finite element solver: export the mesh, or use its nodes and derivatives in your own analysis.</p>
+<p class=item>No hexahedra in any solid: only in solids that can be swept, or are divided by <code>swept_parts</code>; use tetrahedra otherwise.</p>
+<p class=item>No second derivatives, and no derivative with respect to a number of holes or where a face appears or vanishes: use <code>rebuild</code> there.</p>
+<p class=item>No letters as geometry, no textures.</p>
+<p class=item>What else is refused: [limits](https://saullocastro.github.io/structCAD/main/guide/13_limits.html).</p>
 <p class=item>Units, workplanes and method chains of other libraries (CadQuery, build123d, OpenSCAD) are not known here.</p></main></body></html>

@@ -38,7 +38,7 @@ What it does not do
 -------------------
 
 It has no finite element solver and no editing with the mouse, meshes of hexahedra need parts that can be swept, and some corners and offsets are refused.
-:doc:`guide/13_limits` is the complete list.
+:doc:`guide/13_limits` names the limits, :doc:`project/coverage` goes through them operation by operation.
 
 Where to begin
 --------------

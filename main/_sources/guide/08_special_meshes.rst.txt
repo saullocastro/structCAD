@@ -70,7 +70,9 @@ tetrahedra.
 
 ``swept_parts`` divides a solid with bosses, flanges or ribs into parts that can be swept, along the planes and cylinders of its own faces. It
 returns a shape with the same parameters. A bar or tube swept along a path of several pieces, such as a line and an arc, is divided where the pieces meet;
-its seams may be anywhere. A deformed tube with a thickness is divided along its seams. If a deformed part cannot be divided, divide it first and deform the parts: ``swept_parts(part).deformed(field)``. Other cuts are given as planes, faces or solids:
+its seams may be anywhere. But make the seams of the pieces of a solid bar equal, or at least 20 degrees apart: both seams have to be lines of the mesh, and between two that are close to each other lies a narrow strip of thin elements. In
+a round bar whose seams differ by 0.06 to 5 degrees the smallest scaled Jacobian is 0.05 to 0.08 and a fifth of the hexahedra lie below 0.2 (all are valid); with equal seams it is 0.3 to 0.7, and in a tube always above 0.35. ``sweep`` along the whole path
+gives all pieces the same seam. A deformed tube with a thickness is divided along its seams. If a deformed part cannot be divided, divide it first and deform the parts: ``swept_parts(part).deformed(field)``. Other cuts are given as planes, faces or solids:
 
 .. code-block:: python
 

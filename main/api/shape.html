@@ -5805,7 +5805,7 @@ slit opens, and no <code class="docutils literal notranslate"><span class="pre">
 </dd>
 <dt class="field-even">Warns<span class="colon">:</span></dt>
 <dd class="field-even"><dl class="simple">
-<dt>UserWarning</dt><dd><p>If the tolerance of the field is not reached, if the shape reaches beyond the mesh, or if parts seem to pass through each other.</p>
+<dt>UserWarning</dt><dd><p>If the tolerance of the field is not reached, if the shape reaches beyond the mesh, or if parts pass through each other.</p>
 </dd>
 </dl>
 </dd>
@@ -5840,7 +5840,7 @@ same function acts on the changed part. The derivatives are those of this map,</
 displacements continued linearly. The control points depend on the parameters to first order, so
 <a class="reference internal" href="mesh.html#structcad.mesh.FEMesh.morph" title="structcad.mesh.FEMesh.morph"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.mesh.FEMesh.morph()</span></code></a> of a mesh of the deformed shape is a linear prediction.</p>
 <p><em>Folding.</em> The deformation is refused where the determinant of its gradient is not positive, where an element is turned inside out,
-or where a face is folded. Parts that pass through each other are found with triangles and only reported.</p>
+or where a face is folded. Parts that pass through each other are only reported.</p>
 <p class="rubric">References</p>
 <div role="list" class="citation-list">
 <div class="citation" id="r430c2a74873a-1" role="doc-biblioentry">

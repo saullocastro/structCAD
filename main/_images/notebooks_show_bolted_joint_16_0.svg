@@ -80,6 +80,10 @@
 <path d="M255.7350 67.6250L263.2085 67.6250"/>
 <path d="M270.6100 67.6250L268.2615 67.6250"/>
 </g>
+<g id="THREAD" fill="none" stroke="black" stroke-width="0.25" stroke-linecap="round" stroke-linejoin="round">
+<path d="M125.6640 186.0456A3.0000 3.0000 0 1 0 129.1394 188.4791"/>
+<path d="M204.4140 186.0456A3.0000 3.0000 0 1 0 207.8894 188.4791"/>
+</g>
 <g id="HATCH" fill="none" stroke="black" stroke-width="0.18" stroke-linecap="round" stroke-linejoin="round">
 <path d="M325.5070 104.6250L327.3600 102.7720"/>
 <path d="M325.1100 100.7793L327.3600 98.5293"/>

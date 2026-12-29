@@ -179,5 +179,9 @@ frame.show()
 ## What does not exist
 
 - No sketcher with constraints: compute the coordinates with expressions.
-- No text, no display of materials.
+- No finite element solver: export the mesh, or use its nodes and derivatives in your own analysis.
+- No hexahedra in any solid: only in solids that can be swept, or are divided by `swept_parts`; use tetrahedra otherwise.
+- No second derivatives, and no derivative with respect to a number of holes or where a face appears or vanishes: use `rebuild` there.
+- No letters as geometry, no textures.
+- What else is refused: [limits](https://saullocastro.github.io/structCAD/main/guide/13_limits.html).
 - Units, workplanes and method chains of other libraries (CadQuery, build123d, OpenSCAD) are not known here.
