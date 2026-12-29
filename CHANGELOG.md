@@ -4,6 +4,8 @@ The versions follow [semantic versioning](https://semver.org). Before 1.0 a mino
 
 ## Unreleased
 
+**Better quadrilaterals between openings and borders.** Elements with a corner below 45 or above 135 degrees get other connections. Webs of beams with holes, notches and ribs have less than half as many, and Abaqus names a third fewer S4 elements distorted; the worst corner and the smallest height of a mesh never get worse. Meshes without such elements are unchanged.
+
 **Changed: sets of meshes.** Files for Abaqus and Gmsh, `numbering` and `mesh_sets` no longer have the sets `side`, `start` and `end` where an extrusion, a revolution, a sweep or a loft gave these names to its faces: they mixed the parts of a model. In a file of Gmsh a face without another tag now has no physical group, and one with a tag of the user after such a name has that group. The sets are there as before if the user gives the name with `tag`, or if an imported file has it, and with `sets="all"`: `mesh.export("part.inp", sets="all")`, `mesh_sets(mesh, sets="all")`. The shapes keep the tags, so `faces_with("side")`, `nodes_of("end")`, `sizes={"side": ...}`, colours and `pid={"side": 1}` for Nastran work as before.
 
 **New: small calls for packages on top.**
