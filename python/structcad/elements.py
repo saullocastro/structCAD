@@ -274,6 +274,65 @@ def sizes(X, cells, dX=None):
     return S if dX is None else (S, D)
 
 
+_FACES = {"tri": ((0, 1), (1, 2), (2, 0)), "quad": ((0, 1), (1, 2), (2, 3), (3, 0)), "tet": ((0, 1, 2), (0, 1, 3), (1, 2, 3), (0, 2, 3)),
+          "hex": ((0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)),
+          "wedge": ((0, 1, 2), (3, 4, 5), (0, 1, 4, 3), (1, 2, 5, 4), (2, 0, 3, 5)), "pyramid": ((0, 1, 2, 3), (0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4))}
+
+
+def heights(X, cells):
+    r"""Smallest height of every element.
+
+    Parameters
+    ----------
+    X : numpy.ndarray
+        Node coordinates, shape (n_nodes, 3).
+    cells : dict
+        Elements ``{type: connectivity}``.
+
+    Returns
+    -------
+    dict
+        ``{type: heights}`` in the order of the connectivity, in the unit of the coordinates.
+
+    See Also
+    --------
+    sizes : Length, area or volume.
+    quality : Angles and Jacobians.
+
+    Notes
+    -----
+    The height is the smallest distance of a corner node from a side of the element, in solids from a face, that it does not lie on: from the straight line or from the plane parallel to both diagonals
+    through the mean of its nodes. For lines it is the length. Nodes in the middle of sides are not used. In explicit dynamics the stable time step is about :math:`h_\mathrm{min} / c`, where
+    :math:`c` is the speed of sound, so that the element with the smallest height sets it for the whole model.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from structcad.elements import heights
+    >>> X = np.array([(0, 0, 0), (3, 0, 0), (3, 4, 0), (0, 4, 0)], float)
+    >>> heights(X, {"quad4": np.array([(0, 1, 2, 3)]), "tri3": np.array([(0, 1, 2)])})
+    {'quad4': array([3.]), 'tri3': array([2.4])}
+    """
+    out = {}
+    for k, c in cells.items():
+        kind = _poly(k)[0]
+        if kind == "line":
+            out[k] = np.linalg.norm(X[c[:, 1]] - X[c[:, 0]], axis=1)
+            continue
+        F, n = _FACES[kind], 1 + max(max(f) for f in _FACES[kind])
+        P, r = X[c[:, :n]], np.full(len(c), np.inf)
+        for f in F:
+            Q = P[:, f]
+            o = Q.mean(1)
+            t = Q[:, 1] - Q[:, 0] if len(f) == 2 else np.cross(Q[:, 1] - Q[:, 0], Q[:, 2] - Q[:, 0]) if len(f) == 3 else np.cross(Q[:, 2] - Q[:, 0], Q[:, 3] - Q[:, 1])
+            t = t / np.maximum(np.linalg.norm(t, axis=1), 1e-300)[:, None]
+            for i in set(range(n)) - set(f):
+                d = P[:, i] - o
+                r = np.minimum(r, np.linalg.norm(np.cross(d, t), axis=1) if len(f) == 2 else np.abs((d * t).sum(1)))
+        out[k] = r
+    return out
+
+
 def _signs(X, c, N, T, normals, faces):
     """Side of the surface to which elements point, 1 or -1, at every evaluation point."""
     s, a = np.ones(T.shape[:2]), 0

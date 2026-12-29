@@ -353,7 +353,7 @@ def test_sizes_look_at_their_input():
     for f in (elements.sizes, elements.measure, elements.quality):
         f(X.tolist(), {"tri3": [(0, 1, 2)]})                          # lists too
         for cells, message in (({"tri3": [(0, 1, -1)]}, "the node -1, but the 4 nodes"), ({"tri3": [(0, 1, 9)]}, "the node 9"), ({"tri7": [(0, 1, 2)]}, "unknown type of element 'tri7'"),
-                               ({"tri3": [(0, 1, 2, 3)]}, r"\(n, 3\), not int64 \(1, 4\)"), ({"tri3": [(0, 1, 2.0)]}, "whole numbers")):
+                               ({"tri3": [(0, 1, 2, 3)]}, r"\(n, 3\), not int(64|32) \(1, 4\)"), ({"tri3": [(0, 1, 2.0)]}, "whole numbers")):
             with pytest.raises(ValueError, match=message):
                 f(X, cells)
         with pytest.raises(ValueError, match=r"\(n, 3\) are needed, not \(4, 2\)"):

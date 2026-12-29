@@ -1594,7 +1594,7 @@ def material_directions(mesh, along, angle=0.0, on=None):
     return {k: _np.concatenate(v) for k, v in out.items()}
 
 
-def mesh_sets(mesh):
+def mesh_sets(mesh, sets="given"):
     """Sets of nodes and elements from the tags of faces and edges, and one for every solid.
 
     See :doc:`/structural`.
@@ -1603,6 +1603,9 @@ def mesh_sets(mesh):
     ----------
     mesh : FEMesh
         Mesh.
+    sets : {"given", "all"}, optional
+        ``"given"``, the default: tags that were given by the user or by an imported file, and the names of the sides of a box. ``"all"``: also the names ``"side"``, ``"start"`` and ``"end"`` where an extrusion,
+        a revolution, a sweep or a loft gave them to its faces. Such a set can go through many parts.
 
     Returns
     -------
@@ -1626,8 +1629,12 @@ def mesh_sets(mesh):
     >>> mesh = sc.Model().box(1, 1, 1).mesh(1.0, element="hex")
     >>> s = mesh_sets(mesh)
     >>> print(sorted(s)[:2], s["zmax"]["dim"], len(s["zmax"]["nodes"]) == len(mesh.nodes_of("zmax")))
-    ['end', 'part:0'] 2 True
+    ['part:0', 'xmax'] 2 True
+    >>> sorted(set(mesh_sets(mesh, sets="all")) - set(s))
+    ['end', 'side', 'start']
     """
+    from .io import _every_tag, _set_tags
+    every = _every_tag(sets)
     if mesh._sets is not None:                                              # a mesh without a shape has its own
         return {n: {**s, "nodes": s["nodes"].copy(), "elements": {k: r.copy() for k, r in s["elements"].items()}} for n, s in mesh._sets.items()}
     out = {}
@@ -1645,8 +1652,8 @@ def mesh_sets(mesh):
                 s["nodes"].append(c.ravel())
                 s["elements"].setdefault(k, []).append(_np.arange(i, i + len(c)))
     collect(3, [(i, c) for i, v in enumerate(mesh._v) for c in v], {i: [f"part:{i}"] for i in range(len(mesh._v))})
-    collect(2, [(f, c) for d in (mesh._t, mesh._q) for f, c in d.items()], {f.index: f.tags for f in mesh.shape.faces})
-    collect(1, mesh._e.items(), {e.index: e.tags for e in mesh.shape.edges})
+    collect(2, [(f, c) for d in (mesh._t, mesh._q) for f, c in d.items()], {f.index: _set_tags(f, every) for f in mesh.shape.faces})
+    collect(1, mesh._e.items(), {e.index: _set_tags(e, every) for e in mesh.shape.edges})
     for s in out.values():
         s["nodes"] = _np.unique(_np.concatenate(s["nodes"]))
         s["elements"] = {k: _np.concatenate(v) for k, v in s["elements"].items()}

@@ -69,7 +69,7 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
   Parts that are not thin are reported with their place. Not: mixed models of solids and shells, links and strips on steep slanted steps (use offsets); about 1 % of random panels is refused
 - flat stiffened panels (blade, T, I, Z, hat) as solid, shell or beam model; ribs, spars and stringers in a wing as sheets. Not: curved panels, solid ribs and spars, cut-outs for the stringers
 - nodal loads for all element types, material axes, sets and masses of parts
-- node sets from tags; Abaqus, Nastran, Gmsh and VTK output
+- node sets from tags that the user or a file gave, with `sets="all"` also from the names that extrusions, revolutions, sweeps and lofts give to their faces; Abaqus, Nastran, Gmsh and VTK output
 
 ## Meshing limits
 - hexahedra and wedges need a sweepable solid (one target face; one or several source faces; stacks; upright sheets with four edges inside); `"wedge"` fills the
@@ -90,6 +90,8 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
 - layers of swept solids: number, ratio, given heights (plies), by solid; `swept_parts()` divides plates with bosses and pads, flanges, tees, brackets and bars swept along several pieces (tubes and bores with U, S and three-dimensional bends too) and deformed tubes into parts for hexahedra, or cuts where told
   Not: automatic cuts other than planes and cylinders of faces; side faces with more than four edges need a cut
 - rows of elements along edges and around holes (`rows`): number, first height, ratio; refused if they do not fit
+- `mesh.heights()`: smallest height of every element (time step of explicit analyses). `mesh(effort=2)`: on 30 beams of height 100 with holes, size 15, the mean of the smallest height is 5.70 instead of 4.92, that of the worst scaled Jacobian 0.658 instead of 0.604, 2 % more elements, no triangles; 6 to 16 times slower on faces with thousands of elements, so it is not the default
+- `mesh(rounding="nearest")`: the number of elements on an edge is the nearest to length / size instead of the next larger one (the default); where the curvature or a thin wall sets the size it is not reduced. 11 % fewer quadrilaterals on 150 random sheets with ribs, median of the worst corner 0.591 instead of 0.605; triangles 2 % fewer
 - sizes from the curvature stop at a tenth of `size` (less on small faces, not below 1/40) unless `min_size` is given, with a warning where elements turn by more than one radian; an edge has at least one side for every 120 degrees at any size, and with `min_size` a warning tells triangles of sheets that stand square to their surface or are folded over
 - equal meshes on opposite faces (`periodic`), by a translation or a rotation: all element types; for sheets also edges
 - sheets, edges and vertices inside a solid are kept by tetrahedra; for hexahedra a sheet has to run with the sweep from one end to the other, one that lies across it is refused

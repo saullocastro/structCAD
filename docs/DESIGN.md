@@ -98,12 +98,19 @@ volume of each is known.
 ### Sizes from the curvature, quadrilaterals and equal sides (`src/mesh.cpp`)
 * `least(f)` limits the size that follows from the curvature, not the one that the user gives. The limit depends on the area of the face, because a tenth of the size alone
   made slim cones inaccurate. `explain` compares the number of elements with the one that the size alone needs, and counts the neighbours of fine faces with them.
+* **Low elements** (`thorough` in `clean_quads`, `effort=2`). The smoothing looks at shapes only, so small squares cost nothing. Moving nodes to raise the smallest height gave 1 % if no corner got worse, 8 % with
+  corners down to 0.4: the connections hold the heights. So all changes of connections are tried at every element below 0.9, and kept if the shapes get better and the smallest height around does not get less.
+* **Rounding** (`pieces`). With `rounding="nearest"` the sizes along an edge grow by span / n, span being the integral of 1/h. `firm` is the largest ratio of the size h to the one that curvature or a wall needs,
+  so n is at least span `firm` (less the usual 0.15): where the curvature decides, `firm` is 1 and the number is that of "up". Numbers that must be equal are made equal afterwards, by the larger one, as before.
 * **Quadrilaterals** (`src/quads.inl`). Before, triangles of twice the size were joined in pairs and all elements halved: every edge had an even number of elements, nothing was aligned, mean scaled Jacobian 0.913 on
   34 faces. Now points are packed along a cross field. The triangulation below them only gives sizes, so in planes it is made with sides 1.7 times as long. The field is a vector of the angle 4t at each node; it
   is spread from the borders and relaxed 60 times, which keeps it parallel to the nearest border. Two triangles that are left walk to each other (`walk_triangles`): a triangle and a quadrilateral are a pentagon,
   which can be divided so that the triangle lies at any side.
   `clean_quads` accepts a change only if the shapes around get better after the nodes have settled; at sharp corners two changes are tried together. `even` solves for the parities of the numbers on the edges, modulo 2.
   Concave elements that stay (`mend_quads`) are divided into two triangles.
+  Between the end of a line in a face and a border near it one element fits. Two triangles that walked through this neck could leave elements whose nodes all lie on the line, which `clean_quads` takes for better
+  than elements that are turned over, and `drop_flat` finds only flat neighbours. If an element is `lost` in this way, the triangles walk again: not through necks, or in the reverse order; the best result is used. 23 of 4500
+  random sheets with ribs had such elements, now none; two triangles stay in some of them.
 * **Time of quadrilaterals** (`verification/mesh_quality/quads_speed.py`). The points are packed with a grid that finds the neighbours, whose cells have the size of the smallest element. The three auxiliary nodes of the
   triangulation, with the size 1, were counted: in millimetres with elements of 15, a new point looked into 23^3 cells instead of 27, 0.7 ms for each element, and the same part in metres was fast. Now they are left out, and in a plane the cells are squares. The meshes are
   the same, bit for bit. Nothing else grew faster than the number of elements, except the places along the sides of mapped faces, which were added up again for every node.
@@ -1291,3 +1298,10 @@ It is worked out only where something was taken for the same, so other cuts cost
 - *Which side of the chain of an offset is inside* is read off at the places farthest out in eight directions. These were points of the polygons that stand for the curves. The polygon of an ellipse with the half axis 1640 is farther off the curve than a distance of 0.25, so the wire itself
   seemed to be outside of its parallel. Now the extremes are found on the curves. The chords to the points before and after the place decide the turn; tangents do not, as they have no reliable direction beside a cusp.
 - *Direction of an offset.* The algorithm wants the wire to run counterclockwise, or the offset on the right, and turns it round if needed. The result is turned back.
+
+## Names that no user gave (`tags.cpp`, `io.py`)
+
+`side`, `start` and `end` come from the operation, and a model with many extrusions got sets of these names through all parts. The tag itself cannot say who gave it, and a mark for the whole model would mix the parts again as soon as
+one of them is tagged. So `add_tag` puts a second entry beside the name, the name after the character 1, if the user or a file gives it. It is copied with the tags, so Booleans, copies and rebuilds need nothing of their own; `unify` keeps
+faces apart that differ in it, as for every tag of the user. `shown` takes it out of what Python gets, and `automatic` lists the names without it, which `mesh_sets` and the files leave out.
+The writers of STEP and IGES use `shown` as well, so the mark is in no file, and the names that a file has count as given (`import.cpp`).

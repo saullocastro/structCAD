@@ -163,7 +163,8 @@ Export of meshes
     True
 
 A tag gives the set of its nodes, for supports and loads. A tag of faces in a sheet, of edges in a wire, or of a whole solid also gives the set of its elements with the same name, for sections
-and materials. In a Nastran file the tags choose the property numbers:
+and materials. Extrusions, revolutions, sweeps and lofts name their faces ``side``, ``start`` and ``end`` themselves. Such a set would go through all parts made in this way, so it is left out of the file
+unless somebody gave the same name with ``tag``, or a file that was read has it, also one that structCAD wrote: a file does not say who gave a name. ``mesh.export('part.inp', sets='all')`` writes these sets too, also for ``.msh``. In a Nastran file the tags choose the property numbers:
 
 .. code-block:: python
 

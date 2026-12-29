@@ -80,6 +80,17 @@ with :math:`\gamma` the argument ``growth``, 1.35 if not given.
     The same plate with a uniform size, with a smaller ``angle``, and with
     quadrilaterals and a smaller size on the hole.
 
+The number of elements on an edge is rounded up, so elements are rather smaller than ``size`` than larger. In a model with many narrow parts this adds up. ``rounding="nearest"`` takes the nearest number; sides can
+then be up to 1.5 times as long as ``size``:
+
+.. code-block:: python
+
+    >>> foot = sc.Model().rect(300., 20.)
+    >>> [len(foot.mesh(15., element="quad", rounding=r).cells["quad4"]) for r in ("up", "nearest")]
+    [40, 20]
+
+Where the size on an edge follows from the curvature or from a thin wall, the number stays. Free meshes of triangles and tetrahedra change little, as ``size`` itself rules inside of them.
+
 A rounding much smaller than the mesh would need very many elements to satisfy ``angle``. A lower limit
 therefore holds for the size that follows from the curvature. By default it is a tenth of the size that applies
 to the face, or :math:`\sqrt{A}/20` for a small face of the area :math:`A`, but not less than ``size/40``. Smaller
@@ -164,7 +175,8 @@ Supports and loads
 ------------------
 
 Tags lead from the geometry to the nodes. Give a tag to a tool before a Boolean, or to the faces that a rule selects; both stay with the shape in later operations and in a rebuild.
-``nodes_of`` gives the nodes of a face, :func:`structcad.structural.nodal_loads` the forces at the nodes, and an exported file has a set of nodes for every tag:
+``nodes_of`` gives the nodes of a face, :func:`structcad.structural.nodal_loads` the forces at the nodes, and an exported file has a set of nodes for every tag that was given
+(:doc:`07_import_export` says which names are left out):
 
 .. code-block:: python
 
@@ -296,6 +308,21 @@ face, so elements that ``morph`` has folded over are found too:
     ['inverted', 'min_jacobian_ratio', 'n']
     >>> q['inverted']
     0
+
+In explicit dynamics the smallest height of an element sets the time step of the whole model. ``heights()`` lists it for every element:
+
+.. code-block:: python
+
+    >>> web = m.rect(300., 100.)
+    >>> for x in (75., 225.):
+    ...     web = web - m.disk(25., (x, 50., 0.))
+    >>> h = [web.mesh(15., element="quad", angle=a, effort=e).heights()["quad4"].min() for a, e in ((.35, 1), (.7, 1), (.7, 2))]
+    >>> bool(h[0] < h[1] <= h[2] < 15)
+    True
+
+Beside holes it is smaller than ``size`` for two reasons. The first is the curvature: with ``angle=0.35`` the elements on the edge of a hole of the radius :math:`r` are :math:`0.35 r` long, and those beside them hardly
+higher. A larger ``angle`` helps where the exact shape of the hole does not matter. The second are nodes with three or five elements, which every mesh of quadrilaterals around a hole has. ``effort=2`` tries more
+connections there; it takes several times as long. A strip between a hole and an edge that is narrower than ``size`` stays as it is.
 
 .. warning::
 

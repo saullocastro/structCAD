@@ -22,6 +22,8 @@ struct MeshOpts {
   std::map<int, double> esize, fsize, vsize; std::map<int, int> ecount;
   std::vector<int> mapped;                                              // faces to mesh with a structured grid when they have 4 sides
   std::vector<Twin> twins; std::map<int, Rows> rows; std::set<int> tets; std::map<int, std::vector<double>> layers; std::vector<std::vector<int>> equal;      // tets: solids with tetrahedra although hexahedra are asked for; layers: by solid, heights from the lower end (y, x if it is level) or their fractions; equal: edges with the same number of elements
+  int effort = 1;                                                       // 2: more connections of quadrilaterals are tried, for larger smallest heights
+  bool nearest = false;                                                 // the number of elements on an edge is the nearest to its length over the size, not the next larger one
   bool sweep = true, surface_only = false, centre = false; int verbose = 0;
   std::set<std::pair<int, int>> near;                                   // faces nearer to each other than the height of the chords, known from another mesh of the shape
   int tries = 10;                                                       // attempts with smaller elements around the places that fail
