@@ -709,6 +709,49 @@ def _tag_sets(mesh):
     return T
 
 
+def _labels(names, own, what):
+    """Names of sets as Abaqus reads them. It drops spaces and the case of letters unless a name is in quotation marks, and two sets with one name are one set without a word."""
+    plain = lambda t: t.replace(" ", "").upper()
+    count, out = {}, {}
+    for t in names:
+        count[plain(t)] = count.get(plain(t), 0) + 1
+    for t in names:
+        if len(t) > 80 or not t.isprintable() or '"' in t or t.startswith("__") and t.endswith("__"):
+            raise ValueError(f"the tag {t!r} cannot be the name of a set in Abaqus, which takes up to 80 characters without quotation marks: the file was not written; use another tag or sets=False")
+        if t in own:
+            raise ValueError(f"the tag {t!r} is the name of the set of all {what} in this file: the file was not written; use another tag or sets=False")
+        out[t] = t if re.fullmatch(r"[A-Za-z][A-Za-z0-9_:-]*", t) and count[plain(t)] == 1 and plain(t) not in own else f'"{t}"'
+    return out
+
+
+def _num16(x):
+    """Number in the 16 characters of the large field format of Nastran, with 12 or more digits where it can."""
+    a = abs(x)
+    return ("%.*f" % (13 - len(str(int(a))), x) if 1e-2 <= a < 1e9 else "%.9E" % (x if a > 1e-90 else 0.0)).rjust(16)
+
+
+def _property(q):
+    """A property number of Nastran."""
+    if isinstance(q, (bool, np.bool_)) or not isinstance(q, (int, np.integer)) or not 0 < q < 10**8:
+        raise ValueError(f"pid: a property number is an integer from 1 to 99999999, not {q!r}")
+    return int(q)
+
+
+def _around(solids):
+    """For every solid that lies inside of others, with no free face: the tags that can come from the solid on the other side, because more of its faces have them."""
+    count, home, out = {}, {}, {}
+    for i, v in enumerate(solids):
+        for f in v.faces:
+            count[f.index] = count.get(f.index, 0) + 1
+            home.setdefault(f.index, []).append(i)
+    for i, v in enumerate(solids):
+        faces = v.faces
+        if all(count[f.index] > 1 for f in faces):
+            mine = {f.index for f in faces}
+            out[i] = {t for j in {j for f in faces for j in home[f.index]} - {i} for f in solids[j].faces if f.index not in mine for t in f.tags}
+    return out
+
+
 def _element_sets(mesh):
     """Numbers in the file, from 0, of the elements that belong to every tag of the meshed entities, or to every solid if there are several."""
     from .structural import mesh_sets
@@ -723,8 +766,14 @@ def _element_sets(mesh):
             sets = {}
         own = [[start[t] + i for t, i in q["elements"].items()] for q in (mesh_sets(mesh)[f"part:{i}"] for i in range(len(mesh.shape.solids)))]
         out = {k: np.sort(np.concatenate(own[int(k[5:])])) for k in sets}
-        for i, v in enumerate(mesh.shape.solids):                         # a tag of every face of a solid is a tag of the solid
-            for t in sorted(_names(set.intersection(*(set(f.tags) for f in v.faces)))):
+        solids = mesh.shape.solids
+        around = _around(solids) if len(solids) > 1 else {}
+        for i, v in enumerate(solids):                                    # a tag of every face of a solid is a tag of the solid
+            tags = set(_names(set.intersection(*(set(f.tags) for f in v.faces))))
+            if doubt := tags & around.get(i, set()):
+                _warn(f"sets of elements: solid {i} lies inside of other parts, and the tag{'s' if len(doubt) > 1 else ''} {', '.join(map(repr, sorted(doubt)))} of its faces can be that of the part "
+                      f"around it: its elements are left out of this set. 'part:{i}' names them")
+            for t in sorted(tags - doubt):
                 out.setdefault(t, []).extend(own[i])
         return {k: q if k in sets else np.sort(np.concatenate(q)) for k, q in out.items()}, n
     return {k: np.sort(np.concatenate([start[t] + i for t, i in s["elements"].items()])) for k, s in sets.items()}, n
@@ -736,6 +785,7 @@ def write_inp(mesh, path, types=None, sets=True):
     Every tag gives a node set with its name, and every type of element an element set ``E_<TYPE>``. All nodes are in the set
     ``NALL``. The tags of the faces of a sheet, and of the edges of a wire, give element sets too, with the same name, for the sections. So does a tag that all faces of a
     solid have, as from ``solid.tag("core")`` before a fragment. Several solids also have the element sets ``part:0``, ``part:1``, ... in the order of ``shape.solids``.
+    A name with spaces or other special characters, or one that differs from another one by spaces and capital letters only, is written in quotation marks, as Abaqus asks for.
 
     Parameters
     ----------
@@ -752,7 +802,13 @@ def write_inp(mesh, path, types=None, sets=True):
     Raises
     ------
     ValueError
-        If an element has no name in Abaqus. Nothing is written then.
+        If an element has no name in Abaqus, or a tag cannot be the name of a set there: longer than 80 characters, with a quotation mark, or equal to ``NALL`` or ``E_<TYPE>``.
+        Nothing is written then.
+
+    Warns
+    -----
+    UserWarning
+        If a solid lies inside of others and has a tag of theirs on all its faces: its elements are not in the set of this tag.
 
     See Also
     --------
@@ -761,24 +817,27 @@ def write_inp(mesh, path, types=None, sets=True):
     ab = {**_ABQ, **(types or {})}
     _known("Abaqus", mesh, ab)
     u, r = _used(mesh)
+    nodes, elements = (_tag_sets(mesh), _element_sets(mesh)[0]) if sets else ({}, {})
+    node_name = _labels(nodes, {"NALL"}, "nodes")
+    element_name = _labels(elements, {f"E_{t.upper()}" for t in mesh.cells}, "elements of a type")
     with open(path, "w") as f:
         f.write("*HEADING\nstructCAD\n*NODE, NSET=NALL\n")
         f.writelines("%d, %.12g, %.12g, %.12g\n" % (i + 1, *mesh.nodes[n]) for i, n in enumerate(u))
         k = 0
         for t, c in mesh.cells.items():
             f.write(f"*ELEMENT, TYPE={ab[t]}, ELSET=E_{t.upper()}\n")
-            for row in r[c] + 1:
+            for row in (r[c] + 1)[:, [0, 2, 1] if t == "line3" else slice(None)]:        # the middle node of a beam is the second one
                 k += 1
                 w = [k, *row]
                 f.write(",\n ".join(", ".join(map(str, w[i:i + 15])) for i in range(0, len(w), 15)) + "\n")
-        for name, ent in _tag_sets(mesh).items() if sets else ():
+        for name, ent in nodes.items():
             n = r[np.unique(np.concatenate([mesh.nodes_of(e) for e in ent]))]
             n = n[n >= 0] + 1
             if len(n):
-                f.write(f"*NSET, NSET={name}\n")
+                f.write(f"*NSET, NSET={node_name[name]}\n")
                 f.writelines(", ".join(map(str, n[i:i + 12])) + "\n" for i in range(0, len(n), 12))
-        for name, n in sorted(_element_sets(mesh)[0].items()) if sets else ():
-            f.write(f"*ELSET, ELSET={name}\n")
+        for name, n in sorted(elements.items()):
+            f.write(f"*ELSET, ELSET={element_name[name]}\n")
             f.writelines(", ".join(map(str, n[i:i + 12] + 1)) + "\n" for i in range(0, len(n), 12))
 
 
@@ -799,7 +858,7 @@ def write_bdf(mesh, path, pid=1):
     Raises
     ------
     ValueError
-        For ``line3`` and ``quad9`` elements, which have no counterpart here, or if an element has none of the tags in `pid`. Nothing is written then.
+        For ``line3`` and ``quad9`` elements, which have no counterpart here, if an element has none of the tags in `pid`, or if a property number is not an integer from 1 to 99999999. Nothing is written then.
     KeyError
         If no element has a tag given in `pid`.
 
@@ -810,7 +869,7 @@ def write_bdf(mesh, path, pid=1):
     Notes
     -----
     Nodes are written as GRID in the large field format, elements as CBAR, CTRIA3, CTRIA6, CQUAD4, CQUAD8, CTETRA, CHEXA and
-    CPENTA in the small field format. The mid-side nodes of hexahedra and wedges are put into the order of Nastran. Tags are not
+    CPENTA in the small field format. The orientation vector of a CBAR is the z axis, for bars along z the x axis. The mid-side nodes of hexahedra and wedges are put into the order of Nastran. Tags are not
     written, but choose the property numbers.
 
     Examples
@@ -840,23 +899,25 @@ def write_bdf(mesh, path, pid=1):
         for t, q in reversed(pid.items()):
             if t not in S:
                 raise KeyError(f"pid: no element has the tag {t!r}; there are {', '.join(map(repr, sorted(S))) or 'none'}")
-            own[S[t]] = q
+            own[S[t]] = _property(q)
         if not own.all():
             raise ValueError(f"pid: {(own == 0).sum()} of {n} elements have none of the tags {', '.join(map(repr, pid))}")
 
-    def num(x):
-        s = "%.9E" % x
-        return s.rjust(16)
+    else:
+        pid = _property(pid)
     with open(path, "w") as f:
         f.write("$ structCAD\nBEGIN BULK\n")
         for i, n in enumerate(u):
             x, y, z = mesh.nodes[n]
-            f.write(f"{'GRID*':<8}{i + 1:>16}{0:>16}{num(x)}{num(y)}*\n{'*':<8}{num(z)}\n")
+            f.write(f"{'GRID*':<8}{i + 1:>16}{0:>16}{_num16(x)}{_num16(y)}*\n{'*':<8}{_num16(z)}\n")
         k = 0
         for t, c in mesh.cells.items():
             for row in (r[c] + 1)[:, pm.get(t, slice(None))]:
                 k += 1
-                w = [k, pid if own is None else own[k - 1], *row] + (["0.", "0.", "1."] if t == "line2" else [])
+                w = [k, pid if own is None else own[k - 1], *row]
+                if t == "line2":                                          # a vector in the plane of bending, not along the bar
+                    d = mesh.nodes[u[row[1] - 1]] - mesh.nodes[u[row[0] - 1]]
+                    w += ["0.", "0.", "1."] if np.hypot(d[0], d[1]) > 1e-3 * abs(d[2]) else ["1.", "0.", "0."]
                 L = [w[i:i + 8] for i in range(0, len(w), 8)]
                 f.write(f"{nm[t]:<8}" + "\n        ".join("".join(f"{q:>8}" for q in l) for l in L) + "\n")
         f.write("ENDDATA\n")
@@ -881,6 +942,12 @@ def write_vtk(mesh, path, point_data=None):
     """
     u, r = _used(mesh)
     C = [(t, row) for t, c in mesh.cells.items() for row in r[c]]
+    fields = {}
+    for k, v in (point_data or {}).items():
+        v = np.asarray(v)
+        if v.shape not in ((len(mesh.nodes),), (len(mesh.nodes), 3)):
+            raise ValueError(f"point_data: the field {k!r} has the shape {v.shape} instead of ({len(mesh.nodes)},) or ({len(mesh.nodes)}, 3)")
+        fields["".join(c if c.isascii() and c.isprintable() and c not in ' "%' else "".join(f"%{b:02X}" for b in c.encode()) for c in str(k))] = v[u]      # as VTK itself writes a name with spaces
     with open(path, "w") as f:
         f.write(f"# vtk DataFile Version 3.0\nstructCAD\nASCII\nDATASET UNSTRUCTURED_GRID\nPOINTS {len(u)} double\n")
         np.savetxt(f, mesh.nodes[u], fmt="%.12g")
@@ -888,10 +955,9 @@ def write_vtk(mesh, path, point_data=None):
         f.writelines(f"{len(c)} " + " ".join(map(str, c)) + "\n" for _, c in C)
         f.write(f"CELL_TYPES {len(C)}\n")
         f.writelines(f"{_VTK[t]}\n" for t, _ in C)
-        if point_data:
+        if fields:
             f.write(f"POINT_DATA {len(u)}\n")
-            for k, v in point_data.items():
-                v = np.asarray(v)[u]
+            for k, v in fields.items():
                 f.write(f"VECTORS {k} double\n" if v.ndim == 2 else f"SCALARS {k} double 1\nLOOKUP_TABLE default\n")
                 np.savetxt(f, v, fmt="%.12g")
 
