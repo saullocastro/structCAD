@@ -6002,18 +6002,21 @@ class Model:
 
         Parameters
         ----------
-        x : Expr, Shape, Station, Stations, or a tuple, list or dict of them
-            Of the model on which :meth:`at` was called. Numbers, texts and None stay as they are; a rule, such as ``lambda e: ...``, sees the new values of the parameters.
+        x : Expr, Shape, Station, Stations, Model, or a container or dataclass with them
+            Of the model on which :meth:`at` was called. Containers are tuples, named tuples, lists, sets, dicts and arrays of objects, also inside each other. Numbers, texts, None and
+            objects that hold nothing of a model stay as they are; a rule, such as ``lambda e: ...``, sees the new values of the parameters. The model itself becomes this one.
 
         Returns
         -------
-        Expr, Shape, Station, Stations, tuple, list or dict
-            The same for this model, with the values of its parameters.
+        object
+            The same for this model, with the values of its parameters. Containers and dataclasses are new ones of the same class.
 
         Raises
         ------
         ValueError
             If this model was not made by :meth:`at`, if `x` belongs to a third model, or for a shape without a recipe and for single faces, edges and vertices, which cannot be repeated.
+            Also for other objects that hold something of the old model, such as a mesh or an assembly, for iterators, and for a dataclass that cannot be made again. The message
+            says where in `x` it is.
 
         See Also
         --------
@@ -6024,6 +6027,9 @@ class Model:
         -----
         :meth:`Shape.rebuild` is ``shape.model.at(...).carry(shape)``. With one model for many shapes and expressions, they can be combined afterwards, and what they have in common is made
         once: a shape that is carried twice, or that is a part of two others, is the same object.
+
+        A dataclass is made again from its fields, with its ``__post_init__``, so that numbers which it computes there follow the new values. Numbers that were given stay: a ``float(m["a"])``
+        in a field is the old value. A ``functools.cached_property`` is computed again when it is asked for.
 
         Examples
         --------
@@ -6038,14 +6044,11 @@ class Model:
         (12.0, 1.5, 3)
         >>> hole = n.circle(new["pitch"] / 4)                    # new shapes with them
         """
+        from .carrying import Carrier
         src = getattr(self, "_src", None)
         if src is None:
             raise ValueError("carry(): this model was not made by Model.at(): there is no model from which something could be repeated")
-        try:
-            src._own((x,))
-        except ValueError:
-            raise ValueError("carry(): something belongs to another model than the one on which at() was called") from None
-        return self._tr(x)
+        return Carrier(src, self)(x)[0]
 
     def _tr(self, a):
         if isinstance(a, Shape):

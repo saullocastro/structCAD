@@ -172,3 +172,77 @@ def test_feet():
     assert ball.normals_at(f, np.zeros((0, 3)), feet=True)[2].shape == (0, 3)
     with pytest.raises(TypeError, match="feet"):
         ball.normals_at(f, X, feet=2.0)
+
+
+# ---------------------------------------------------------------- Model.carry
+@dataclasses.dataclass
+class _Plate:
+    width: object
+    n: int
+    sheet: object = None
+    label: str = "p"
+    area: float = dataclasses.field(init=False, default=0.0)
+
+    def __post_init__(self):
+        self.area = float(self.width) * self.n
+
+    @functools.cached_property
+    def double(self):
+        return self.width * 2
+
+
+@dataclasses.dataclass(frozen=True)
+class _Frozen:
+    parts: tuple
+    more: dict
+
+
+class _Pair(typing.NamedTuple):
+    a: object
+    b: object = 1
+
+
+class _Own:
+    def __init__(self, x):
+        self.x = x
+
+
+@dataclasses.dataclass
+class _Slots:
+    __slots__ = ("x",)
+    x: object
+
+
+def test_carry_goes_through_containers():
+    m = sc.Model(a=2.0)
+    n = m.at(a=3.0)
+    p = _Plate(m["a"], 2, m.rect(m["a"], 1))
+    assert p.double.value == 4
+    q = n.carry(p)
+    assert type(q) is _Plate and q.width.value == 3 and q.area == 6 and q.sheet.area == pytest.approx(3) and q.double.value == 6 and q.label == "p" and p.width.value == 2
+    f = n.carry(_Frozen((p, _Pair(m["a"])), {"x": [p]}))
+    assert f.parts[0] is f.more["x"][0] and f.parts[0].width.value == 3 and type(f.parts[1]) is _Pair and f.parts[1].a.value == 3 and f.parts[1].b == 1
+    assert n.carry(_Slots(m["a"])).x.value == 3
+    d = n.carry(collections.defaultdict(list, k=[m["a"]]))
+    assert d["k"][0].value == 3 and d["new"] == []
+    o = np.empty((1, 2), object)
+    o[0] = m["a"], 7
+    assert n.carry(o)[0, 0].value == 3 and n.carry(o).shape == (1, 2)
+    s = m.rect(m["a"], 1)
+    assert next(iter(n.carry({s}))).area == pytest.approx(3) and n.carry({"m": m})["m"] is n
+    x = np.ones(3)
+    assert n.carry([x, _Own(4), 1, "a", None])[0] is x and n.carry(_Own(4)).x == 4
+    assert n.carry(collections.deque([m["a"]], 5)).maxlen == 5
+    p.width = m["a"] * 5                                               # assigned later
+    p.extra = m["a"]
+    assert n.carry(p).width.value == 15 and n.carry(p).extra.value == 3
+
+
+@pytest.mark.parametrize("make,message", [
+    (lambda m: _Own(m["a"]), "class .*_Own, which holds shapes or expressions of the old model in 'x'"), (lambda m: {"k": [_Own([{"z": m.rect(1, 1)}])]}, r"x\['k'\]\[0\] is an object of the class"),
+    (lambda m: (q for q in [m["a"]]), "generator"), (lambda m: {"a": m["a"]}.values(), "dict_values"), (lambda m: sc.Assembly().add(m.rect(1, 1)), "Assembly"), (lambda m: m.rect(1, 1).mesh(1.0), "FEMesh.*'shape'"),
+    (lambda m: _Plate(sc.Model(a=1.0)["a"], 1), "x.width belongs to another model"), (lambda m: sc.Model(), "another model"), (lambda m: (lambda q: q.append(q) or q)([]), "contains itself")])
+def test_carry_refuses_what_it_cannot_repeat(make, message):
+    m = sc.Model(a=2.0)
+    with pytest.raises(ValueError, match=message):
+        m.at(a=3.0).carry(make(m))
