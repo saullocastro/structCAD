@@ -1330,6 +1330,8 @@ class FEMesh:
             If nothing has the tag.
         ValueError
             If the entity does not belong to the meshed shape.
+        TypeError
+            If it is none of these.
 
         See Also
         --------
@@ -1404,6 +1406,8 @@ class FEMesh:
             If a parameter is unknown.
         ValueError
             If the face does not belong to the meshed shape.
+        TypeError
+            If `face` is not a face.
 
         See Also
         --------
