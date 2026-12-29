@@ -80,14 +80,17 @@ Repeat expressions or shapes of the original model in a model made by `at`.
 
 See `/guide/02_parameters`.
 Parameters:
-  x : Expr, Shape, Station, Stations, or a tuple, list or dict of them
-      Of the model on which `at` was called. Numbers, texts and None stay as they are; a rule, such as ``lambda e: ...``, sees the new values of the parameters.
+  x : Expr, Shape, Station, Stations, Model, or a container or dataclass with them
+      Of the model on which `at` was called. Containers are tuples, named tuples, lists, sets, dicts and arrays of objects, also inside each other. Numbers, texts, None and
+      objects that hold nothing of a model stay as they are; a rule, such as ``lambda e: ...``, sees the new values of the parameters. The model itself becomes this one.
 Returns:
-  Expr, Shape, Station, Stations, tuple, list or dict
-      The same for this model, with the values of its parameters.
+  object
+      The same for this model, with the values of its parameters. Containers and dataclasses are new ones of the same class.
 Raises:
   ValueError
       If this model was not made by `at`, if `x` belongs to a third model, or for a shape without a recipe and for single faces, edges and vertices, which cannot be repeated.
+      Also for other objects that hold something of the old model, such as a mesh or an assembly, for iterators, and for a dataclass that cannot be made again. The message
+      says where in `x` it is.
 Examples:
   A description with a plate and the distance of its holes, for another width:
   >>> import structcad as sc
@@ -4483,7 +4486,7 @@ Examples:
   >>> round(float(sum(area[k][r].sum() for k, r in mesh.rows_of("web").items())), 9)
   4.0
 
-### FEMesh.normals_at(face, X=None, **params)
+### FEMesh.normals_at(face, X=None, feet=False, **params)
 Unit normals of the exact surface of a face next to points, and the distances of the points from it.
 
 See `/guide/08_meshing`.
@@ -4492,6 +4495,8 @@ Parameters:
       Face of the meshed shape.
   X : array_like, optional
       Points, shape (n, 3). By default the nodes on the face, in the order of ``nodes_of(face)``.
+  feet : bool, optional
+      Return the nearest points of the surface as well. False by default.
   **params
       Parameter values of the surface, as in `morph`. By default those of the mesh.
 Returns:
@@ -4500,11 +4505,13 @@ Returns:
       which is also the direction in which the nodes of its elements run around. Zero where the surface has no normal, as at the tip of a cone.
   distances : numpy.ndarray
       Distance of every point from the surface, not negative, shape (n,).
+  feet : numpy.ndarray
+      Only with `feet`: the points of the surface to which the distances belong, shape (n, 3). Beyond the end of a spline surface they do not follow from the other results.
 Raises:
   KeyError
       If a parameter is unknown.
   ValueError
-      If the face does not belong to the meshed shape.
+      If the face does not belong to the meshed shape, or has no surface for these parameters.
   TypeError
       If `face` is not a face.
 Examples:
@@ -4966,7 +4973,7 @@ Raises:
   ValueError
       If an array has the wrong shape, a type of element is unknown, or a number does not exist.
   TypeError
-      If the name of a set is not a text.
+      If the name of a set is not a text, or a set is None.
 Examples:
   >>> from structcad.mesh import from_arrays
   >>> mesh = from_arrays([(0, 0, 0), (2, 0, 0), (2, 1, 0), (0, 1, 0), (3, 0, 0)], {"quad4": [(0, 1, 2, 3)], "tri3": [(1, 4, 2)]},
@@ -5018,7 +5025,7 @@ Returns:
       Only with `dX`: ``{type: derivatives}``, arrays of shape (n_elements, n_params).
 Raises:
   ValueError
-      If `dX` does not have three derivatives for every node.
+      If `dX` does not have three derivatives for every node, a type of element is unknown, or a node does not exist.
 Examples:
   >>> import numpy as np
   >>> from structcad.elements import sizes
@@ -5570,7 +5577,7 @@ Examples:
   >>> m = sc.Model()
   >>> m.box(3, 2, 1).export("box.step", colors={"zmax": "#c03020"})      # doctest: +SKIP
 
-### numbering(mesh, format='.inp')
+### numbering(mesh, format='.inp', materials=())
 Numbers and names that a mesh file gives to nodes, elements and sets.
 
 For programs that add to such a file, for example loads, sections or ties, or that read results.
@@ -5581,17 +5588,23 @@ Parameters:
       Mesh.
   format : {".inp", ".bdf", ".nas", ".vtk", ".msh"}, optional
       Kind of file, Abaqus by default.
+  materials : sequence of str, optional
+      Names of materials that you will write into the ``.inp`` file yourself, as a mesh has none. They come back in the form that Abaqus reads.
 Returns:
   dict
       - ``"nodes"``: number of every node of ``mesh.nodes``, shape (n_nodes,); -1 for a node that is not written, as no element uses it;
       - ``"elements"``: ``{type: numbers}``, the numbers of the elements in the order of ``mesh.cells``. In ``.msh`` files of solids the types of ``mesh.surface_cells`` too;
       - ``"node_sets"`` and ``"element_sets"``: ``{tag: numbers}``, ascending;
-      - ``"node_set_names"`` and ``"element_set_names"``: ``{tag: name in the file}``. In ``.inp`` files a name that needs them has quotation marks.
+      - ``"node_set_names"`` and ``"element_set_names"``: ``{tag: name in the file}``. In ``.inp`` files a name that needs them has quotation marks;
+      - ``"material_names"``: the same for `materials`, ``{}`` without them.
       Abaqus: with the sets that are always there, ``NALL`` and ``E_<TYPE>``. Nastran: the file has no sets; the element sets are those that ``pid`` of `write_bdf` takes.
       VTK: no sets, and all numbers begin at 0. Gmsh: the element sets are the physical groups, with the elements that belong to them.
 Raises:
   ValueError
-      If the format is unknown, or for a tag that the file cannot have as a name.
+      If the format is unknown, for a tag or a material that the file cannot have as a name, if `materials` are given for another format than ``.inp``, or
+      for elements that Nastran does not have.
+  TypeError
+      If `mesh` is no mesh, or `materials` is not a list of texts.
 Examples:
   The elements of the face ``web`` and the name of its set:
   >>> import structcad as sc
@@ -5605,6 +5618,10 @@ Examples:
   >>> rows = mesh.rows_of("web no 1")["quad4"]
   >>> k["elements"]["quad4"][rows].tolist()
   [1, 2, 3, 4]
+  A material for a section of this set:
+  >>> steel = numbering(mesh, materials=["Steel, S355"])["material_names"]["Steel, S355"]
+  >>> print(f"*SHELL SECTION, ELSET={k['element_set_names']['web no 1']}, MATERIAL={steel}")
+  *SHELL SECTION, ELSET="web no 1", MATERIAL="Steel, S355"
 
 ### write_inp(mesh, path, types=None, sets=True)
 Write a mesh as input of Abaqus.
@@ -5679,7 +5696,7 @@ Parameters:
       File.
 Raises:
   ValueError
-      If a tag has a quotation mark or a line break, which cannot be written.
+      If a tag has a quotation mark, a line break or more than 253 bytes, which Gmsh would cut.
 
 ## structcad.view: Views
 
@@ -5760,7 +5777,7 @@ Interactive view of a mesh, with a nodal field as colours and nodal vectors as a
 The face or edge of the shape under the pointer is named with its tags, together with the nearest node, its position and its value.
 Parameters:
   mesh : FEMesh
-      Of solids (their surface is shown), sheets or wires.
+      Of solids (their surface is shown), sheets or wires. Also one without a shape, from `structcad.mesh.from_arrays`.
   field : array (n_nodes,), optional
       Values shown as colours.
   vectors : array (n_nodes, 3), optional
