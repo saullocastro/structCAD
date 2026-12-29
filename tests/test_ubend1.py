@@ -199,6 +199,7 @@ def test_no_corners_where_the_error_of_a_moved_seam_changes_its_sign():
     d = np.linalg.norm(bore - c[:2])
     half = math.acos((d * d + inner * inner - grown * grown) / (2 * d * inner))
     assert len(seam) == 2 and sum(e.length for e in seam) == pytest.approx(inner * (2 * math.pi - 2 * half), rel=1e-11)
+    assert r.volume == pytest.approx(1428.914135014308, rel=1e-12)                                                      # integral of the lengths of vertical lines, by Gauss points between the circles
     assert r.check() == [] and r.check(1e-7) == []
     assert r.mesh(3.).measure() == pytest.approx(r.volume, rel=1e-2)
 
