@@ -1,0 +1,80 @@
+"""Faults that notebooks1 and speed12 left: fillings with eight corners, blanks of parts that are no plates."""
+import math
+import os
+import sys
+import warnings
+
+import pytest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "python"))
+import structcad as sc  # noqa: E402
+from test_curves import check  # noqa: E402
+
+
+def octagon(m, n=8, r=1.0, uneven=0.0):
+    a = [2 * math.pi * k / n + uneven * math.sin(3 * k) for k in range(n)]
+    return m.polygon([(r * math.cos(t), r * math.sin(t), 0) for t in a])
+
+
+@pytest.mark.parametrize("uneven", [0, .12])
+def test_eight_corners_with_the_curvature_of_a_plane(uneven):
+    m = sc.Model()
+    s = m.rect(4, 4, origin=(-2, -2, 0)) - octagon(m, uneven=uneven).translate(0, 0, -1).extrude(2)
+    s = s.fill_hole(lambda e: max(map(abs, e.midpoint)) < 1.5, continuity=2)
+    assert s.area == pytest.approx(16, rel=1e-12) and s.info["curvature"] < 1e-10 and len(s.faces_with("fill")) == 8
+
+
+def test_eight_corners_with_the_curvature_of_a_ball():
+    m = sc.Model(r=1.0)
+    ball = m.arc(3, -math.pi / 2, math.pi / 2, (0, 0, 0), normal=(0, -1, 0)).revolve()
+    s = (ball - octagon(m, r=m["r"]).extrude(8)).fill_hole(continuity=2)
+    assert s.info["angle"] < 1e-9 and s.info["curvature"] < 1e-8 and s.info["inner_curvature"] < 1e-4
+    assert s.volume == pytest.approx(36 * math.pi, rel=1e-4)
+    check(s, 1e-7, 4e-3)
+
+
+def test_nine_corners_are_refused_with_the_number_that_works():
+    m = sc.Model()
+    s = m.rect(4, 4, origin=(-2, -2, 0)) - octagon(m, 9).translate(0, 0, -1).extrude(2)
+    with pytest.raises(ValueError, match="9 corners; at most 8"):
+        s.fill_hole(lambda e: max(map(abs, e.midpoint)) < 1.5, continuity=2)
+
+
+@pytest.mark.parametrize("R, r, h", [(10, 9, 30), (10, 9, 1.5), (10, 8.5, 2), (1, None, 30)])
+def test_a_tube_or_a_rod_is_no_plate(R, r, h):
+    m = sc.Model()
+    s = m.cylinder(R, h) - m.cylinder(r, h) if r else m.cylinder(R, h)
+    with pytest.raises(ValueError, match="no skin of a sheet"):
+        s.unfold()
+    with pytest.warns(UserWarning, match="as the face says"):
+        assert s.unfold(face="end").area == pytest.approx(s.volume / h, rel=1e-12)
+
+
+@pytest.mark.parametrize("make, t", [(lambda m: m.cylinder(10, 2) - m.cylinder(5, 2), 2), (lambda m: m.cylinder(10, 1) - m.cylinder(9, 1), 1), (lambda m: m.cylinder(10, 15), 15),
+                                     (lambda m: m.box(5, 5, 5), 5), (lambda m: m.box(10, 10, 30), 10), (lambda m: m.box(50, 40, 30), 30),
+                                     (lambda m: m.box(60, 40, 8) - m.cylinder(3, 8, origin=(10, 10, 0)) - m.cylinder(12, 8, origin=(30, 22, 0)), 8)])
+def test_plates_and_washers_are_read_without_a_word(make, t):
+    s = make(sc.Model())
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert s.unfold().area * t == pytest.approx(s.volume, rel=1e-12)
+
+
+@pytest.mark.parametrize("width", [2.5, 3, 5, 40])
+def test_a_short_piece_of_an_angle_is_unfolded_and_not_its_cut_face(width):
+    """Up to a width of about 5 the cut face, an L, is larger than a leg."""
+    m = sc.Model()
+    s = m.box(20, width, 2).flange(lambda e: e.midpoint[0] > 19.9 and e.midpoint[2] > 1.9, 20, 3)
+    b = s.unfold()
+    assert b.area * 2 == pytest.approx(s.volume, rel=1e-12) and len(b.info["bends"]) == 1
+
+
+def test_a_grating_needs_its_face():
+    m = sc.Model()
+    s = m.box(18, 18, 5)
+    for i in range(4):
+        s = s - m.box(6, 6, 5, origin=(2 + 8 * (i % 2), 2 + 8 * (i // 2), 0))
+    with pytest.raises(ValueError, match="name its face"):
+        s.unfold()
+    with pytest.warns(UserWarning, match="as the face says"):
+        assert s.unfold(face="zmax").area == pytest.approx(18 * 18 - 4 * 36)

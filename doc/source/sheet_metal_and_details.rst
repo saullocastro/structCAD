@@ -41,7 +41,8 @@ the factor :math:`k`, says which fibre keeps its length. The blank is divided al
 >>> round(q["allowance"].value - math.pi / 2 * (2 + 0.42 * 1.5), 9)
 0.0
 
-It works on any part of plane faces and cylinders, also on one from a file. Refused are rings, sharp folds, varying thickness and blanks that would overlap, with the place.
+It works on any part of plane faces and cylinders, also on one from a file. Refused are tubes and closed rings of bends, sharp folds, varying thickness and blanks that would overlap, with the place.
+A washer is a plate. The end of a tube has the same shape, so the smaller of the two thicknesses decides which of them a part is; `face` names the plane face where this is not what you want.
 
 :meth:`~structcad.Shape.joggle` moves a part to the side behind a short step. The section stays the same, so the volume does too. For a constant thickness across the slope make
 the step in the sheet and thicken it:

@@ -323,6 +323,17 @@ def joggle(m, s, depth, length, origin, axis, radius):
     return _even(m, out, s)
 
 
+def _thinner(s, faces, F):
+    """Thickness of a solid behind the plane face F, and the faces with thinner walls, if they are larger than the plate that F would be a skin of.
+
+    A sheet of the thickness h and the width w > h that is taken for a plate of the thickness w has the skins 2 L w there, and the plate the area L h."""
+    h = s.thickness([tuple(F.point)] + [tuple(f.point) for f in faces]).value
+    thin = [(f, x) for f, x in zip(faces, h[1:]) if x < h[0] * (1 - 1e-6)]
+    if sum(f.area for f, _ in thin) <= s.volume / h[0]:
+        return h[0], []
+    return h[0], sorted(thin, key=lambda q: -q[0].area)
+
+
 def unfold(m, s, neutral, thickness, face):
     """The flat blank; see :meth:`structcad.Shape.unfold`."""
     faces = s.faces
@@ -330,14 +341,24 @@ def unfold(m, s, neutral, thickness, face):
         flat = [f for f in faces if f.type == "plane"]
         if not flat:
             raise ValueError("unfold(): there is no plane face to begin with")
-        big = max(f.area for f in flat)
+        misread = None
+        while True:
+            big = max(flat, key=lambda f: f.area)
+            t, thin = _thinner(s, faces, big) if s.solids and thickness is None else (0, [])
+            if not thin:
+                break
+            flat = [f for f, _ in thin if f.type == "plane"]                  # a short piece of a bent strip: its cut faces are larger than its skin
+            misread = misread or (f"unfold(): the largest plane face, at {near(big.point)}, is no skin of a sheet: the part is {t:.6g} thick there, but most of its walls are thinner, "
+                                  f"{thin[0][1]:.6g} at {near(thin[0][0].point)}")
+            if not flat:
+                raise ValueError(f"{misread}, and none of these is plane, so there is no face to begin with: a tube or a rod has no blank here. If the part is a plate, name its face with face=")
         why = None
-        for F in [f for f in flat if f.area > big * (1 - 1e-9)][:2]:     # both sides of a plate; in the outer one the strips of a mitred corner can overlap
+        for F in [f for f in flat if f.area > big.area * (1 - 1e-9)][:2]:     # both sides of a plate; in the outer one the strips of a mitred corner can overlap
             try:
                 return unfold(m, s, neutral, thickness, [F])
             except ValueError as x:
                 why = why or x
-        raise why
+        raise ValueError(f"{misread}, and they cannot be unfolded ({why}). If the part is a plate, name its face with face=") if misread else why
     else:
         sel = m._faces(s, face)
         F = next(f for f in faces if f.index == sel[0])
@@ -353,6 +374,9 @@ def unfold(m, s, neutral, thickness, face):
         if not back:
             raise ValueError(f"unfold(): the plate has no parallel face behind {near(F.point)}, so its thickness is not constant")
         t = _dot(_vsub(F.edges[0].vertices[0].expr, back[0].edges[0].vertices[0].expr), n)
+        thin = _thinner(s, faces, F)[1]
+        if thin:
+            _warn(f"unfold(): the part is taken as a plate of the thickness {_val(t):.6g}, as the face says, but most of its walls are thinner, {thin[0][1]:.6g} at {near(thin[0][0].point)}")
     elif thickness is None:
         if abs(_val(neutral) - .5) > 0 or isinstance(neutral, Expr):
             raise ValueError("unfold(): a sheet has no thickness, which the place of the neutral line needs: give thickness")
