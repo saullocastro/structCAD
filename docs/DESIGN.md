@@ -104,6 +104,9 @@ volume of each is known.
   which can be divided so that the triangle lies at any side.
   `clean_quads` accepts a change only if the shapes around get better after the nodes have settled; at sharp corners two changes are tried together. `even` solves for the parities of the numbers on the edges, modulo 2.
   Concave elements that stay (`mend_quads`) are divided into two triangles.
+  Between the end of a line in a face and a border near it one element fits. Two triangles that walked through this neck could leave elements whose nodes all lie on the line, which `clean_quads` takes for better
+  than elements that are turned over, and `drop_flat` finds only flat neighbours. If an element is `lost` in this way, the triangles walk again: not through necks, or in the reverse order; the best result is used. 23 of 4500
+  random sheets with ribs had such elements, now none; two triangles stay in some of them.
 * **Time of quadrilaterals** (`verification/mesh_quality/quads_speed.py`). The points are packed with a grid that finds the neighbours, whose cells have the size of the smallest element. The three auxiliary nodes of the
   triangulation, with the size 1, were counted: in millimetres with elements of 15, a new point looked into 23^3 cells instead of 27, 0.7 ms for each element, and the same part in metres was fast. Now they are left out, and in a plane the cells are squares. The meshes are
   the same, bit for bit. Nothing else grew faster than the number of elements, except the places along the sides of mapped faces, which were added up again for every node.
