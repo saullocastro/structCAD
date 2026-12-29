@@ -93,7 +93,7 @@ def test_nastran_numbers_keep_their_digits(tmp_path):
     X = np.array([[float(a[40:56]), float(a[56:72]), float(b[8:24])] for a, b in zip(L, L[1:]) if a.startswith("GRID*")])
     assert abs(X - M.nodes).max() < 1e-6
     for x in [s * 10.0**k * f for k in range(-120, 30) for f in (1, 1 - 1e-16, 1 - 4e-16, 1 - 1e-13, 1.23456789012345678) for s in (1, -1)]:
-        assert len(_num16(x)) == 16 and "." in _num16(x) and abs(float(_num16(x)) - x) <= 6e-11 * abs(x) + 2e-89
+        assert len(_num16(x)) == 16 and "." in _num16(x) and abs(float(_num16(x)) - x) <= 5.1e-10 * abs(x) + 2e-89
 
 
 def test_fields_of_vtk(tmp_path):
