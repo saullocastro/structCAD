@@ -183,3 +183,20 @@ def test_numbers_and_holes_of_a_drawing():
     collar = m.cylinder(3, 10, origin=(10, 10, 0)).sheet("side")
     for s in (collar, collar.rotate(1, axis=(0, 0, 1)), (m.rect(20, 20) - m.disk(3, (10, 10, 0))) | collar):
         assert [q.text for q in sc.Drawing(s).view("top").holes()] == ["\xd86"]
+
+
+def test_tag_of_triangles_that_no_face_keeps():
+    """A load patch on a quarter of a plane face vanished with its tag."""
+    m = sc.Model()
+    M = m.box(4, 2, 1).tessellate(.1)
+    X, F = np.array(M.nodes), np.array(M.triangles)
+    up = [i for i, t in enumerate(F) if np.ptp(X[t][:, 2]) < 1e-9 and X[t][0, 2] > .5]
+    mid = X[F[up[0]]].mean(0)
+    X = np.vstack([X, mid])
+    n, (a, b, c) = len(X) - 1, F[up[0]]
+    F = np.vstack([np.delete(F, up[0], 0), [(a, b, n), (b, c, n), (c, a, n)]])
+    tags = ["rest"] * (len(F) - 1) + ["load"]
+    with pytest.warns(UserWarning, match="no face has the tag 'load'"):
+        m.from_triangles(X, F, tags=tags)
+    s = m.from_triangles(X, F, tags=tags, recognize=False)
+    assert sum(f.area for f in s.faces_with("load")) == pytest.approx(4 / 3)
