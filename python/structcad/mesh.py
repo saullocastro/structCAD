@@ -529,7 +529,7 @@ def _way_out(shape, said):
 
 
 def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min_size=None, sizes=None, counts=None,
-               mapped=(), center=False, inner=1.25, thin="refine", verbose=0, periodic=(), straight=True, field=None, through=None, rows=None, layers=None):
+               mapped=(), center=False, inner=1.25, thin="refine", verbose=0, periodic=(), straight=True, field=None, through=None, rows=None, layers=None, rounding="up"):
     r"""Mesh a shape with finite elements.
 
     Parameters
@@ -601,6 +601,11 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
         Layers of hexahedra or wedges between the two ends of swept solids. ``n`` gives equal layers, ``(n, ratio)`` layers whose heights grow by a constant factor, up to ``ratio`` times from the first
         to the last, and a list the heights, for instance of plies: they add up to the thickness, or to 1 if they are fractions of it. The first layer is at the lower end in z; in y, or then in x, if the solid
         lies level. For several solids ``{number: ...}`` with the place in ``shape.solids``; solids beside each other share the layers.
+    rounding : {"up", "nearest"}, optional
+        How the number of elements on an edge follows from its length over the size. ``"up"``, the default, takes the next larger number, except for 15 % that a side may be too long: an edge of 20 gets two elements
+        at the size 15, and thin-walled models get about 10 % more than :math:`A/h^2` quadrilaterals. ``"nearest"`` gives this edge one element; sides are then up to 1.5 times as long as ``size``. Where the size on an edge
+        follows from ``angle`` or from a thin wall the number is not reduced. Neighbours have common nodes in both cases, so opposite sides of a regular grid take the larger number. The inside of
+        free meshes of triangles and tetrahedra follows ``size`` itself: their number changes little, and small solids can get more.
 
     Returns
     -------
@@ -784,6 +789,9 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
     o = _core.MeshOpts()
     o.size, o.order, o.growth, o.inner, o.min_size, o.verbose = float(size), order, growth, inner, -1.0 if min_size is None else min_size, verbose
     o.angle = 0.0 if angle is None else float(angle)
+    if rounding not in ("up", "nearest"):
+        raise ValueError(f'rounding must be "up" or "nearest", not {rounding!r}')
+    o.nearest = rounding == "nearest"
     if thin not in ("refine", "sweep", None):
         raise ValueError(f'thin must be "refine", "sweep" or None, not {thin!r}')
     o.thin = {None: 0, "refine": 1, "sweep": 2}[thin]

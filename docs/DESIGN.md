@@ -98,6 +98,8 @@ volume of each is known.
 ### Sizes from the curvature, quadrilaterals and equal sides (`src/mesh.cpp`)
 * `least(f)` limits the size that follows from the curvature, not the one that the user gives. The limit depends on the area of the face, because a tenth of the size alone
   made slim cones inaccurate. `explain` compares the number of elements with the one that the size alone needs, and counts the neighbours of fine faces with them.
+* **Rounding** (`pieces`). With `rounding="nearest"` the sizes along an edge grow by span / n, span being the integral of 1/h. `firm` is the largest ratio of the size h to the one that curvature or a wall needs,
+  so n is at least span `firm` (less the usual 0.15): where the curvature decides, `firm` is 1 and the number is that of "up". Numbers that must be equal are made equal afterwards, by the larger one, as before.
 * **Quadrilaterals** (`src/quads.inl`). Before, triangles of twice the size were joined in pairs and all elements halved: every edge had an even number of elements, nothing was aligned, mean scaled Jacobian 0.913 on
   34 faces. Now points are packed along a cross field. The triangulation below them only gives sizes, so in planes it is made with sides 1.7 times as long. The field is a vector of the angle 4t at each node; it
   is spread from the borders and relaxed 60 times, which keeps it parallel to the nearest border. Two triangles that are left walk to each other (`walk_triangles`): a triangle and a quadrilateral are a pentagon,

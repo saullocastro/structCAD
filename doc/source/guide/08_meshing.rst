@@ -80,6 +80,17 @@ with :math:`\gamma` the argument ``growth``, 1.35 if not given.
     The same plate with a uniform size, with a smaller ``angle``, and with
     quadrilaterals and a smaller size on the hole.
 
+The number of elements on an edge is rounded up, so elements are rather smaller than ``size`` than larger. In a model with many narrow parts this adds up. ``rounding="nearest"`` takes the nearest number; sides can
+then be up to 1.5 times as long as ``size``:
+
+.. code-block:: python
+
+    >>> foot = sc.Model().rect(300., 20.)
+    >>> [len(foot.mesh(15., element="quad", rounding=r).cells["quad4"]) for r in ("up", "nearest")]
+    [40, 20]
+
+Where the size on an edge follows from the curvature or from a thin wall, the number stays. Free meshes of triangles and tetrahedra change little, as ``size`` itself rules inside of them.
+
 A rounding much smaller than the mesh would need very many elements to satisfy ``angle``. A lower limit
 therefore holds for the size that follows from the curvature. By default it is a tenth of the size that applies
 to the face, or :math:`\sqrt{A}/20` for a small face of the area :math:`A`, but not less than ``size/40``. Smaller
