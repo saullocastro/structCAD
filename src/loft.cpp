@@ -93,7 +93,7 @@ static bool align_joints(Model &m, std::vector<Ring *> &R) {
   for (size_t i = 0; i < R.size(); i++) { const Ring &r = *R[i]; if (!r.closed || r.n() != 2) return false; const NC c[2] = {r.c[0], r.c[1]}; if (!share(c, at[i])) return false; round[i] = !c[0].w.empty() || !c[1].w.empty() || c[0].p != c[1].p; }
   for (size_t i = 0; i < R.size(); i++) if (round[i]) { if (have && (std::fabs(at[i].c - to.c) > 1e-9 || !vanishes(m, {at[i] - to}, 1))) return false; to = at[i]; have = true; }      // conics stay as they are
   if (!have) to = at[0]; std::vector<Expr> off; for (auto &a : at) off.push_back(a - to); if (vanishes(m, off, 1)) return true;
-  for (size_t i = 0; i < R.size(); i++) if (!round[i] && !vanishes(m, {off[i]}, 1)) { Ring &r = *R[i]; NC c[2] = {r.c[0], r.c[1]}; divide_at(c, at[i], to); const int v[2] = {r.v[0], m.add_vertex(c[0].cp.back())};
+  for (size_t i = 0; i < R.size(); i++) if (!round[i] && !vanishes(m, {off[i]}, 1)) { Ring &r = *R[i]; NC c[2] = {r.c[0], r.c[1]}; divide_at(c, at[i], to); const int v[2] = {r.v[0], m.add_vertex(c[0].cp.back())}; if (std::fabs(off[i].c) > 1e-9) r.joint = r.v[1], r.moved = off[i].c < 0 ? 0 : 1, r.at = off[i].c < 0 ? at[i] / to : (at[i] - to) / (Expr(1.0) - to);
       for (int k = 0; k < 2; k++) { const auto tags = m.E[r.e[k].e].tags; const int e = m.add_edge(nc_curve(m, c[k]), v[k], v[1 - k], 0, 1); m.E[e].tags = tags; r.e[k] = {e, false}; r.c[k] = c[k]; r.v[k] = v[k]; } if (r.v.size() > 2) r.v[2] = v[0]; }
   return true; }      // false: the joints are not smooth
 void match(Model &m, std::vector<Section> &S, bool cyclic) {
@@ -128,9 +128,17 @@ struct Lofter {
 
   // ---- slopes at an end: per ring a field along every piece (times its weight), and the slope at every vertex
   struct Slope { std::vector<NC> f; std::vector<E3> v; };
+  // A closed spline that was divided anew has a piece that runs over the seam of the body it bounds, from one of its faces to the next. For a slope along these faces all sections are divided at the seam too.
+  void divide_at_seams() {
+    for (int end : {0, 1}) { const Ring &R = S[end ? ns - 1 : 0].r[0]; if (o.end[end].kind != EndSlope::Faces || R.moved < 0) continue; const int j = R.moved, own = end ? ns - 1 : 0, joint = R.joint; const Expr t = R.at;
+      for (int i = 0; i < ns; i++) { Ring &r = S[i].r[0]; const HE h = r.e[j]; const NC c = r.c[j], a = nc_cut(c, Expr(0.0), t), b = nc_cut(c, t, Expr(1.0)); const int v0 = r.v0(j), v1 = r.v1(j), v = h.e < 0 ? v0 : i == own ? joint : m.add_vertex(a.cp.back()); std::vector<HE> two{h, h};
+        if (h.e >= 0) { const auto tags = m.E[h.e].tags; two = {{m.add_edge(nc_curve(m, a), v0, v, 0, 1), false}, {m.add_edge(nc_curve(m, b), v, v1, 0, 1), false}}; for (auto &q : two) m.E[q.e].tags = tags; }
+        r.e[j] = two[0]; r.e.insert(r.e.begin() + j + 1, two[1]); r.c[j] = a; r.c.insert(r.c.begin() + j + 1, b); r.v.insert(r.v.begin() + j + 1, v);
+        if (r.moved == j && r.at.c > t.c) { r.moved = j + 1; r.at = (r.at - t) / (Expr(1.0) - t); } else if (r.moved == j) r.at = r.at / t; else if (r.moved > j) r.moved++; if (r.moved >= 0 && (r.at.c < 1e-9 || r.at.c > 1 - 1e-9)) r.moved = -1; } } }
   int neighbour(const Body &b, int e, const std::set<int> &caps) {
     std::vector<int> f, es, vs; collect(m, b, f, es, vs); for (int i : f) if (!caps.count(i)) for (auto &l : m.F[i].loops) for (auto &h : l) if (h.e == e) return i;
-    for (int i : f) if (!caps.count(i) && lies(e, i)) return i; const V3 x = m.epoint(e, 0.5); char t[200]; std::snprintf(t, sizeof t, "no face of the neighbour contains the loft edge at (%.6g, %.6g, %.6g)", x.x, x.y, x.z); throw std::invalid_argument(t); }
+    for (int i : f) if (!caps.count(i) && lies(e, i)) return i; const V3 x = m.epoint(e, 0.5); char t[300]; bool all = true; for (double z : {0.03, 0.27, 0.5, 0.81, 0.97}) { const V3 y = m.epoint(e, z); bool on = false; for (int i : f) { V2 uv; bool in; on = on || (!caps.count(i) && std::fabs(sdist(m.ev().surf(m.F[i].surf), y, &uv, &in)) <= 1e-7 * size && m.locate(i, y, uv, 1e-7 * size) >= 0); } all = all && on; }
+    std::snprintf(t, sizeof t, all ? "the section edge at (%.6g, %.6g, %.6g) runs over several faces of the neighbour: divide the section where these faces meet" : "no face of the neighbour contains the loft edge at (%.6g, %.6g, %.6g)", x.x, x.y, x.z); throw std::invalid_argument(t); }
   bool lies(int e, int f) { const auto &s = m.ev().surf(m.F[f].surf); for (double t : {0.0, 0.27, 0.5, 0.81, 1.0}) { const V3 x = m.epoint(e, t); V2 uv; bool in; if (std::fabs(sdist(s, x, &uv, &in)) > 1e-7 * size || m.locate(f, x, uv, 1e-7 * size) < 0) return false; } return true; }
   static Curve<Expr> curve(const NC &c) { Curve<Expr> k; k.type = CT::Nurbs; k.p = c.p; k.k = std::make_shared<std::vector<double>>(c.k); k.cp = c.cp; k.w = c.w; return k; }
   static NC times(const NC &c, const E3 &d) { NC r = c; r.w.clear(); for (size_t i = 0; i < c.cp.size(); i++) r.cp[i] = c.w.empty() ? d : d * c.w[i]; return r; }      // d times the weight function
@@ -157,7 +165,7 @@ struct Lofter {
 
   Body run(const std::vector<Body> &sec) {
     ns = (int)sec.size(); if (ns < 2) throw std::invalid_argument("loft needs at least two sections"); const bool cyc = o.closed, sl = o.end[0].kind || o.end[1].kind; if (cyc && ns < (o.ruled ? 3 : 2)) throw std::invalid_argument("a closed ruled loft needs at least three sections"); if (sl && (o.ruled || cyc)) throw std::invalid_argument("slopes can only be given at the ends of a smooth, open loft");
-    BBox bb; for (auto &b : sec) { S.push_back(read_section(m, b)); bb.add(m.bbox(b)); } size = bb.diag(); match(m, S, cyc); const int nr = (int)S[0].r.size(); if (sl && nr > 1) throw std::invalid_argument("slopes cannot be given for sections with holes"); const Ring &R0 = S[0].r[0]; const bool closed = R0.closed;
+    BBox bb; for (auto &b : sec) { S.push_back(read_section(m, b)); bb.add(m.bbox(b)); } size = bb.diag(); match(m, S, cyc); divide_at_seams(); const int nr = (int)S[0].r.size(); if (sl && nr > 1) throw std::invalid_argument("slopes cannot be given for sections with holes"); const Ring &R0 = S[0].r[0]; const bool closed = R0.closed;
     vp = {Expr(0.0)}; for (int i = 1; i < ns + (cyc ? 1 : 0); i++) { Expr d(0.0); const Ring &A = S[i - 1].r[0], &B = S[i % ns].r[0]; double far = 0; for (int j = 0; j < R0.n(); j++) { const E3 q = m.vexpr(B.v0(j)) - m.vexpr(A.v0(j)); if (norm(val(q)) > 0) { far += norm(val(q)); if (!o.ruled && (ns > 2 || sl || cyc)) d = d + norm(q); } } if (far == 0) throw std::invalid_argument("two loft sections coincide"); if (o.ruled || (ns == 2 && !sl && !cyc)) d = Expr(1.0); vp.push_back(vp.back() + d); }
     const int nv = (int)vp.size(); L = vp.back() / Expr((double)R0.n()); for (int i = 1; i + 1 < nv; i++) vp[i] = vp[i] / vp.back(); vp.back() = Expr(1.0); if (sl && L.c == 0) throw std::invalid_argument("two loft sections coincide");
     std::unique_ptr<Across> ac; if (sl || (cyc && !o.ruled)) ac.reset(new Across(vp, cyc, o.end[0].kind, o.end[1].kind)); Slope sp[2]; for (int e : {0, 1}) if (o.end[e].kind) sp[e] = slope(e);
