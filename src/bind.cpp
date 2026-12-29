@@ -10,6 +10,7 @@
 #include "fill.hpp"
 #include "distance.hpp"
 #include "docs.hpp"
+#include "stations.hpp"
 #include "hlr.hpp"
 #include "pyconv.hpp"
 #ifndef SC_NOMESH
@@ -44,11 +45,14 @@ struct Surroundings { std::unique_ptr<Apart> part; Body whole; BBox near; double
 // Expressions of a model repeated in another with the same parameters. Each is copied once, however many numbers of the shape use it.
 struct Replay {
   Model &M; const Model &src; std::unordered_map<int, Expr> done; std::unordered_map<int, py::object> given; py::object owner;      // given: the same Python object for the same expression
-  Replay(const py::object &to, const Model &from) : M(to.cast<Model &>()), src(from), owner(to) {}
+  const Anchors *anchors; py::object again;                  // places on wires are found anew on the rebuilt wire by again(key), which gives their expressions
+  Replay(const py::object &to, const Model &from, const Anchors *a, py::object f) : M(to.cast<Model &>()), src(from), owner(to), anchors(a), again(std::move(f)) {}
   py::object get(const py::object &o) {
     const Expr &e = o.cast<const Expr &>(); if (e.isconst()) return o; if (e.g != &src.g) throw std::invalid_argument("rebuild: an expression belongs to another model"); auto g = given.find(e.i); if (g != given.end()) return g->second;
     std::vector<int> todo{e.i};
-    while (!todo.empty()) { const int i = todo.back(); if (done.count(i)) { todo.pop_back(); continue; } const Graph::Node &q = src.g.n[i];
+    while (!todo.empty()) { const int i = todo.back(); if (done.count(i)) { todo.pop_back(); continue; }
+      if (const auto a = anchors->of.find(i); a != anchors->of.end()) { const std::vector<int> nodes = anchors->nodes[a->second]; const std::vector<Expr> x = exs(py::sequence(again(a->second))); for (size_t k = 0; k < nodes.size(); k++) if (nodes[k] >= 0) done[nodes[k]] = x.at(k); continue; }
+      const Graph::Node &q = src.g.n[i];
       if (q.op == Op::VCoord || q.op == Op::ECoord) throw std::invalid_argument("rebuild: this shape uses coordinates measured on another shape (.expr), which cannot be replayed yet");
       if (q.op == Op::Param) done[i] = Expr(&M.g, M.g.params.at(std::lower_bound(src.g.params.begin(), src.g.params.end(), i) - src.g.params.begin()));
       else if (q.op == Op::Const) done[i] = Expr(q.c);
@@ -188,10 +192,10 @@ PYBIND11_MODULE(_core, m) {
     .def("tag_edge", [](Model &M, int f, std::string t) { add_tag(M.E.at(f).tags, t); })
     .def("opened", [](Model &M, const Body &b) { return opened(M, b); }).def("thin_contacts", [](Model &M, const Body &b) { return thin_contacts(M, b); }).def("edge_angles", [](Model &M, const Body &b, std::vector<int> only) { return edge_angles(M, b, std::move(only)); }, py::arg("body"), py::arg("only") = std::vector<int>()).def("edge_sides", [](Model &M, const Body &b) { return edge_sides(M, b); }).def("edge_tags", [](Model &M, int e) { return M.E.at(e).tags; })
     .def("facets", [](Model &M, int f) { auto &q = M.facets(f); std::vector<int> t; for (auto &z : q.t) t.insert(t.end(), z.begin(), z.end()); return py::make_tuple(arr(q.x), arr2(t, 3), q.dev); });
-  py::class_<Replay>(m, "Replay").def(py::init<const py::object &, const Model &>(), py::keep_alive<1, 3>()).def("get", &Replay::get);
+  py::class_<Replay>(m, "Replay").def(py::init<const py::object &, const Model &, const Anchors *, py::object>(), py::keep_alive<1, 3>(), py::keep_alive<1, 4>()).def("get", &Replay::get);
   m.def("look", [](std::vector<py::object> through) { std::swap(lenses, through); return through; }, "Show the values of expressions through these replays; returns those before.");
   bind_distance(m); bind_heal(m); bind_recognise(m); bind_hlr(m);
-  bind_curves(m); bind_shade(m); bind_structural(m); bind_deform(m); bind_spline_face(m); bind_arguments(m);
+  bind_curves(m); bind_stations(m); bind_shade(m); bind_structural(m); bind_deform(m); bind_spline_face(m); bind_arguments(m);
 #ifndef SC_NOMESH
   bind_mesh(m); bind_io(m); bind_brep(m); bind_step(m); bind_iges(m); bind_step_write(m); bind_iges_write(m); bind_tess(m);
 #endif

@@ -256,6 +256,35 @@ def defeature(model, s, faces, size):
     return b, dict(removed=removed, kept=kept)
 
 
+def _connected(m, faces):
+    """Parts of the faces that are connected by edges of two of them: (faces, whether each has to be turned to agree with the first one, whether the part has two sides)."""
+    n = {}
+    for f in faces:
+        for l in m.face_info(f)["loops"]:
+            for e, rev in l:
+                n.setdefault(e, []).append((f, rev))
+    near = {f: [] for f in faces}
+    for q in n.values():
+        if len(q) == 2 and q[0][0] != q[1][0]:
+            (f, a), (g, c) = q
+            near[f].append((g, a == c))
+            near[g].append((f, a == c))
+    turn, parts = {}, []
+    for f0 in faces:
+        if f0 in turn:
+            continue
+        turn[f0], part, two = False, [f0], True
+        for f in part:
+            for g, other in near[f]:
+                if g not in turn:
+                    turn[g] = turn[f] ^ other
+                    part.append(g)
+                elif turn[g] != turn[f] ^ other:
+                    two = False
+        parts.append((part, turn, two))
+    return parts
+
+
 def same_side(m, b):
     """Turn faces of open sheets so that neighbours have their normals on the same side; in each part the smaller area is turned, of equal ones that without the first face.
 
@@ -272,31 +301,10 @@ def same_side(m, b):
     changes : list of str
         What was turned, and which parts have no two sides.
     """
-    faces, n, notes = list(b.free_faces), {}, []
-    for f in faces:
-        for l in m.face_info(f)["loops"]:
-            for e, rev in l:
-                n.setdefault(e, []).append((f, rev))
-    near = {f: [] for f in faces}
-    for q in n.values():
-        if len(q) == 2 and q[0][0] != q[1][0]:
-            (f, a), (g, c) = q
-            near[f].append((g, a == c))
-            near[g].append((f, a == c))
-    turn, turned = {}, {}
-    for f0 in faces:
-        if f0 in turn:
-            continue
-        turn[f0], part, bad = False, [f0], False
-        for f in part:
-            for g, other in near[f]:
-                if g not in turn:
-                    turn[g] = turn[f] ^ other
-                    part.append(g)
-                elif turn[g] != turn[f] ^ other:
-                    bad = True
-        if bad:
-            notes.append(f"the part with face {f0} has only one side, like a Moebius strip: its faces were not turned")
+    faces, notes, turned = list(b.free_faces), [], {}
+    for part, turn, two in _connected(m, faces):
+        if not two:
+            notes.append(f"the part with face {part[0]} has only one side, like a Moebius strip: its faces were not turned")
             continue
         A = {f: m.props(_core.Body.of([f], [], []), 2)[0][0] for f in part}
         flip = [f for f in part if turn[f]]
@@ -308,6 +316,99 @@ def same_side(m, b):
         notes.append(f"{len(turned)} faces were turned to the side of their neighbours")
     solids = [[list(sh) for sh in b.shells(i)] for i in range(b.n_solids)]
     return _core.body(solids, [turned.get(f, f) for f in faces], list(b.free_edges), list(b.free_verts)), notes
+
+
+def _sides(model, faces, how, to):
+    """For every face the least and the largest cosine between its normal and the wanted direction, the share of its area with a negative one, their integral, and the area."""
+    from .api import Shape
+    val = lambda x: np.array([float(q) for q in x])
+    p, a = (val(to), None) if how == "direction" or len(to) == 3 else (val(to[0]), val(to[1]) / np.linalg.norm(val(to[1])))
+    T = Shape(model, _core.Body.of(faces, [], [])).tessellate(angle=0.1)._t
+    X, t = np.asarray(T.nodes)[np.asarray(T.points)], np.asarray(T.triangles)
+    if how == "direction":
+        V = np.tile(p / np.linalg.norm(p), (len(X), 1))
+    else:
+        V = X - p if a is None else (X - p) - np.outer((X - p) @ a, a)
+        r = np.linalg.norm(V, axis=1)
+        size = np.abs(X - p).max()
+        V = np.where(r[:, None] > 1e-9 * size, V / np.maximum(r, 1e-300)[:, None], 0.0) * (1 if how == "away" else -1)
+    c = (np.asarray(T.normals) * V).sum(1)
+    out = {}
+    for f, i, j, k, l in zip(T.faces.tolist(), T.triangle_start[:-1], T.triangle_start[1:], T.point_start[:-1], T.point_start[1:]):
+        q, x = t[i:j], X[k:l]
+        n = np.cross(x[q[:, 1]] - x[q[:, 0]], x[q[:, 2]] - x[q[:, 0]]) / 2
+        A, d = np.linalg.norm(n, axis=1), c[k:l][q].mean(1)
+        out[f] = c[k:l].min(), c[k:l].max(), A[d < 0].sum() / A.sum(), (n * V[k:l][q].mean(1)).sum(), A.sum()
+    return out
+
+
+def orient(model, s, how, to, chosen, whole):
+    """Turn faces of open sheets to a chosen side, see :meth:`structcad.api.Shape.orient`.
+
+    Parameters
+    ----------
+    model : Model
+        Model of the shape.
+    s : Shape
+        Shape with open sheets.
+    how : {"direction", "away", "towards"}
+        Meaning of `to`.
+    to : tuple
+        Direction, point, or axis as a pair (point, direction).
+    chosen : list of int or None
+        Numbers of the faces to look at; None: all faces of the sheets.
+    whole : bool
+        Decide connected sheets as a whole.
+
+    Returns
+    -------
+    body : _core.Body
+    info : dict
+        ``"turned"``, the new faces, and ``"changes"``, in words.
+
+    Raises
+    ------
+    ValueError
+        If a face or a sheet has no clear side.
+    """
+    from .api import Face, _place
+    m, b, free = model._m, s._b, list(s._b.free_faces)
+    if not free:
+        raise ValueError("orient: the shape has no open sheet" + (": the normals of a solid always point outwards" if b.n_solids else ""))
+    faces = free if chosen is None else chosen
+    if other := set(faces) - set(free):
+        raise ValueError(f"orient: {Face(model, min(other))!r} belongs to a solid, whose normals always point outwards")
+    side = _sides(model, faces, how, to)
+    if how == "direction":
+        wish = f"the direction {_place([float(q) for q in to])}"
+    else:
+        wish = (f"the direction {how} from " if how == "away" else "the direction towards ") + (f"the point {_place([float(q) for q in to])}" if len(to) == 3 else f"the axis through {_place([float(q) for q in to[0]])}")
+    flip, vague = [], []
+    if whole:
+        for part, turn, two in _connected(m, faces):
+            name = f"the sheet of {len(part)} face{'s' * (len(part) > 1)} with {Face(model, part[0])!r}"
+            if not two:
+                raise ValueError(f"orient: {name} has only one side, like a Moebius strip")
+            total, area = sum(side[f][3] * (-1 if turn[f] else 1) for f in part), sum(side[f][4] for f in part)
+            if abs(total) < 1e-3 * area:
+                vague.append(f"{name} looks as much to one side as to the other")
+            flip += [f for f in part if turn[f] == (total > 0)]
+    else:
+        for f in faces:
+            lo, hi, share = side[f][:3]
+            if max(-lo, hi) <= 1e-6:
+                vague.append(f"the normal of {Face(model, f)!r} is at right angles to it")
+            elif lo < -1e-6 and hi > 1e-6:
+                vague.append(f"{Face(model, f)!r} looks to both sides, {100 * share:.3g} % of its area against it")
+            elif hi <= 1e-6:
+                flip.append(f)
+    if vague:
+        raise ValueError(f"orient: no clear side for {wish}: " + "; ".join(vague[:3]) + (f"; and {len(vague) - 3} more" if len(vague) > 3 else "")
+                         + (". Choose another direction or point for them" if whole else ". Leave them out with faces=, choose another direction or point for them, or let whole=True decide connected sheets by their area"))
+    new = {f: _core.turned_face(m, f) for f in flip}
+    solids = [[list(sh) for sh in b.shells(i)] for i in range(b.n_solids)]
+    return (_core.body(solids, [new.get(f, f) for f in free], list(b.free_edges), list(b.free_verts)),
+            dict(turned=[Face(model, f) for f in new.values()], changes=[f"{len(new)} of {len(faces)} faces were turned"]))
 
 
 def _loops(m, faces):

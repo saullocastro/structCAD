@@ -14,7 +14,7 @@ std::vector<double> cheb_row(int n, double x, int order) {
   const auto &W = cheb_coef(n); std::vector<double> r(n + 1, 0.0); for (int j = 0; j <= n; j++) for (int k = 0; k <= n; k++) r[j] += W[j * (n + 1) + k] * q[k]; return r; }
 static Expr comb(const std::vector<double> &w, const std::vector<Expr> &x) { return weighted(w, x); }
 
-Arclen::Arclen(Model &m_, int e_, bool r) : m(m_), e(e_), rev(r) {
+Arclen::Arclen(Model &m_, int e_, bool r, bool fine_) : m(m_), e(e_), rev(r), fine(fine_) {
   const Edge q = m.E[e]; A = m.vexpr(rev ? q.v1 : q.v0); B = m.vexpr(rev ? q.v0 : q.v1);
   if (q.curve >= 0) { c = m.curves[q.curve]; if (c.type == CT::Line) { kind = Line; total = norm(B - A); L = total.c; return; }
     if (c.type == CT::Ellipse && c.a.c == c.b.c && c.a.i == c.b.i) { kind = Arc; a0 = angle_on(c, A, rev ? q.t1 : q.t0); a1 = angle_on(c, B, rev ? q.t0 : q.t1); total = c.a * (a1 - a0) * Expr(a1.c > a0.c ? 1.0 : -1.0); L = total.c; return; } }
@@ -46,7 +46,8 @@ void Arclen::piece(Piece &q, bool isect) {
 void Arclen::sample(double f0, double f1, int depth) {
   Piece q; q.f0 = f0; q.f1 = f1; const bool isect = m.E[e].curve < 0 && !m.E[e].fit; double tail = 1e300;
   { Scratch s(m); piece(q, isect); if (!q.f.empty()) { tail = 0; for (int k : {n - 2, n - 1, n}) { V3 a; for (int j = 0; j <= n; j++) a += val(q.x[j]) * ((j == 0 || j == n ? 1.0 : 2.0) / n * std::cos(PI * k * (n - j) / n)); tail = std::max(tail, norm(a) / m.E[e].len); } } }
-  if (tail > 1e-12 && depth < 6) { const double h = 0.5 * (f0 + f1); sample(f0, h, depth + 1); sample(h, f1, depth + 1); return; }
+  double rough = 0; if (fine && !q.f.empty()) { double mean = 0; for (auto &v : q.v) mean += v.c / (n + 1); for (int k : {n - 2, n - 1, n}) { double c = 0; for (int j = 0; j <= n; j++) c += q.v[j].c * ((j == 0 || j == n ? 1.0 : 2.0) / n * std::cos(PI * k * (n - j) / n)); rough = std::max(rough, std::fabs(c) / mean); } }
+  if ((tail > 1e-12 || rough > 1e-12) && depth < 6) { const double h = 0.5 * (f0 + f1); sample(f0, h, depth + 1); sample(h, f1, depth + 1); return; }
   err = std::max(err, tail); if (tail > 1e-8) return; piece(q, isect); P.push_back(q); }
 
 double Arclen::fraction(double f) const {

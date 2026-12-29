@@ -13,12 +13,14 @@ import functools as _functools
 import math as _math
 import operator as _operator
 import types as _types
+import weakref as _weakref
 import warnings as _warnings
 import numpy as _np
 from . import _core
 from .arguments import warn as _warn
 from .cliff import one_edge, wide
 from .reshape import _all_faces
+from .stations import Station, Stations
 from .swept import offset_without, thicken_parts
 from ._core import Expr, sqrt, sin, cos, tan, asin, acos, atan2, exp, log
 from ._core import atan, sinh, cosh, tanh, asinh, acosh, atanh, log10, hypot, minimum, maximum
@@ -438,6 +440,7 @@ class Edge(_Entity):
         See Also
         --------
         Edge.expr_at : The same point as expressions.
+        Edge.stations : Places at equal lengths.
 
         Notes
         -----
@@ -797,6 +800,7 @@ class Edge(_Entity):
         See Also
         --------
         Vertex.expr : Coordinates of a vertex; the same limit holds for :meth:`Shape.rebuild`.
+        Edge.stations : Places at fractions of the length, without this limit.
 
         Notes
         -----
@@ -804,6 +808,54 @@ class Edge(_Entity):
         not the fraction `f` of the whole range; the two differ along the curve only.
         """
         return self.model._m.eexpr(self.index, f)
+
+    def stations(self, n=None, start=None, end=None, *, spacing=None, side=None, normal=None, face=None, up=None):
+        """Places at equal lengths along the edge, from its start to its end; see :meth:`Shape.stations` for the arguments.
+
+        See :doc:`/stations`.
+
+        Parameters
+        ----------
+        n : int or list of float or Expr, optional
+            Number of places, both ends included, or fractions of the length from 0 to 1.
+        start, end : float, Expr or tuple, optional
+            First and last place: a length from the start of the edge, or a point on it. Default: the whole edge.
+        spacing : float or Expr, optional
+            Distance between the places along the edge (length), instead of `n`.
+        side : {"left", "right", "above", "below"}, optional
+            Side of the normals.
+        normal : tuple, optional
+            Normal of the plane of the edge.
+        face : Face or Shape, optional
+            Sheet on which the edge lies.
+        up : tuple, optional
+            Direction whose part at right angles to the edge is the normal.
+
+        Returns
+        -------
+        structcad.stations.Stations
+            Places with points, tangents and normals as expressions.
+
+        See Also
+        --------
+        Shape.stations : Along a whole wire.
+        Edge.expr_at : A place at a fraction of the parameter, which is in general not a fraction of the length.
+
+        Notes
+        -----
+        The direction is that of the edge, from ``vertices[0]`` to ``vertices[1]``. For :meth:`Shape.rebuild` the edge must come from :attr:`Shape.edges` of a
+        shape with a recipe; it is found again on the rebuilt curve as the tags are. If this is not clear, it is refused, and :meth:`Shape.stations` with ``edges=`` is the way.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(a=3.0)
+        >>> e = m.box(m["a"], 1, 1).edges[0]
+        >>> [round(s.distance.value / e.length, 9) for s in e.stations(3)]
+        [0.0, 0.5, 1.0]
+        """
+        from .stations import _One, make
+        return make(_One(self), n, start, end, spacing, side, normal, face, up, "after")
 
     def tag(self, name):
         """Add a tag to the edge.
@@ -2648,6 +2700,190 @@ class Shape:
                 raise TypeError("translate(): give one vector or three numbers, not both")
             return self.model._new("_translate", self, tuple(x))
         return self.model._new("_translate", self, (x, 0.0 if y is None else y, 0.0 if z is None else z))
+
+    def repeat(self, n=None, step=None, *, at=None, name=None):
+        r"""Copies of the shape as one shape: in a row, or at stations of a wire and turned with it.
+
+        See :doc:`/stations`.
+
+        Parameters
+        ----------
+        n : int, optional
+            Number of copies, the shape itself included.
+        step : tuple, optional
+            Vector from one copy to the next, not zero (length).
+        at : structcad.stations.Stations, Station or list of them, optional
+            Places from :meth:`stations`, instead of `n` and `step`. The shape is drawn at the origin: its x axis goes along the tangent, its y axis along the normal and
+            its z axis along the binormal of every place.
+        name : str or list of str, optional
+            Tags the copies: with ``name="rib"`` all faces of copy k have the tag ``"rib0"``, ``"rib1"``, ... as well; a list has one tag for each copy. Shapes
+            without faces get the tags on their edges.
+
+        Returns
+        -------
+        Shape
+            All copies side by side and not joined, copy after copy: with k solids in the shape, ``solids[i * k:(i + 1) * k]`` are those of copy i; the same holds for sheets
+            and wires. Tags are kept.
+
+        Raises
+        ------
+        TypeError
+            If neither `n` with `step` nor `at` is given, or both.
+        ValueError
+            If a station has no normal, the shape has nothing to tag, or the number of names is not the number of copies.
+
+        See Also
+        --------
+        stations
+        translate, rotate : One copy.
+        Model.collect : Different shapes as one.
+        faces_with, sheet : The faces of one copy, ``r.sheet("rib3")``, or some of them, ``r.faces_with("rib3 & zmax")``.
+        fuse, fragment : Join a skin with all copies in one step.
+
+        Notes
+        -----
+        A copy at a place with the point :math:`c`, the unit tangent :math:`t` and the unit normal :math:`n` has the points
+
+        .. math::
+
+            X = c + x\,t + y\,n + z\,(t \times n) .
+
+        This is a rotation and a translation, never a reflection. The curves and surfaces are moved by their defining data, as in :meth:`rotate`, so nothing is
+        approximated and the derivatives are exact. The curvature of the wire does not bend the shape. Copies may overlap; `interferes` and `check` do not look at that here.
+
+        In a rebuild the copies are made again at the new places, and their number follows that of the stations. Weld seams in ``info["welds"]`` are not copied.
+
+        Examples
+        --------
+        Four upright plates in a row, and the second of them by its name:
+
+        >>> import structcad as sc
+        >>> m = sc.Model(t=2.0, d=500.0)
+        >>> r = m.box(m["t"], 30, 40).repeat(4, (m["d"], 0, 0), name="frame")
+        >>> len(r.solids), round(min(f.centroid[0] for f in r.faces_with("frame1")), 9)
+        (4, 500.0)
+
+        Blades that stand on a circle, along its axis; the section is drawn in the plane of tangent and normal:
+
+        >>> ring = m.circle(100)
+        >>> blade = m.rect(m["t"], 10, origin=(-m["t"] / 2, 0, 0)).extrude(50)
+        >>> b = blade.repeat(at=ring.stations(12), name="blade")
+        >>> len(b.solids), round(b.volume, 6)
+        (12, 12000.0)
+        """
+        if (at is None) == (n is None and step is None) or at is None and (n is None or step is None):
+            raise TypeError("repeat(): give the number of copies n and a step, or stations with at=")
+        if name is not None and not isinstance(name, str):
+            name = list(name)
+            for k in name:
+                _arguments.tag(k, "repeat(): an item of name")
+        if at is None:
+            return self.model._new("_repeat", self, _operator.index(n), tuple(step), None, name)
+        from .stations import frames
+        if any(q._root.model is not self.model for q in frames(at)):
+            raise ValueError("repeat(): the stations belong to another model than the shape: build or rebuild() them in one model")
+        return self.model._new("_repeat", self, None, None, list(at) if isinstance(at, (tuple, list)) else at, name)
+
+    def stations(self, n=None, start=None, end=None, *, spacing=None, side=None, normal=None, face=None, up=None, corner="after", edges=None):
+        r"""Places at equal lengths along a wire, with point, tangent and normal as expressions.
+
+        See :doc:`/stations`.
+
+        Parameters
+        ----------
+        n : int or list of float or Expr, optional
+            Number of places, at equal lengths from `start` to `end` with both included; a single one lies halfway. All around a closed wire the start is taken once, so the
+            distance is the length divided by n. Or a list of fractions, from 0 at `start` to 1 at `end`.
+        start, end : float, Expr or tuple, optional
+            Where the places begin and end: a length from the start of the wire, or a point ``(x, y, z)`` on it. Default: the whole wire. On a closed wire an end that
+            is not after the start is reached through the start of the wire; with the start alone, or if both are the same, the places go once around.
+        spacing : float or Expr, optional
+            Distance between the places along the wire (length), instead of `n`: places at `start`, `start` + `spacing`, ... as many as there is room for.
+        side : str, optional
+            Side of the normals. Plane wire: ``"left"`` (default) or ``"right"`` of an open one, looking along it with the normal of the plane upwards;
+            ``"outside"`` (default) or ``"inside"`` of a closed one. With `face`: ``"above"`` (default), along the normal of the face, or ``"below"``.
+        normal : tuple, optional
+            Normal of the plane of the wire; needed for a straight wire that is not in a plane z = const. Default: the normal with a positive largest component, as in :meth:`offset_wire`.
+        face : Shape or Face, optional
+            Sheet or solid with the face on which the wire lies: the normals are those of the face. A single `Face` cannot be rebuilt, ``shape.sheet("tag")`` can.
+        up : tuple, optional
+            For any wire: the normal is the part of this direction at right angles to the tangent.
+        corner : {"after", "before", "mean"}, optional
+            Tangent at a place that lies in a corner of the wire: that of the edge after it (default), of the edge before it, or the mean direction of both. ``Station.turn`` is
+            the angle of the corner. At the ends of an open wire there is one edge only.
+        edges : str or callable, optional
+            Tag or rule ``edge -> bool`` that chooses the edges of a solid or a sheet; they must form one wire.
+
+        Returns
+        -------
+        structcad.stations.Stations
+            A sequence of :class:`structcad.stations.Station`; slices are possible, ``stations[1:-1]``.
+
+        Raises
+        ------
+        TypeError
+            If not exactly one of `n` and `spacing` is given.
+        ValueError
+            If a length or a point is not on the wire (the message has its distance), the end lies before the start on an open wire, the edges are no single wire, or `side` does not fit.
+            A normal that does not exist is refused when it is asked for.
+
+        Warns
+        -----
+        DegenerateTopologyWarning
+            If a place lies in a corner only for the present values, and a parameter takes it to one of the two edges.
+
+        See Also
+        --------
+        repeat : Copies of a shape at the places.
+        Edge.stations, Edge.point_at
+        trim : Cut a wire at a length.
+
+        Notes
+        -----
+        The wire runs in the direction of its first edge if it is closed or this edge begins at a free end, and from its other free end else; ``stations(2)`` shows where.
+
+        A place at the length :math:`l` is the root :math:`u` of
+
+        .. math::
+
+            S(u) = \int_0^u |x'(v)|\,dv = l, \qquad \frac{du}{dp} = \frac{1}{|x'|}\left(\frac{dl}{dp} - \frac{\partial S}{\partial p}\right) ,
+
+        the second equation by the implicit function theorem. With `n` places :math:`l_i = l_a + (l_b - l_a)\,i / (n - 1)`, where the length of the wire depends on the parameters as well.
+        On lines and circles all this is a formula. On other curves the points and the speed are Chebyshev polynomials of degree 16 on pieces that
+        are halved until the last coefficients are below 1e-12 of the length, and :math:`S` is the exact integral of the polynomial of the speed.
+
+        The expressions hold for other values of the parameters too, for :meth:`structcad.mesh.FEMesh.morph` for instance, as long as every place stays on its edge. :meth:`rebuild` finds
+        the places anew. The number of places by `spacing` is a whole number and has no derivative.
+
+        On a plane wire with the plane normal :math:`m` the normal to the right is :math:`t \times m`. The binormal :math:`t \times n` is then :math:`m` for normals to the left, and for those
+        outside a wire that runs clockwise about :math:`m`; else it is :math:`-m`.
+
+        Examples
+        --------
+        An ellipse divided into parts of the same length, while its half axes are parameters:
+
+        >>> import structcad as sc
+        >>> m = sc.Model(a=3.0, b=2.0)
+        >>> w = m.ellipse(m["a"], m["b"])
+        >>> s = w.stations(8)
+        >>> round(float(s[2].point[1]), 9), round(float(s[1].distance) * 8 / w.length, 9)
+        (2.0, 1.0)
+
+        From a point to another one, and every 1.5 from a length on:
+
+        >>> len(w.stations(5, start=(m["a"], 0, 0), end=(0, m["b"], 0))), len(w.stations(spacing=1.5, start=1.0, end=6.0))
+        (5, 4)
+
+        Pins at right angles to a sheet, along one of its edges:
+
+        >>> tube = m.circle(m["a"]).extrude(5)
+        >>> rim = tube.stations(6, edges=lambda e: e.midpoint[2] > 4.9, face=tube)
+        >>> pins = m.cylinder(0.1, 1, axis=(0, 1, 0)).repeat(at=rim)
+        >>> len(pins.solids)
+        6
+        """
+        from .stations import _Wire, make
+        return make(_Wire(self, edges), n, start, end, spacing, side, normal, face, up, corner)
 
     def rotate(self, angle, axis=(0, 0, 1), origin=(0, 0, 0)):
         r"""Turn the shape about an axis.
@@ -4593,6 +4829,73 @@ class Shape:
         """
         return self.model._new("_heal", self, tol, holes, orient, small, trim)
 
+    def orient(self, direction=None, *, away=None, towards=None, faces=None, whole=False):
+        r"""Turn the faces of open sheets so that their normals point to a chosen side.
+
+        See :doc:`/stations`.
+
+        Parameters
+        ----------
+        direction : tuple, optional
+            Direction to which the normals shall point: the angle between them is less than a right angle.
+        away, towards : tuple, optional
+            Instead of a direction: a point ``(x, y, z)``, or an axis ``(point, direction)``. The normals point away from it, or towards it.
+        faces : callable, str or list of Face, optional
+            Rule ``face -> bool``, a tag, or faces. The other faces keep their normals. By default all faces of the sheets.
+        whole : bool, default False
+            False: every face is decided by itself, and refused if it has no clear side. True: connected faces are first turned to one side
+            together, and each connected sheet is then decided as a whole by its projected area.
+
+        Returns
+        -------
+        Shape
+            The shape with turned faces; their places, tags and expressions stay. ``info["turned"]`` is the list of the faces that were turned, as faces of the new shape,
+            ``info["changes"]`` says it in words, also if nothing was turned.
+
+        Raises
+        ------
+        TypeError
+            If not exactly one of `direction`, `away` and `towards` is given.
+        ValueError
+            If a face or a sheet has no clear side: the message names it. If there is no open sheet, or a sheet has only one side, like a Moebius strip.
+
+        See Also
+        --------
+        heal : ``heal(orient=True)`` makes neighbours agree, but does not choose the side.
+        thicken, offset : Their sides are those of the normals.
+        Face.normal
+
+        Notes
+        -----
+        With the unit normal :math:`n` and the wanted unit direction :math:`v` at every point, :math:`c = n \cdot v` must have one sign on the whole face. :math:`v` is `direction`; for a
+        point :math:`q` it is that of :math:`x - q`, for an axis that of its part at right angles to the axis. The sign is looked at in the points of a fine triangulation. A face is refused if :math:`|c|` stays below
+        1e-6 (at right angles to the direction, or a plane through the point), or if there are points with :math:`c > 10^{-6}` and others with :math:`c < -10^{-6}` (a half
+        cylinder about an axis that is not its own, a sphere around a point outside of it).
+
+        With `whole` the sign of :math:`\int c\,dA` over the connected sheet decides, for a direction the difference of the areas that are seen from both sides. It is refused if it is
+        less than 1e-3 of the area. Faces are connected by edges that belong to two faces: where three meet, as at a stiffener on a skin after `fragment`, the sheet ends.
+
+        Faces of solids are not touched: their normals point outwards. A rebuild decides again, so a normal can change its side against the first shape only together
+        with the geometry. The thickness of a shell with an offset, contact and pressure in a finite element model depend on the side.
+
+        Examples
+        --------
+        >>> import structcad as sc
+        >>> m = sc.Model(r=2.0)
+        >>> tube = m.circle(m["r"]).extrude(5)
+        >>> inside = tube.orient(towards=((0, 0, 0), (0, 0, 1)))
+        >>> [round(sum(a * b for a, b in zip(f.point, f.normal)), 9) for f in inside.faces], inside.info["changes"]
+        ([-2.0, -2.0], ['2 of 2 faces were turned'])
+        """
+        if sum(q is not None for q in (direction, away, towards)) != 1:
+            raise TypeError("orient(): give one of direction, away and towards")
+        q = direction if direction is not None else away if away is not None else towards
+        if direction is None:
+            what = f"orient(): {'towards' if away is None else 'away'}"
+            _arguments.point_or_axis(q, what)
+            q = tuple(q) if len(q) == 3 else (tuple(q[0]), tuple(q[1]))
+        return self.model._new("_orient", self, "direction" if direction is not None else "away" if away is not None else "towards", tuple(q), faces, bool(whole))
+
     def crossings(self):
         """Curves in which faces of the shape run through each other.
 
@@ -5348,6 +5651,7 @@ class Model:
         self._m = _core.Model()
         self._p = {}
         self._cache = {}
+        self._anchors, self._anchored, self._stations = _core.Anchors(), {}, {}      # expressions of places on wires, which a rebuild finds anew, see stations.py
         self._tagged = {}                                               # tags of single faces and edges, for rebuild(), with the time
         self._marked = []                                               # the times of these tags; time counts shapes and tags
         self._time = 0
@@ -5523,7 +5827,12 @@ class Model:
         for k, v in self.values.items():
             m.param(k, params.get(k, v))
         m._src = self
-        m._map = _core.Replay(m._m, self._m)                            # every expression is copied once
+        asked = _weakref.ref(m)
+
+        def again(key):
+            root, what, i = self._anchored[key]
+            return root.again(asked()).group(what, i)
+        m._map = _core.Replay(m._m, self._m, self._anchors, again)      # every expression is copied once
         return m
 
     def _replay(self, shape):
@@ -5565,6 +5874,8 @@ class Model:
             return self._replay(a)
         if isinstance(a, Expr):
             return self._map.get(a)
+        if isinstance(a, (Station, Stations)):
+            return a._again(self)
         if isinstance(a, _Entity):
             raise ValueError(f"rebuild: select the {type(a).__name__.lower()} with a tag or a rule, e.g. lambda f: ..., not as an object of the old model")
         if _many(a):
@@ -8437,6 +8748,25 @@ class Model:
     def _scale_(self, s, f, o): return self._m.scale(s._b, o, *f)
 
     def _unify_(self, s): return self._m.unify(s._b)
+
+    def _repeat_(self, s, n, step, at, name):
+        if at is None:
+            to = [tuple(k * c for c in step) for k in range(n)]
+            to = [(q,) for q in to]
+        else:
+            from .stations import frames
+            to = [(q.point, q.tangent, q.normal) for q in frames(at)]
+            if not to:
+                raise ValueError("repeat: there are no stations: at is empty")
+        if name is not None and not s.dim:
+            raise ValueError(f"repeat: the shape has no face and no edge that could have the name {name!r}")
+        if isinstance(name, list) and len(name) != len(to):
+            raise ValueError(f"repeat: {len(name)} names are given for {len(to)} copies")
+        return _core.copies(self._m, s._b, to, [] if name is None else [f"{name}{k}" for k in range(len(to))] if isinstance(name, str) else name, at is None and name is None)
+
+    def _orient_(self, s, how, to, faces, whole):
+        from .reshape import orient
+        return orient(self, s, how, to, None if faces is None else self._faces(s, faces), whole)
 
     def _collect_(self, shapes):
         b = shapes[0]._b

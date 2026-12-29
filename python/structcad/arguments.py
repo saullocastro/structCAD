@@ -120,6 +120,20 @@ def plane(x, what):
     direction(p[1], f"{what}, normal")
 
 
+def point_or_axis(x, what):
+    """A point, or an axis as a pair (point, direction)."""
+    p = _items(x, what, "a point, or an axis as a pair (point, direction), is")
+    if len(p) == 2:
+        point(p[0], f"{what}, point of the axis")
+        direction(p[1], f"{what}, direction of the axis")
+    else:
+        point(p, what)
+
+
+def length_or_point(x, what):
+    (point if hasattr(x, "__len__") or hasattr(x, "__iter__") else value)(x, what)
+
+
 def parting(x, what):
     """The neutral plane of a draft, or a parting surface."""
     from .api import Shape
@@ -301,6 +315,8 @@ MODEL = dict(
     sweep=dict(section=section, path=wire, guide=wire, bend=positive, at=numbers, contact=flag), fuse={"*": some},
     fragment={"*": some}, cells=dict(shapes=several(some, 0, "shapes"), materials=lambda x, what: _materials(x, what)), from_triangles=dict(nodes=array(3), triangles=array(3), join=plain(positive), angle=angle, rest_tol=plain(positive), recognize=flag), collect={"*": some}, clearance=dict(parts=several(content, 1, "shapes"), minimum=plain(not_negative)))
 SHAPE = dict(
+    stations=dict(n=either(some, whole(1)), start=length_or_point, end=length_or_point, spacing=positive, normal=direction, up=direction, face=lambda x, what: _on(x, what)),
+    repeat=dict(n=whole(1), step=direction, name=lambda x, what: tag(x, what) if isinstance(x, str) or not hasattr(x, "__iter__") else None), orient=dict(direction=direction, away=point_or_axis, towards=point_or_axis, whole=flag),
     fill_hole=dict(continuity=whole(0), points=points()), free_form=dict(control=lambda x, what: _control(x, what), moves=lambda x, what: _moves(x, what)),
     fuse={"*": some, "into": whole(0), "seams": flag}, cut={"*": some, "seams": flag}, common={"*": some}, fragment={"*": some}, offset_wire=dict(distance=number, normal=direction), fillet_corners=dict(radius=positive),
     chamfer_corners=dict(length=positive, length2=positive), fillet=dict(radius=blend, between=several(point, 2, "points"), chain_angle=angle), chamfer=dict(length=lengths, length2=positive, angle=positive, chain_angle=angle),
@@ -409,6 +425,16 @@ def _end(x, what):
     from .api import Shape
     if not isinstance(x, Shape):
         not_negative(x, what)
+
+
+def _on(x, what):
+    """A face, or a shape with faces."""
+    from .api import Face
+    if isinstance(x, Face):
+        return
+    content(x, what)
+    if not x.dim > 1:
+        raise ValueError(f"{what}: a sheet or a face is needed, not {'curves' if x.dim else 'points'}")
 
 
 def _walls(x, what, check):
