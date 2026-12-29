@@ -1,16 +1,18 @@
 // Tests of the built application in a browser:
-//   SITE=folder made by build.py   FILES=folder made by make_files.py   [BROWSER=chromium|firefox|webkit]   node --test web/tests/browser.test.mjs
+//   SITE=folder made by build.py   FILES=folder made by make_files.py   [BROWSER=chromium|firefox|webkit]   [CHROME=another Chromium, run without its sandbox]   [PART=1/3, only a part of the tests]   node --test web/tests/browser.test.mjs
 // Tests of pictures need WebGL 2, those of the kernel a build with --wheel. Chromium draws in software here, so times of frames say nothing about a computer with a graphics card.
 import test, {before, after} from "node:test"; import assert from "node:assert/strict"; import fs from "node:fs"; import path from "node:path"; import {gzipSync} from "node:zlib"; import * as pw from "playwright"; import {serve} from "./server.mjs";
 const NAME = process.env.BROWSER || "chromium", SITE = path.resolve(process.env.SITE || "site"), FILES = path.resolve(process.env.FILES || "files"), KERNEL = fs.existsSync(path.join(SITE, "runtime", "runtime.json")), GL = NAME === "chromium";
 let site, foreign, closed, browser; const file = n => path.join(FILES, n), near = (a, b, tol = 1e-9) => assert.ok(Math.abs(a - b) <= tol * Math.max(1, Math.abs(b)), `${a} is not ${b}`);
-before(async () => { site = await serve(SITE); foreign = await serve(FILES, {cors: true}); closed = await serve(FILES); browser = await pw[NAME].launch(NAME === "chromium" ? {args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]} : {}); });
+before(async () => { site = await serve(SITE); foreign = await serve(FILES, {cors: true}); closed = await serve(FILES); browser = await pw[NAME].launch(NAME === "chromium" ? {args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", ...(process.env.CHROME ? ["--no-sandbox", "--no-zygote"] : [])], executablePath: process.env.CHROME || undefined} : {}); });
 after(async () => { await browser.close(); for (const s of [site, foreign, closed]) await s.close(); });
 
 /** A test with a page of its own. Errors on the page and messages of the security policy fail it; Pyodide tries import("data:...") once at its start, which Firefox and WebKit report. */
+const [PART, PARTS] = (process.env.PART || "1/1").split("/").map(Number); let number = 0;
 function on(name, f, {options = {}, start = "", errors = null, skip = false} = {}) {
+  if (number++ % PARTS !== PART - 1) return;
   test(name, {skip, timeout: 90000}, async () => {
-    const c = await browser.newContext({viewport: {width: 1100, height: 700}, serviceWorkers: "block", ...options}), p = await c.newPage(), seen = []; p.on("pageerror", e => seen.push(String(e.stack || e))); p.on("console", m => { if (m.type() === "error") seen.push(m.text()); });
+    const c = await browser.newContext({viewport: {width: 1100, height: 700}, serviceWorkers: "block", ...options}), p = await c.newPage(), seen = []; p.on("pageerror", e => seen.push(String(e.stack || e))); p.on("console", m => { if (m.type() === "error" && (KERNEL || !m.location().url.endsWith("runtime/runtime.json"))) seen.push(m.text()); });
     try { if (start !== null) await p.goto(site.url + start); await f(p, c); if (NAME !== "chromium") errors = new RegExp(`data:text/javascript,|WebGL${errors ? "|" + errors.source : ""}`, "i"); assert.deepEqual(errors ? seen.filter(t => !errors.test(t)) : seen, []); } finally { await c.close(); } }); }
 const shown = (p, name = "") => p.waitForFunction(n => { const v = globalThis.structcadApp?.viewer; return v?.S && !structcadApp.busy && (!n || v.S.name === n); }, name, {timeout: 40000}), status = p => p.textContent("#status"), says = (p, re, t = 25000) => p.waitForFunction(([s, f]) => new RegExp(s, f).test(document.getElementById("status").textContent), [re.source, re.flags], {timeout: t}).catch(async () => { throw new Error(`the page does not say ${re}, but: ${await status(p)}\n${await output(p)}`); });
 const viewer = (p, f, a) => p.evaluate(`(a => (${f})(structcadApp.viewer, a))(${JSON.stringify(a ?? null)})`), panel = p => p.locator(".scv-panel"), openPanel = async (p, title) => { const d = p.locator(".scv-panel details", {has: p.locator("summary", {hasText: title})}); if (!await d.evaluate(e => e.open)) await d.locator("summary").click(); return d; };
