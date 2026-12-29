@@ -2022,7 +2022,11 @@ and weights by one polynomial (1, 1 + s / 2, 1 in Bernstein form): the same curv
 and evaluating could take different branches and give wrong derivatives.</p>
 <p>A loft whose sections differ and are turned against each other can cross itself. <code class="docutils literal notranslate"><span class="pre">crossing_place</span></code> (<code class="docutils literal notranslate"><span class="pre">deformed.py</span></code>, also for deformed shapes) looks with triangles first: they missed none of 180 crossings
 known from the sections v = const, which are plane between parallel planes. But they also cross at narrow waists and in thin walls that are sound, so only the exact faces decide (<code class="docutils literal notranslate"><span class="pre">defects</span></code>). It is a warning, as the
-shape can still be wanted, and it is not repeated in <code class="docutils literal notranslate"><span class="pre">rebuild</span></code>.</p>
+shape can still be wanted, and it is not repeated in <code class="docutils literal notranslate"><span class="pre">rebuild</span></code>.
+Triangles and their search cost far more than the loft. <code class="docutils literal notranslate"><span class="pre">loft_is_simple</span></code> (<code class="docutils literal notranslate"><span class="pre">src/loft.cpp</span></code>) first tries a proof from the control points, for sections in parallel planes with equal weights in all rows. There the height depends on
+v alone; if it grows, only the outline at each v must be simple. The vector between two of its points is a mean, with weights &gt;= 0, of the vectors in the rows of control points. So one direction that has a positive product with
+all vectors between the control points of two pieces, in all rows, keeps these apart at every v; pieces and rows are halved until it is found. Gaps below 1e-6 of the size, folds, other weights and sections that are not
+parallel are left to the search.</p>
 </section>
 <section id="features">
 <h2>Features<a class="headerlink" href="#features" title="Link to this heading">#</a></h2>
