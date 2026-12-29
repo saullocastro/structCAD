@@ -18,7 +18,7 @@ const SAME = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
 
 // ---------------------------------------------------------------- reading a scene
 const KIND = {f4: Float32Array, f8: Float64Array, u4: Uint32Array, u2: Uint16Array, i2: Int16Array};
-const LIMIT = {points: 3e7, indices: 9e7, entities: 1e6, parts: 20000, layers: 20000, params: 500, text: 2e6, label: 2000};
+const LIMIT = {points: 3e7, indices: 9e7, entities: 1e6, parts: 20000, layers: 40000, draws: 1e5, triangles: 1e8, params: 500, text: 2e6, label: 2000};
 const fail = t => { throw new Error(t); };
 const isNum = x => typeof x === "number" && Number.isFinite(x);
 const isVec = (v, n = 3) => Array.isArray(v) && v.length === n && v.every(isNum);
@@ -34,7 +34,7 @@ function array(a, bin, type, what) {
   if (a && KIND_OF(a) && a.BYTES_PER_ELEMENT) return a;
   if (!a || typeof a !== "object" || !bin) fail(`${what} is missing`);
   const K = Object.hasOwn(KIND, a.type) ? KIND[a.type] : fail(`${what} has an unknown type`), size = K.BYTES_PER_ELEMENT;
-  if (!Number.isSafeInteger(a.at) || !Number.isSafeInteger(a.n) || a.at < 0 || a.n < 0 || a.at % size || a.at + a.n * size > bin.byteLength) fail(`${what} is outside of the file`);
+  if (!Number.isSafeInteger(a.at) || !Number.isSafeInteger(a.n) || a.at < 0 || a.n < 0 || a.at % size || a.at + a.n * size > bin.byteLength) fail(`${what} is outside of the file`); if ((bin.left -= a.n * size) < 0) fail("the file is damaged: arrays lie over each other");      // a small file would grow without bound
   return new K(bin.buffer, bin.byteOffset + a.at, a.n); }
 const KIND_OF = a => Object.values(KIND).some(K => a instanceof K);
 const floats = (a, bin, n, what) => {
@@ -62,7 +62,7 @@ function readField(f, value) {
 
 function decode(json, bin = null) {
   if (!json || typeof json !== "object" || Array.isArray(json)) fail("this is not a structCAD scene");
-  if (json.version !== undefined && json.version !== 1) fail(`version ${str(String(json.version), 20)} of the format is not known; this viewer reads version 1`);
+  if (json.version !== undefined && json.version !== 1) fail(`version ${["number", "string"].includes(typeof json.version) ? str(String(json.version), 20) : "?"} of the format is not known; this viewer reads version 1`);
   if (!Array.isArray(json.layers) || !json.layers.length || json.layers.length > LIMIT.layers) fail("the scene has no layers, or too many");
   const S = {mid: isVec(json.mid) ? json.mid.slice() : [0, 0, 0], radius: isNum(json.radius) && json.radius > 0 ? json.radius : 1, note: str(json.note), name: str(json.name, 200), units: str(json.units, 20),
     deviation: isNum(json.deviation) && json.deviation >= 0 ? json.deviation : null, view: str(json.view, 10) || "iso", script: str(json.script, LIMIT.text), layers: [], parts: [], params: [], fields: [], move: null, nodes: null};
@@ -71,7 +71,7 @@ function decode(json, bin = null) {
   S.info = Array.isArray(json.info) && json.info.length === S.labels.length ? json.info.map(readInfo) : S.labels.map(() => null);
   const mids = Array.isArray(json.bodies) ? json.bodies.slice(0, LIMIT.parts).map(b => b && isVec(b.mid) ? b.mid.slice() : fail("a body has no centre")) : [S.mid.slice()], closed = Array.isArray(json.bodies) ? json.bodies.map(b => !!b.closed) : [!!json.closed];
   S.bodies = mids.map((mid, i) => ({mid, closed: closed[i]}));
-  let points = 0;
+  let points = 0; if (bin) bin = {buffer: bin.buffer, byteOffset: bin.byteOffset, byteLength: bin.byteLength, left: bin.byteLength};
   for (const d of json.layers) {
     if (!d || typeof d !== "object") fail("a layer is damaged"); const name = str(d.name, 60) || "layer", triangles = d.kind === "triangles", k = triangles ? 3 : 2; if (!triangles && d.kind !== "lines") fail(`layer ${name}: unknown kind`);
     const x = floats(d.x, bin, -1, `layer ${name}: points`), n = x.length / 3; if (!Number.isInteger(n) || (points += n) > LIMIT.points) fail(`layer ${name}: wrong number of points`);
@@ -87,6 +87,7 @@ function decode(json, bin = null) {
   if (Array.isArray(json.parts)) { if (json.parts.length > LIMIT.parts) fail("too many parts"); for (const p of json.parts) { if (!p || !(Number.isSafeInteger(p.body) && p.body >= 0 && p.body < S.bodies.length)) fail("a part has no body"); const at = p.at === undefined ? SAME : isVec(p.at, 12) ? p.at.slice() : fail("a part has a wrong placement"); S.parts.push({name: str(p.name, 300), body: p.body, at}); } }
   else S.bodies.forEach((b, i) => S.parts.push({name: "", body: i, at: SAME}));
   if (!S.parts.length) fail("the scene is empty"); if (S.parts.length * (S.labels.length + 1) >= 2 ** 32) fail("too many parts and faces");
+  const draws = S.bodies.map(() => [0, 0]); for (const l of S.layers) { draws[l.body][0]++; if (l.triangles) draws[l.body][1] += l.t.length / 3; } const all = [0, 1].map(k => S.parts.reduce((s, p) => s + draws[p.body][k], 0)); if (all[0] > LIMIT.draws || all[1] > LIMIT.triangles) fail("the parts together are too much to draw");
   if (Array.isArray(json.params)) for (const p of json.params.slice(0, LIMIT.params)) { if (!p || typeof p.name !== "string" || !isNum(p.value)) fail("a parameter is damaged"); const lo = isNum(p.min) ? Math.min(p.min, p.value) : p.value - Math.abs(p.value) / 2, hi = isNum(p.max) ? Math.max(p.max, p.value) : p.value + Math.abs(p.value); S.params.push({name: str(p.name, 200), value: p.value, min: lo, max: hi > lo ? hi : lo + 1}); }
   if (json.nodes) { const x = floats(json.nodes.x, bin, -1, "nodes"), n = x.length / 3; if (!Number.isInteger(n)) fail("nodes: incomplete"); S.nodes = {x, number: indices(json.nodes.number, bin, 2 ** 32, "numbers of the nodes")}; if (S.nodes.number.length !== n) fail("nodes: the numbers do not fit");
     if (json.nodes.value && json.field) S.fields.push(readField(json.field, floats(json.nodes.value, bin, n, "field")));
@@ -268,7 +269,7 @@ class Viewer {
   put(a, target = this.gl.ARRAY_BUFFER) { const gl = this.gl, b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, a, gl.STATIC_DRAW); this.buffers.push(b); return b; }
   upload() {
     const gl = this.gl, S = this.S; if (!gl || !S || gl.isContextLost()) return; for (const l of this.layers) gl.deleteVertexArray(l.vao); for (const b of this.buffers) gl.deleteBuffer(b); this.buffers = []; this.arrows = null;
-    this.layers = refine(S, this.active >= 0 ? S.fields[this.active].value : null); for (const l of this.layers) this.buffer(l); this.states(); this.rampOf(); this.motionChanged(); this.stale = true; }
+    this.layers = refine(S, this.active >= 0 ? S.fields[this.active].value : null); this.of = S.bodies.map(() => []); for (const l of this.layers) { this.buffer(l); this.of[l.body].push(l); } this.states(); this.rampOf(); this.motionChanged(); this.stale = true; }
   attribute(at, b, n, type, stride = 0, offset = 0, norm = false, each = 0) { const gl = this.gl; gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(at); if (type === gl.UNSIGNED_INT) gl.vertexAttribIPointer(at, n, type, stride, offset); else gl.vertexAttribPointer(at, n, type, norm, stride, offset); gl.vertexAttribDivisor(at, each); }
   /** Numbers of the entities per point of a face, or per segment. */
   owners(l) { const k = l.triangles ? 3 : 1, r = new Uint32Array(l.triangles ? l.x.length / 3 : l.t.length / 2), first = l.id === null ? 0 : l.id; let i = 0; l.count.forEach((c, e) => { if (l.triangles) for (const end = i + k * c; i < end; i++) r[l.t[i]] = first + e; else for (const end = i + c; i < end; i++) r[i] = first + e; }); return r; }
@@ -322,10 +323,10 @@ class Viewer {
   each(f) { this.parts.forEach((p, i) => { if (!this.hiddenParts.has(i)) f(p, i); }); }
   faces(pick, w, h, alpha = 1) {
     const gl = this.gl, P = this.face, f = !pick && this.field(); this.common(P, pick, w, h); gl.uniform1i(P.u.uFlat, this.mode === "lines"); gl.uniform1i(P.u.uOutline, this.mode !== "glass" && this.shown.edges !== false); gl.uniform1f(P.u.uAlpha, alpha); gl.uniform1f(P.u.uBands, this.bands); gl.uniform3f(P.u.uPaper, ...this.paper); gl.uniform3f(P.u.uInk, ...this.ink); if (f) gl.uniform2f(P.u.uRange, f.range[0] / (f.scale || 1), f.range[1] / (f.scale || 1));
-    this.each((p, i) => { this.placed(P, p, i); for (const l of this.layers) if (l.triangles && l.body === p.body && this.shown[l.name] && (!pick || l.id !== null)) { gl.uniform1i(P.u.uField, !!f && this.mode !== "lines" && !!(this.speed ? l.speed : l.v)); gl.bindVertexArray(l.vao); gl.drawElements(gl.TRIANGLES, l.t.length, gl.UNSIGNED_INT, 0); } }); }
+    this.each((p, i) => { this.placed(P, p, i); for (const l of this.of[p.body]) if (l.triangles && this.shown[l.name] && (!pick || l.id !== null)) { gl.uniform1i(P.u.uField, !!f && this.mode !== "lines" && !!(this.speed ? l.speed : l.v)); gl.bindVertexArray(l.vao); gl.drawElements(gl.TRIANGLES, l.t.length, gl.UNSIGNED_INT, 0); } }); }
   lines(pick, w, h, dash = false) {
     const gl = this.gl, P = this.line, r = pick ? 1 : this.ratio(), f = !pick && !this.speed && this.field(); this.common(P, pick, w, h); gl.uniform2f(P.u.uSize, w, h); gl.uniform1f(P.u.uNear, 2.2 * this.depth / (0.45 * this.zoom * Math.min(w, h)) + 2e-6); gl.uniform1i(P.u.uDash, dash); gl.uniform1f(P.u.uAlpha, dash ? 0.45 : 1); if (f) gl.uniform2f(P.u.uRange, ...f.range);
-    this.each((p, i) => { this.placed(P, p, i); for (const l of this.layers) { if (l.triangles || l.body !== p.body || !this.shown[l.name] || (pick && l.id === null) || (dash && l.id === null)) continue; const c = l.color[0].map(x => x / 255), thin = l.name === "elements"; gl.uniform1i(P.u.uPlain, l.id === null && l.name !== "edges"); gl.uniform3f(P.u.uInk, ...(thin ? this.thin : l.id === null && l.name !== "edges" ? c : this.ink)); gl.uniform1f(P.u.uWidth, pick ? 1.5 : r * (thin ? 0.55 : l.name === "vectors" ? 0.8 : 0.8)); gl.uniform1i(P.u.uField, !!f && !!l.v); gl.bindVertexArray(l.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, l.t.length / 2); } }); }
+    this.each((p, i) => { this.placed(P, p, i); for (const l of this.of[p.body]) { if (l.triangles || !this.shown[l.name] || (pick && l.id === null) || (dash && l.id === null)) continue; const c = l.color[0].map(x => x / 255), thin = l.name === "elements"; gl.uniform1i(P.u.uPlain, l.id === null && l.name !== "edges"); gl.uniform3f(P.u.uInk, ...(thin ? this.thin : l.id === null && l.name !== "edges" ? c : this.ink)); gl.uniform1f(P.u.uWidth, pick ? 1.5 : r * (thin ? 0.55 : l.name === "vectors" ? 0.8 : 0.8)); gl.uniform1i(P.u.uField, !!f && !!l.v); gl.bindVertexArray(l.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, l.t.length / 2); } }); }
   /** Arrows of the motion; an arrow that goes into the material is seen through the surface, but fainter. */
   drawArrows(w, h) {
     const gl = this.gl, P = this.line; if (!this.arrows) return; this.common(P, false, w, h); gl.uniform2f(P.u.uSize, w, h); gl.uniform1f(P.u.uNear, 0); gl.uniform1i(P.u.uDash, false); gl.uniform1i(P.u.uPlain, true); gl.uniform1i(P.u.uField, false); gl.uniform3f(P.u.uInk, 0.85, 0.35, 0.05); gl.uniform1f(P.u.uWidth, 1.3 * this.ratio()); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
@@ -334,7 +335,7 @@ class Viewer {
   caps(w, h) {
     const gl = this.gl, C = this.cap, n = this.plane(), a = unit(cross(n, Math.abs(n[0]) < 0.6 ? [1, 0, 0] : [0, 1, 0])), b = cross(n, a), size = 3 + 2 * this.explode; gl.enable(gl.STENCIL_TEST);
     this.each((p, i) => { if (!this.S.bodies[p.body].closed) return; gl.clear(gl.STENCIL_BUFFER_BIT); gl.colorMask(false, false, false, false); gl.depthMask(false); gl.disable(gl.DEPTH_TEST); gl.stencilFunc(gl.ALWAYS, 0, 255); gl.stencilOpSeparate(gl.FRONT, gl.KEEP, gl.KEEP, gl.DECR_WRAP); gl.stencilOpSeparate(gl.BACK, gl.KEEP, gl.KEEP, gl.INCR_WRAP);
-      const P = this.face; this.common(P, true, w, h); this.placed(P, p, i); let color = null; for (const l of this.layers) if (l.triangles && l.body === p.body) { color = color || l.color[0]; gl.bindVertexArray(l.vao); gl.drawElements(gl.TRIANGLES, l.t.length, gl.UNSIGNED_INT, 0); }
+      const P = this.face; this.common(P, true, w, h); this.placed(P, p, i); let color = null; for (const l of this.of[p.body]) if (l.triangles) { color = color || l.color[0]; gl.bindVertexArray(l.vao); gl.drawElements(gl.TRIANGLES, l.t.length, gl.UNSIGNED_INT, 0); }
       gl.colorMask(true, true, true, true); gl.depthMask(true); gl.enable(gl.DEPTH_TEST); gl.stencilFunc(gl.NOTEQUAL, 0, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP); this.common(C, false, w, h); gl.uniform3f(C.u.uAt, n[0] * n[3], n[1] * n[3], n[2] * n[3]); gl.uniform3f(C.u.uSideA, ...a.map(x => x * size)); gl.uniform3f(C.u.uSideB, ...b.map(x => x * size)); gl.uniform3f(C.u.uColor, ...(color || [180, 180, 180]).map(x => x / 255)); gl.uniform1f(C.u.uRatio, this.ratio()); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }); gl.disable(gl.STENCIL_TEST); }
   render(w = this.canvas.width, h = this.canvas.height, clear = [...this.back, 1]) {
     const gl = this.gl, m = this.mode; gl.viewport(0, 0, w, h); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.colorMask(true, true, true, true); gl.disable(gl.BLEND); gl.clearColor(...clear); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.stateTexture); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.ramp);
