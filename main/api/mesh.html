@@ -1778,7 +1778,7 @@ follows from <code class="docutils literal notranslate"><span class="pre">angle<
 free meshes of triangles and tetrahedra follows <code class="docutils literal notranslate"><span class="pre">size</span></code> itself: their number changes little, and small solids can get more.</p>
 </dd>
 <dt><strong>effort</strong><span class="classifier">{1, 2}, optional</span></dt><dd><p>2 tries more connections of quadrilaterals, for a larger smallest height (<a class="reference internal" href="#structcad.mesh.FEMesh.heights" title="structcad.mesh.FEMesh.heights"><code class="xref py py-meth docutils literal notranslate"><span class="pre">FEMesh.heights()</span></code></a>) and better corners, and keeps them on faces where the smallest height does not get less. It takes several
-times as long. 1 is the default. It has no effect on other elements.</p>
+times as long. With 1, the default, only elements with a corner below 45 or above 135 degrees get other connections after the smoothing. It has no effect on other elements.</p>
 </dd>
 </dl>
 </dd>

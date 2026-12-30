@@ -1890,6 +1890,8 @@ face, so elements that <code class="docutils literal notranslate"><span class="p
 <p>Beside holes it is smaller than <code class="docutils literal notranslate"><span class="pre">size</span></code> for two reasons. The first is the curvature: with <code class="docutils literal notranslate"><span class="pre">angle=0.35</span></code> the elements on the edge of a hole of the radius <span class="math notranslate nohighlight">\(r\)</span> are <span class="math notranslate nohighlight">\(0.35 r\)</span> long, and those beside them hardly
 higher. A larger <code class="docutils literal notranslate"><span class="pre">angle</span></code> helps where the exact shape of the hole does not matter. The second are nodes with three or five elements, which every mesh of quadrilaterals around a hole has. <code class="docutils literal notranslate"><span class="pre">effort=2</span></code> tries more
 connections there; it takes several times as long. A strip between a hole and an edge that is narrower than <code class="docutils literal notranslate"><span class="pre">size</span></code> stays as it is.</p>
+<p>Elements with a corner below 45 or above 135 degrees get other connections where that leaves fewer of them. Abaqus applies these limits to the angle at the integration points and names such elements distorted. Some can stay in a narrow strip between an opening and an edge, because all their nodes
+lie on the borders. A size that is a few per cent different moves these nodes and often removes them.</p>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>
 <p>For triangles and quadrilaterals in space <span class="math notranslate nohighlight">\(\det J\)</span> is replaced by the area
