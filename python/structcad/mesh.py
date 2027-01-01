@@ -687,8 +687,8 @@ def mesh_shape(shape, size, element="tri", order=1, angle=0.35, growth=1.35, min
 
     The size :math:`h` of tetrahedra at a distance :math:`d` from a surface node with the size :math:`h_0` is
     :math:`\min(h_0 + (g - 1)\,d,\ c\,s)`, with ``growth`` :math:`g`, ``inner`` :math:`c` and ``size`` :math:`s`. In two elastic problems with
-    closed solutions, :math:`c = 1.25` gives 1 to 10 % less error for the same number of unknowns than Gmsh's Delaunay mesher, with
-    fewer elements at the same size. With :math:`c = 1` the error for each unknown is still 2 to 9 % smaller, as the stress in these
+    closed solutions, :math:`c = 1.25` gives 6 to 16 % less error for the same number of unknowns than Gmsh's Delaunay mesher, with
+    fewer elements at the same size. With :math:`c = 1` the error for each unknown is 4 to 19 % smaller, as the stress in these
     problems is smooth, but there are about 1.7 times more elements (``verification/gmsh/elastic.py``).
 
     *Sheets, edges and vertices inside a solid* are kept by its mesh: the triangles of a sheet are faces of the tetrahedra on both

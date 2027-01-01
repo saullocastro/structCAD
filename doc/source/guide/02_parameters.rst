@@ -89,7 +89,7 @@ contrast, is a result: it has derivatives (:doc:`../distance`), but it cannot de
 Here :math:`y = \sqrt{r^2 - d^2}` is not written anywhere. It is the solution of
 the equations of the vertex, and its derivative is known
 (:doc:`04_topology`). A shape built with such computed coordinates can be meshed
-and differentiated, but not yet replayed by :meth:`.Shape.rebuild`, which then
+and differentiated, but not repeated by :meth:`.Shape.rebuild`, which
 stops with a message.
 
 Recipes and rules

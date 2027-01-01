@@ -9,7 +9,7 @@ What it is not
 
 - **No finite element solver.** structCAD gives nodes, elements, sets, loads and derivatives. The analysis is done by another program.
 - **No drawing with the mouse, no feature tree.** Parts are written in Python. The viewer shows them and moves their parameters.
-- **No version 1 yet.** Names can still change between releases.
+- **Not version 1.** Names can change between releases; the change log lists this first.
 - **Not on several computers.** One process; parts of the mesher use several threads.
 
 Geometry
@@ -29,7 +29,7 @@ Geometry
       - a number of holes or ribs is not a parameter with a derivative: change it in the Python function that makes the part
       - :doc:`02_parameters`
     * - Booleans
-      - closed intersection curves smaller than a facet can be missed; spline faces that nearly touch in many places can be refused. A spline profile that touches the axis of its revolution between its ends gives a solid that cannot be cut through that point; end the spline there. Circles and ellipses may touch the axis anywhere, but a cut that misses this point by 0.1 to 1 % of the radius is refused in most cases, and one that misses it by less can be refused, can take minutes, or gives volumes that are right to about :math:`3 \cdot 10^{-7}` only; let it go through the point
+      - closed intersection curves smaller than a facet can be missed; spline faces that nearly touch in many places can be refused. A spline profile that touches the axis of its revolution between its ends gives a solid that cannot be cut through that point; end the spline there. Circles and ellipses may touch the axis anywhere, but about half of the cuts that miss this point by 0.1 to 1 % of the radius are refused, and one that misses it by less can be refused, can take minutes, or gives volumes that are right to about :math:`3 \cdot 10^{-7}` only; let it go through the point
       - :doc:`05_booleans`, :doc:`../nearly_touching`
     * - Fillets, chamfers
       - some corners of more than three edges (between planes at any radius, with curved edges only at large ones), a radius with no room, features beside the edge that cannot be continued through the blend
