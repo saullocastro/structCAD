@@ -104,6 +104,9 @@ Meshes and gradients
     * - Pyramids
       - no nodal fields, no deformed meshes, no Abaqus file with quadratic ones
       - :doc:`08_special_meshes`
+    * - Faces that touch
+      - a solid whose faces touch along a line without a common edge is refused, with the place; ``check()`` lists it as well. This happens to about 5 of 1000 random solids after 20 Booleans
+      - :doc:`../nearly_touching`
     * - Thin walls
       - flat tetrahedra in walls thinner than a tenth of ``size``
       - :doc:`08_special_meshes`
