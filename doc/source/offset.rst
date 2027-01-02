@@ -37,8 +37,9 @@ Sheets with joints
 ------------------
 
 Stiffened panels have edges with three or four faces. Join the sheets with :meth:`structcad.api.Model.fragment`, then thicken them
-together. The solid has no overlaps, and the corners between web and skin are sharp edges, ready for a fillet. With ``side="mid"`` any
-joint is possible. ``"above"`` and ``"below"`` need a sheet with two sides; a T joint has none.
+together. The solid has no overlaps, and the corners between web and skin are sharp edges, ready for a fillet. With ``side="mid"`` the
+sheets are the middle surfaces. With ``"above"`` or ``"below"`` faces that go on over a joint in one plane, or meet at an edge without a third face, are thickened to one side;
+a web gets its thickness to the side of its own normal. A Moebius strip has no sides and is refused.
 
 Strips from wires
 -----------------

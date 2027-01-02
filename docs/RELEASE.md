@@ -3,6 +3,7 @@
 For the maintainer. structCAD is released first, structiga after it, because structiga gets structCAD from PyPI. Versions are numbers such as `0.1.0` or `0.1.0rc1`; tags have no `v`.
 
 ## Once, before the first release
+0. **GitHub:** the repository is public (*Settings > General > Danger Zone > Change visibility*). `doc.yml` publishes no pages from a private one, Zenodo archives only public ones, and the links and the picture on PyPI lead into it.
 1. **PyPI:** the secret `PYPI_API_TOKEN` of the repository (*Settings > Secrets and variables > Actions*) holds an API token of PyPI. As long as `structcad` is not on PyPI, only a token for the *entire account* can upload it;
    after the first release make a token for the project `structcad` alone, put it into the secret and delete the first one. The name is taken by the first upload.
 2. **GitHub:** *Settings > Environments > New environment* `pypi`. *Required reviewers*: yourself, so that nothing is uploaded before your click; without this the upload starts by itself as soon as the wheels are built and checked. *Deployment branches and tags*: selected, tag `*.*.*`.
@@ -54,4 +55,4 @@ identifiers:
 
 If the first release is yanked, `pip install structcad` has nothing else to take: release `0.1.1` soon. Never move a tag whose files are on PyPI.
 
-GitHub Pages allows about 1 GB for all versions together, and one version has 65 MB and the web application. Pages of old versions go with `python doc/deploy.py --remove 0.1.0 --base https://saullocastro.github.io/structCAD/`.
+GitHub Pages allows about 1 GB for all versions together, and one version has about 80 MB and the web application. Pages of old versions go with `python doc/deploy.py --remove 0.1.0 --base https://saullocastro.github.io/structCAD/`.

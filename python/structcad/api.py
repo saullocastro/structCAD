@@ -2779,7 +2779,8 @@ class Shape:
             Thickness, positive.
         side : {"mid", "above", "below"}, optional
             Where the solid lies: ``"mid"``, the default, makes the sheet the mid-surface; ``"above"`` puts the solid on the side of
-            the normal of the first face, ``"below"`` on the other side. For a wire: ``"mid"``, ``"left"`` or ``"right"`` of the direction of an open one,
+            the normal of the first face, ``"below"`` on the other side. At an edge of three or more faces only those in one plane go on into each other; a web there
+            lies on the side of its own normal. For a wire: ``"mid"``, ``"left"`` or ``"right"`` of the direction of an open one,
             seen against `normal`, and ``"mid"``, ``"inside"`` or ``"outside"`` for a closed one.
         normal : sequence of 3 float or Expr, optional
             Only for wires: normal of their plane, as in :meth:`offset_wire`. Needed for a straight wire that is not in a plane z = const.
@@ -2793,8 +2794,8 @@ class Shape:
         ------
         ValueError
             If ``side`` is unknown, if the thickness is not positive, if the sheet is curved too much for the thickness, or if its
-            parts run into each other away from a common edge and ``side`` is not ``"mid"``. The message gives the place. A sheet without two sides (a T joint, a Moebius strip) allows only
-            ``"mid"``. Thicken its parts one by one there, each on the side wanted, and join them with `fuse`. If a wire branches, or bends more tightly
+            parts run into each other away from a common edge and ``side`` is not ``"mid"``. The message gives the place. A sheet in which a way
+            leads from one side to the other, such as a Moebius strip, allows only ``"mid"``. Thicken its parts one by one there, each on the side wanted, and join them with `fuse`. If a wire branches, or bends more tightly
             than the thickness allows.
 
         See Also
