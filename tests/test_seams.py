@@ -106,3 +106,27 @@ def test_last_digits():
         t = (m.box(2 * m["R"], 5., m["L"], origin=(-m["R"], 0, 0)).rotate(.7, (1, 2, 3)).translate((100 * e[3], 7, 9))
              + m.cylinder(m["R"], 5., origin=(0, 0, m["L"]), axis=(0, 1, 0)).rotate(.7, (1, 2, 3)).translate((100 * e[3], 7, 9)))
         assert counts(s) == counts(t) == (6, 12)
+
+
+def touch_lines(s):
+    """Lengths of the edges with more than two sides of faces, where a solid touches itself."""
+    return [d.entities[-1].length for d in s.check() if d.kind == "crowded edge"]
+
+
+@pytest.mark.parametrize("scale", [1e-3, 1., 1e3])
+def test_solid_that_touches_itself(scale):
+    """A bore tangent to a side of its block: where a union makes this side larger, the line of contact stays an edge of both faces, and the mesh is joined there."""
+    m = sc.Model(r=.5 * scale)
+    r, k = m["r"], scale
+    bore = m.box(2 * k, 2 * k, 2 * k) - m.cylinder(r, k, origin=(2 * k - r, k, .5 * k), axis=(0, 0, 1))              # closed at both ends: the line lies inside of the side
+    through = m.box(2 * k, 2 * k, 2 * k) - m.cylinder(r, 3 * k, origin=(2 * k - r, k, -.5 * k), axis=(0, 0, 1))      # the line divides the side
+    above, half, whole = m.box(k, k, k, origin=(k, 0, 2 * k)), m.box(1.5 * k, 1.5 * k, 1.5 * k, origin=(.5 * k, .25 * k, k)), m.box(2 * k, 2 * k, k, origin=(0, 0, 2 * k))
+    for a, b, v, dv, line in ((bore, above, 9 - pi / 4, -pi, 1), (through, whole, 12 - pi / 2, -2 * pi, 2), (bore, half, 9.125 - pi / 8, -pi / 2, .5)):
+        for s in (a + b, b + a, a.fuse(b, seams=True).unify()):
+            assert len(s.solids) == 1 and len(s.faces) < len(a.fuse(b, seams=True).faces)
+            assert [d.kind for d in s.check()] == ["crowded edge"] and touch_lines(s) == pytest.approx([line * k], rel=1e-12)
+            assert s.volume == pytest.approx(v * k**3, rel=1e-12) and s.measure()["d_measure"][0] == pytest.approx(dv * k**2, rel=1e-10)
+            M = s.mesh(.5 * k)
+            assert M.n_inverted == 0 and M.measure() == pytest.approx(s.volume, rel=1e-2)
+        t = (a + b).rebuild(r=.4 * k)
+        assert touch_lines(t) == pytest.approx([line * k], rel=1e-12) and t.volume < (v + 1) * k**3
