@@ -105,7 +105,7 @@ Meshes and gradients
       - no nodal fields, no deformed meshes, no Abaqus file with quadratic ones
       - :doc:`08_special_meshes`
     * - Faces that touch
-      - a solid whose faces touch along a line without a common edge is refused, with the place; ``check()`` lists it as well. This happens to about 5 of 1000 random solids after 20 Booleans
+      - a line where a solid touches itself, as at a bore tangent to a wall, is an edge of all its faces, and is meshed. Refused, with the place, are some solids in which two curved faces meet at about a degree or less, or a face ends :math:`10^{-9}` of the size beside another one: 7 of 4541 random solids after 20 Booleans
       - :doc:`../nearly_touching`
     * - Thin walls
       - flat tetrahedra in walls thinner than a tenth of ``size``

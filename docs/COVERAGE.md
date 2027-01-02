@@ -102,7 +102,7 @@ OpenCASCADE has grown for about 30 years; structCAD 0.1 covers the core that str
 - thin walls: elements at most twice the thickness, down to a tenth of the size (36 thin parts, wall 0.05 to 1 of the size: smallest dihedral angle 15 degrees, median 22); walls thinner than a tenth of the size stay flat
   unless they are swept (`thin="sweep"`); `report` gives the smallest angle
 - solids whose edges or faces touch: edges with a common tangent, vertices inside another face, contacts in a point or along a line get equal or opposite nodes on the exact geometry; so do two
-  curved faces that leave a common edge at the angle zero to the same side. About 5 in 1000 random solids (22 of 3994) of `verification/robust/fresh_solids.py` are refused, with the faces or the place; no other mesh has a wrong element
+  curved faces that leave a common edge at the angle zero to the same side. Of the random solids of `verification/robust/fresh_solids.py` (seeds 60000 to 64543, 20 Booleans each) 7 of 4541 are refused, with the faces or the place: in four a torus meets a cylinder or a torus at 0.05 to 1.2 degrees, in two a cone ends 1e-9 beside a plane, in one two edges cross 2e-11 deep beside a contact. No other mesh has a wrong element
 - sizes by face, edge, vertex, tag, curvature, wall thickness (`through`: n layers of tetrahedra; next to the rim of a wall fewer from 3 on), and a function or grid (`field`).
 - `morph` warns if elements lose their positive volume
 - the angle between two faces that touch is zero, and so are the angles of elements in that gap; quadratic ones there get straight sides, with a warning (`straight`)
