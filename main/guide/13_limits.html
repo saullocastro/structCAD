@@ -1733,7 +1733,7 @@ concerned. The pages in the right column explain the limits; <a class="reference
 <td><p><a class="reference internal" href="08_special_meshes.html"><span class="doc">Meshes for particular tasks</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p>Faces that touch</p></td>
-<td><p>a solid whose faces touch along a line without a common edge is refused, with the place; <code class="docutils literal notranslate"><span class="pre">check()</span></code> lists it as well. This happens to about 5 of 1000 random solids after 20 Booleans</p></td>
+<td><p>a line where a solid touches itself, as at a bore tangent to a wall, is an edge of all its faces, and is meshed. Refused, with the place, are some solids in which two curved faces meet at about a degree or less, or a face ends <span class="math notranslate nohighlight">\(10^{-9}\)</span> of the size beside another one: 7 of 4541 random solids after 20 Booleans</p></td>
 <td><p><a class="reference internal" href="../nearly_touching.html"><span class="doc">Booleans of parts that nearly touch</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p>Thin walls</p></td>
