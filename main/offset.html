@@ -1616,8 +1616,9 @@ have the same distance, because there is no edge between them at which the thick
 <section id="sheets-with-joints">
 <h2>Sheets with joints<a class="headerlink" href="#sheets-with-joints" title="Link to this heading">#</a></h2>
 <p>Stiffened panels have edges with three or four faces. Join the sheets with <a class="reference internal" href="api/model.html#structcad.api.Model.fragment" title="structcad.api.Model.fragment"><code class="xref py py-meth docutils literal notranslate"><span class="pre">structcad.api.Model.fragment()</span></code></a>, then thicken them
-together. The solid has no overlaps, and the corners between web and skin are sharp edges, ready for a fillet. With <code class="docutils literal notranslate"><span class="pre">side=&quot;mid&quot;</span></code> any
-joint is possible. <code class="docutils literal notranslate"><span class="pre">&quot;above&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;below&quot;</span></code> need a sheet with two sides; a T joint has none.</p>
+together. The solid has no overlaps, and the corners between web and skin are sharp edges, ready for a fillet. With <code class="docutils literal notranslate"><span class="pre">side=&quot;mid&quot;</span></code> the
+sheets are the middle surfaces. With <code class="docutils literal notranslate"><span class="pre">&quot;above&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;below&quot;</span></code> faces that go on over a joint in one plane, or meet at an edge without a third face, are thickened to one side;
+a web gets its thickness to the side of its own normal. A Moebius strip has no sides and is refused.</p>
 </section>
 <section id="strips-from-wires">
 <h2>Strips from wires<a class="headerlink" href="#strips-from-wires" title="Link to this heading">#</a></h2>

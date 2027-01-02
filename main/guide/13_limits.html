@@ -1595,7 +1595,7 @@ concerned. The pages in the right column explain the limits; <a class="reference
 <ul class="simple">
 <li><p><strong>No finite element solver.</strong> structCAD gives nodes, elements, sets, loads and derivatives. The analysis is done by another program.</p></li>
 <li><p><strong>No drawing with the mouse, no feature tree.</strong> Parts are written in Python. The viewer shows them and moves their parameters.</p></li>
-<li><p><strong>No version 1 yet.</strong> Names can still change between releases.</p></li>
+<li><p><strong>Not version 1.</strong> Names can change between releases; the change log lists this first.</p></li>
 <li><p><strong>Not on several computers.</strong> One process; parts of the mesher use several threads.</p></li>
 </ul>
 </section>
@@ -1623,7 +1623,7 @@ concerned. The pages in the right column explain the limits; <a class="reference
 <td><p><a class="reference internal" href="02_parameters.html"><span class="doc">Parameters and expressions</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p>Booleans</p></td>
-<td><p>closed intersection curves smaller than a facet can be missed; spline faces that nearly touch in many places can be refused. A spline profile that touches the axis of its revolution between its ends gives a solid that cannot be cut through that point; end the spline there. Circles and ellipses may touch the axis anywhere, but a cut that misses this point by 0.1 to 1 % of the radius is refused in most cases, and one that misses it by less can be refused, can take minutes, or gives volumes that are right to about <span class="math notranslate nohighlight">\(3 \cdot 10^{-7}\)</span> only; let it go through the point</p></td>
+<td><p>closed intersection curves smaller than a facet can be missed; spline faces that nearly touch in many places can be refused. A spline profile that touches the axis of its revolution between its ends gives a solid that cannot be cut through that point; end the spline there. Circles and ellipses may touch the axis anywhere, but about half of the cuts that miss this point by 0.1 to 1 % of the radius are refused, and one that misses it by less can be refused, can take minutes, or gives volumes that are right to about <span class="math notranslate nohighlight">\(3 \cdot 10^{-7}\)</span> only; let it go through the point</p></td>
 <td><p><a class="reference internal" href="05_booleans.html"><span class="doc">Booleans</span></a>, <a class="reference internal" href="../nearly_touching.html"><span class="doc">Booleans of parts that nearly touch</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p>Fillets, chamfers</p></td>
@@ -1732,31 +1732,35 @@ concerned. The pages in the right column explain the limits; <a class="reference
 <td><p>no nodal fields, no deformed meshes, no Abaqus file with quadratic ones</p></td>
 <td><p><a class="reference internal" href="08_special_meshes.html"><span class="doc">Meshes for particular tasks</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>Thin walls</p></td>
+<tr class="row-even"><td><p>Faces that touch</p></td>
+<td><p>a solid whose faces touch along a line without a common edge is refused, with the place; <code class="docutils literal notranslate"><span class="pre">check()</span></code> lists it as well. This happens to about 5 of 1000 random solids after 20 Booleans</p></td>
+<td><p><a class="reference internal" href="../nearly_touching.html"><span class="doc">Booleans of parts that nearly touch</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p>Thin walls</p></td>
 <td><p>flat tetrahedra in walls thinner than a tenth of <code class="docutils literal notranslate"><span class="pre">size</span></code></p></td>
 <td><p><a class="reference internal" href="08_special_meshes.html"><span class="doc">Meshes for particular tasks</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>Refinement by error</p></td>
+<tr class="row-even"><td><p>Refinement by error</p></td>
 <td><p>no estimate of the error is made; sizes can follow a function of yours (<code class="docutils literal notranslate"><span class="pre">field</span></code>)</p></td>
 <td><p><a class="reference internal" href="08_meshing.html"><span class="doc">Meshing</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>Topology</p></td>
+<tr class="row-odd"><td><p>Topology</p></td>
 <td><p>a derivative holds within one topology. Where a face appears or vanishes there is none, and a warning names the parameter</p></td>
 <td><p><a class="reference internal" href="09_gradients.html#degenerate-topology"><span class="std std-ref">Where the topology changes</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>Second derivatives</p></td>
+<tr class="row-even"><td><p>Second derivatives</p></td>
 <td><p>only first derivatives with respect to the parameters are given</p></td>
 <td><p><a class="reference internal" href="09_gradients.html"><span class="doc">Gradients</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>Shell models</p></td>
+<tr class="row-odd"><td><p>Shell models</p></td>
 <td><p>no mixed models of solids and shells; walls that are not thin are left out with a warning. Steep slanted steps are joined only by offsets (<code class="docutils literal notranslate"><span class="pre">joints=&quot;offset&quot;</span></code>); about 1 % of random panels is refused</p></td>
 <td><p><a class="reference internal" href="../structural.html"><span class="doc">Sections, mid-surfaces and stiffened structures</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>Stiffened panels</p></td>
+<tr class="row-even"><td><p>Stiffened panels</p></td>
 <td><p>ready-made panels are flat; ribs, spars and stringers of a wing are sheets, ribs with round holes but without cut-outs for the stringers</p></td>
 <td><p><a class="reference internal" href="../structural.html"><span class="doc">Sections, mid-surfaces and stiffened structures</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p>Assemblies</p></td>
+<tr class="row-odd"><td><p>Assemblies</p></td>
 <td><p>rigid parts: no contact forces, no joints with limits, no motion over time</p></td>
 <td><p><a class="reference internal" href="../placing_parts.html"><span class="doc">Placing parts of an assembly</span></a></p></td>
 </tr>

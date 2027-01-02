@@ -130,7 +130,7 @@ grad = mesh.vjp(np.ones_like(X))                    # dJ/dp from dJ/dX
 mesh.show(field=X[:, 2], name=&quot;height&quot;)             # also displacements=U, fields={&quot;name&quot;: values}</pre>
 <p class=item><code>sizes={"hole": 1.5}</code> gives a tag its own size. Curved faces get smaller elements by themselves (<code>angle=0.35</code> rad for each); small fillets then make most of the mesh: <code>min_size=2</code> limits this.</p>
 <p class=item><code>mesh.quality()</code> gives, for each type of element, the number of <code>inverted</code> elements and the extreme angles; <code>mesh.measure()</code> the volume of the elements.</p>
-<p class=item><code>mesh.export("part.inp")</code> for Abaqus, <code>.bdf</code> for Nastran, <code>.vtk</code>, <code>.msh</code>. Every tag is a node set in <code>.inp</code>, and an element set too if it is on faces of a sheet or on a whole solid; <code>mesh.export("p.bdf", pid={"skin": 1, "web": 2})</code>.</p>
+<p class=item><code>mesh.export("part.inp")</code> for Abaqus, <code>.bdf</code> for Nastran, <code>.vtk</code>, <code>.msh</code>. Every tag that you give, and those of boxes (<code>zmax</code>), is a node set in <code>.inp</code>, and an element set too if it is on faces of a sheet or on a whole solid; <code>side</code>, <code>start</code> and <code>end</code> of extrusions are left out unless you write <code>sets="all"</code>; <code>mesh.export("p.bdf", pid={"skin": 1, "web": 2})</code>.</p>
 <p class=item>If <code>element="hex"</code> is refused: <code>from structcad.mesh import swept_parts</code> and mesh <code>swept_parts(part)</code>.</p>
 <h2>Assemblies and files</h2>
 <pre tabindex=0>import structcad as sc

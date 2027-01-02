@@ -114,4 +114,5 @@ any size. :meth:`.Shape.mesh` puts nodes at the contact and opposite to each oth
 - a quadratic element there is inverted, since its curved sides are higher than the gap. Its sides are made straight, which moves a few mid-side nodes off the surface. A
   warning gives the place and the distance, and ``straight=False`` leaves them on the surface.
 
-Two curved faces that leave a common edge at the angle zero to the same side, such as a cylinder and a torus of the same radius, are mostly refused, with a message that names them.
+Two curved faces that leave a common edge at the angle zero to the same side, such as a cylinder and a torus of the same radius, get
+equal or opposite nodes beside that edge. A few such meshes are still refused, with a message that names the faces.
